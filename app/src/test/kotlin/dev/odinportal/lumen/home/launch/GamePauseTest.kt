@@ -417,6 +417,18 @@ class GamePauseTest {
     }
 
     @Test
+    fun presenceObserverFollowsTheWatchedGameUntilItEnds() = runTest {
+        val pause = pause()
+        val changes = mutableListOf<GamePause.Game?>()
+        pause.onPresenceChanged = changes::add
+
+        pause.watch("com.game", GameSource.EMULATION, title = "Example Game")
+        pause.end()
+
+        assertEquals(listOf(GamePause.Game("com.game", freezable = true, title = "Example Game"), null), changes)
+    }
+
+    @Test
     fun theNextPressGoesBackOnlyWhilePaused() = runTest {
         val pause = pause()
         var requests = 0

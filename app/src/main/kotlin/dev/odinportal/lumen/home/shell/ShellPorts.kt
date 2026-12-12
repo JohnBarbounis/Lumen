@@ -337,7 +337,7 @@ interface GamePausePort {
     var onCloseRequested: () -> Unit
 
     /** A game Lumen started is in front: double-Home may pause it. [title] heads the in-game quick panel. */
-    fun watch(packageName: String, source: GameSource, title: String? = null)
+    fun watch(packageName: String, source: GameSource, title: String? = null, gameId: String? = null)
 
     /** Unfreezes the game. */
     suspend fun resume(): PauseResume
@@ -408,7 +408,7 @@ object NoGamePause : GamePausePort {
     override val paused: StateFlow<Boolean> = MutableStateFlow(false)
     override var onResumeRequested: () -> Unit = {}
     override var onCloseRequested: () -> Unit = {}
-    override fun watch(packageName: String, source: GameSource, title: String?) = Unit
+    override fun watch(packageName: String, source: GameSource, title: String?, gameId: String?) = Unit
     override suspend fun resume(): PauseResume = PauseResume.RESUMED
     override suspend fun end(): Boolean = true
 }

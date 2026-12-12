@@ -5,6 +5,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -23,6 +25,12 @@ class UrlConnectionHttpTest {
         override fun getInputStream(): InputStream = ByteArrayInputStream(body)
         override fun disconnect() = Unit
         override fun usingProxy() = false
+    }
+
+    @Test
+    fun onlyDiscordAvatarCdnIsAllowedForDiscordImages() {
+        assertTrue(UrlConnectionHttp.isAllowedHost("cdn.discordapp.com"))
+        assertFalse(UrlConnectionHttp.isAllowedHost("discordapp.com"))
     }
 
     @Test

@@ -753,6 +753,19 @@ class SteamMetadataRepositoryTest {
     }
 
     @Test
+    fun discordArtworkLookupCanRunWhileGameIngestIsPaused() = runBlocking {
+        serveSteamPersona()
+        source.games = listOf(gameNativeSteam())
+        val (_, repo) = start()
+        awaitMetadata(repo, P5R)
+        repo.setPaused(true, IngestPolicy.PAUSE_GAME_RUNNING)
+
+        val artworkUrl = withTimeout(10_000) { repo.discordArtworkUrl(P5R) }
+
+        assertTrue(artworkUrl?.startsWith("https://") == true)
+    }
+
+    @Test
     fun storageCapEvictsTheLeastRecentlyPlayedGame() = runBlocking {
         http.routes += Route({ "storesearch" in it }) { """{"total":0,"items":[]}""".toByteArray() }
         source.games = listOf(

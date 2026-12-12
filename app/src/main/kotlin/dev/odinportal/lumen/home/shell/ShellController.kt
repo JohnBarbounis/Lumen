@@ -165,6 +165,8 @@ class ShellDependencies(
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     /** A second screen is there (the AYN Thor's lower panel, or one plugged in): Settings offers Second screen. */
     val secondDisplay: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Optional Discord login and game-activity sharing; absent in tests and non-Android shells. */
+    val discordPresence: dev.odinportal.lumen.home.launch.DiscordPresenceController? = null,
 )
 
 /** The Steam sign-in reminder's line: "Sign in by 3 Jun". */
@@ -1779,7 +1781,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 awayInGame = true
                 broughtBack = false
                 backBeforeShownAt = null
-                deps.gamePause.watch(game.packageName, game.source, game.title)
+                deps.gamePause.watch(game.packageName, game.source, game.title, game.id)
                 launchedSinceResume = true
                 onGameStarted()
                 trailers.setResumed(false)
@@ -1932,7 +1934,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         seenPlaying = false
         lastRunState = null
         hostedIdleSince = null
-        deps.gamePause.watch(open.packageName, source, deps.library.game(open.gameId)?.title)
+        deps.gamePause.watch(open.packageName, source, deps.library.game(open.gameId)?.title, open.gameId)
     }
 
     /**

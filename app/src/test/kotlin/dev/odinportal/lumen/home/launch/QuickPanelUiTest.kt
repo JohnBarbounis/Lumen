@@ -141,7 +141,7 @@ class QuickPanelUiTest {
         assertTrue(state.railFocused)
         // no row looks focused while the icons have it
         compose.onNodeWithTag(tagOf(QuickItem.VOLUME)).assertIsNotSelected()
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
         assertShows(QuickTab.NOTIFICATIONS)
         compose.onNodeWithText("Do Not Disturb").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -151,6 +151,16 @@ class QuickPanelUiTest {
         assertEquals(emptyList<String>(), actions.calls)
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertEquals(listOf("close"), actions.calls)
+    }
+
+    @Test
+    fun discordIsTheSecondQuickControlsPage() {
+        start(onRail = true)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        assertShows(QuickTab.DISCORD)
+        compose.onNodeWithTag(DISCORD_CARD_TAG, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Sign in to Discord in Settings.").assertExists()
     }
 
     @Test
@@ -222,7 +232,7 @@ class QuickPanelUiTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Brightness").assertExists()
         // Do Not Disturb is on Notifications, two pages on
-        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 3)
         assertFocused(QuickItem.DO_NOT_DISTURB)
         compose.onNodeWithText("Lets Lumen turn Do Not Disturb on and off.").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -328,7 +338,7 @@ class QuickPanelUiTest {
         start()
         assertShows(QuickTab.SETTINGS)
         compose.onNodeWithTag(BATTERY_TAG, useUnmergedTree = true).assertDoesNotExist()
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
         assertShows(QuickTab.PERFORMANCE)
         compose.onNodeWithTag(BATTERY_TAG, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Performance mode").assertExists()
@@ -345,7 +355,7 @@ class QuickPanelUiTest {
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShows(QuickTab.POWER)
         compose.onNodeWithText("Sleep").assertExists()
-        press(KeyEvent.KEYCODE_BUTTON_L1, times = 4)
+        press(KeyEvent.KEYCODE_BUTTON_L1, times = 5)
         assertShows(QuickTab.SETTINGS)
         assertFocused(QuickItem.VOLUME)
 
@@ -358,7 +368,7 @@ class QuickPanelUiTest {
         assertTrue(state.railFocused)
         // no row looks focused while the column has it
         compose.onNodeWithTag(tagOf(QuickItem.AUTO_ROTATE)).assertIsNotSelected()
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, times = 2)
         assertShows(QuickTab.PERFORMANCE)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         assertFalse(state.railFocused)
@@ -382,7 +392,7 @@ class QuickPanelUiTest {
     fun theTuningRowsLightTheSettingInForceAndTakeTapsAndTheDpad() {
         controls.withDeviceRoot()
         start()
-        press(KeyEvent.KEYCODE_BUTTON_R1)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
         compose.onNodeWithTag(choiceTagOf(QuickItem.PERFORMANCE_MODE, 0)).assertIsSelected()
         compose.onNodeWithTag(choiceTagOf(QuickItem.PERFORMANCE_MODE, 1)).assertIsNotSelected()
         compose.onNodeWithTag(choiceTagOf(QuickItem.FAN, 4)).assertIsSelected()
@@ -394,7 +404,7 @@ class QuickPanelUiTest {
         compose.onNodeWithTag(choiceTagOf(QuickItem.FAN, 5)).assertIsSelected()
         assertFocused(QuickItem.FAN)
         // Vibration is in Settings' Controller section
-        press(KeyEvent.KEYCODE_BUTTON_L1)
+        press(KeyEvent.KEYCODE_BUTTON_L1, times = 2)
         compose.onNodeWithTag(sliderTagOf(QuickItem.VIBRATION), useUnmergedTree = true).performScrollTo().performTouchInput { click(Offset(width - 1f, centerY)) }
         compose.waitForIdle()
         assertFocused(QuickItem.VIBRATION)
@@ -487,7 +497,7 @@ class QuickPanelUiTest {
     fun aRowsReasonShowsWithoutItsFocus() {
         controls.withDeviceRoot(DeviceTuning(performanceMode = 0, bypassCharging = false, chargeLimit = false))
         start()
-        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 3)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         assertFocused(QuickItem.CHARGE_LIMIT)
         compose.onNodeWithText("Plugged in, it runs from the charger and leaves the battery alone.").assertExists()
@@ -499,7 +509,7 @@ class QuickPanelUiTest {
         controls.minutesLeft = 237
         controls.vitalsNow = DeviceVitals(batteryTempTenths = 285)
         start()
-        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 3)
         compose.onNodeWithText("3h 57m").assertExists()
         compose.onNodeWithText("LEFT").assertExists()
         compose.onAllNodesWithTag(BATTERY_TAG, useUnmergedTree = true).fetchSemanticsNodes().single()
@@ -511,7 +521,7 @@ class QuickPanelUiTest {
         controls.withDeviceRoot()
         controls.minutesLeft = 237
         start(BatteryInfo(53, charging = true))
-        press(KeyEvent.KEYCODE_BUTTON_R1, times = 2)
+        press(KeyEvent.KEYCODE_BUTTON_R1, times = 3)
         // no temperature read: none shown
         compose.onNodeWithTag(BATTERY_TEMP_TAG, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("CHARGING").assertExists()

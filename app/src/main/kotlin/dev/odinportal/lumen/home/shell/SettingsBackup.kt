@@ -137,6 +137,7 @@ data class SettingsBackup(
             .put("secondScreen", ui.secondScreen)
             .put("perfOverlay", ui.perfOverlay)
             .put("storeArtBackground", ui.storeArtBackground)
+            .put("discordRichPresence", ui.discordRichPresence)
             .put("notifications", JSONObject()
                 .put("sessionCard", ui.notifications.sessionCard)
                 .put("progressCards", ui.notifications.progressCards)
@@ -284,6 +285,7 @@ data class SettingsBackup(
                     secondScreen = bool(ui, "secondScreen", current.ui.secondScreen),
                     perfOverlay = ui.optInt("perfOverlay", current.ui.perfOverlay).coerceIn(0, 4),
                     storeArtBackground = bool(ui, "storeArtBackground", current.ui.storeArtBackground),
+                    discordRichPresence = bool(ui, "discordRichPresence", current.ui.discordRichPresence),
                     notifications = current.ui.notifications.let { n ->
                         NotificationSettings(
                             sessionCard = bool(notifications, "sessionCard", n.sessionCard),

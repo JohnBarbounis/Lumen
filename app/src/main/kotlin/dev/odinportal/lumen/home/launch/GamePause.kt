@@ -44,7 +44,12 @@ class GamePause(
     private val store: FrozenPackages,
     private val audio: PauseAudio,
 ) : GamePausePort, GameFrontSignals {
-    data class Game(val packageName: String, val freezable: Boolean, val title: String? = null)
+    data class Game(
+        val packageName: String,
+        val freezable: Boolean,
+        val title: String? = null,
+        val gameId: String? = null,
+    )
 
     private val mutex = Mutex()
     private val mutablePaused = MutableStateFlow(false)
@@ -74,6 +79,9 @@ class GamePause(
     /** Called when the game or the pause changes (the accessibility service re-checks its key filter). */
     var onChanged: () -> Unit = {}
 
+    /** The game shared with optional Discord Rich Presence changed. */
+    var onPresenceChanged: (Game?) -> Unit = {}
+
     /** Whether the game's own window is in front now (the accessibility service sees it); false when unknown. */
     var isGameInFront: () -> Boolean = { false }
 
@@ -95,9 +103,9 @@ class GamePause(
 
     override fun departure(): GameDeparture? = if (serviceWatching) GameDeparture(homeSent, leftTo) else null
 
-    override fun watch(packageName: String, source: GameSource, title: String?) {
+    override fun watch(packageName: String, source: GameSource, title: String?, gameId: String?) {
         val previous = game
-        val next = Game(packageName, freezable = source != GameSource.MOONLIGHT, title = title)
+        val next = Game(packageName, freezable = source != GameSource.MOONLIGHT, title = title, gameId = gameId)
         game = next
         // the game is on its way to the front: what came before is not how it leaves next
         homeSent = false
@@ -113,6 +121,7 @@ class GamePause(
         }
         if (next.freezable) gateway.prepareAppFreeze()
         onChanged()
+        onPresenceChanged(next)
     }
 
     /** Double-Home: Lumen is coming forward over the game. */
@@ -236,6 +245,7 @@ class GamePause(
             game = null
             unpause()
             if (ending != null) onChanged()
+            onPresenceChanged(null)
         }
         return unfrozen != Unfreeze.STILL_FROZEN
     }
@@ -262,6 +272,7 @@ class GamePause(
         mutablePaused.value = false
         audio.release()
         onChanged()
+        onPresenceChanged(null)
         return DetachedGame(pkg, current.title)
     }
 
@@ -300,6 +311,7 @@ class GamePause(
         mutablePaused.value = false
         audio.release()
         onChanged()
+        onPresenceChanged(null)
         return DetachedGame(pkg, current.title)
     }
 

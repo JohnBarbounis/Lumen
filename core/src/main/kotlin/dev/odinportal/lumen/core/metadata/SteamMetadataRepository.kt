@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,12 +44,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
@@ -239,6 +243,36 @@ class SteamMetadataRepository(
     override fun metadata(gameId: String): Flow<GameMetadata?> = all.map { it[gameId] }.distinctUntilChanged()
 
     /**
+     * The best public cover URL for Discord, when game-art downloads are allowed. The UI keeps using its local copy;
+     * Discord cannot fetch it, so this resolves a source URL from the same providers without downloading the image.
+     */
+    suspend fun discordArtworkUrl(gameId: String): String? = withContext(Dispatchers.IO + PresenceArtworkRequest()) {
+        val pause = pauseReason.value
+        if (wanted()?.gameArt != true || userPaused() ||
+            (pause != null && pause != IngestPolicy.PAUSE_GAME_RUNNING)
+        ) return@withContext null
+        val game = gameDao.get(gameId) ?: return@withContext null
+        val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
+        val sgdb = sgdbAccess()
+        val match = resolveMatch(game, title, sgdb, force = false)
+        val collected = collect(match, title, sgdb) ?: return@withContext null
+        (collected.coverUrls + collected.heroUrls + collected.squareUrls + listOfNotNull(collected.headerUrl))
+            .firstOrNull(::isDiscordArtworkUrl)
+    }
+
+    private fun isDiscordArtworkUrl(value: String): Boolean {
+        if (value.length !in 1..300) return false
+        val uri = try {
+            URI(value)
+        } catch (_: java.net.URISyntaxException) {
+            return false
+        }
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null
+    }
+
+    /**
      * Queues games ahead of the automatic backlog; ignored while downloads are not allowed. Without [force] only games
      * with work to do are queued, so the progress counts real downloads. [force] refetches even when metadata exists
      * (manual matches still win).
@@ -297,6 +331,10 @@ class SteamMetadataRepository(
 
     /** Downloads were withdrawn while a game was being fetched: it stops there without recording a failure. */
     private class DownloadsStopped : Exception("Downloads are off")
+
+    private class PresenceArtworkRequest : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<PresenceArtworkRequest>
+    }
 
     /** The player paused background downloads (Settings > Downloads > Pause downloads). */
     private fun userPaused(): Boolean = mediaDownloads.value?.let { it.allowed && it.paused } == true
@@ -928,12 +966,16 @@ class SteamMetadataRepository(
      * written only once all of them are in, so nothing half-fetched counts as done, and it carries on where it was.
      */
     private suspend fun awaitRunnable() {
+        val presenceArtworkRequest = currentCoroutineContext()[PresenceArtworkRequest] != null
         ingest.value = pausedState() ?: return
         combine(pauseReason, mediaDownloads) { paused, downloads ->
-            downloads?.allowed != true || (paused == null && !downloads.paused)
+            downloads?.allowed != true ||
+                (!downloads.paused && (paused == null || presenceArtworkRequest && paused == IngestPolicy.PAUSE_GAME_RUNNING))
         }.first { it }
         val running = lastRunning
-        if (inFlight != null && running != null) ingest.update { if (it is IngestState.Paused || it == IngestState.Idle) running else it }
+        if (!presenceArtworkRequest && inFlight != null && running != null) {
+            ingest.update { if (it is IngestState.Paused || it == IngestState.Idle) running else it }
+        }
     }
 
     private fun isTrailerLookupDue(row: MetadataEntity?, now: Long): Boolean =

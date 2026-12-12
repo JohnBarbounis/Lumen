@@ -113,6 +113,9 @@ object SettingsKeys {
     const val STEAM_WEB_API_KEY_REMOVE = "steam_web_api_key_remove"
     const val RA_ACCOUNT = "retroachievements_account"
     const val RA_SIGN_OUT = "retroachievements_sign_out"
+    const val DISCORD_ACCOUNT = "discord_account"
+    const val DISCORD_PRESENCE = "discord_presence"
+    const val DISCORD_SIGN_OUT = "discord_sign_out"
     const val RESET = "reset_settings"
     const val START_UP_SOUND = "start_up_sound"
     const val WHO_AT_START = "who_at_start"
@@ -360,6 +363,9 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val deps = controller.deps
     val settings by deps.uiSettings.collectAsStateWithLifecycle()
+    val discordController = deps.discordPresence
+    val discordState = discordController?.state?.collectAsStateWithLifecycle()?.value
+        ?: dev.odinportal.lumen.home.launch.DiscordAccountState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val swap by deps.preferences.swapConfirmBack.collectAsStateWithLifecycle()
     val folder by deps.libraryActions.gameNativeFolder.collectAsStateWithLifecycle()
@@ -927,6 +933,64 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 key = SettingsKeys.RA_SIGN_OUT,
                 label = "Sign out of RetroAchievements",
                 onActivate = controller::signOutOfRetroAchievements,
+                chevron = false,
+            )
+        } else {
+            null
+        },
+        if (discordController != null) {
+            SettingsItem.Action(
+                key = SettingsKeys.DISCORD_ACCOUNT,
+                label = if (discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+                    "Discord account"
+                } else {
+                    when (discordState.status) {
+                        dev.odinportal.lumen.home.launch.DiscordLoginStatus.AUTHORIZING -> "Signing in to Discord"
+                        dev.odinportal.lumen.home.launch.DiscordLoginStatus.CONNECTING -> "Connecting to Discord"
+                        else -> "Sign in to Discord"
+                    }
+                },
+                about = discordState.message ?: when (discordState.status) {
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN -> "Connected to Discord."
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.AUTHORIZING -> "Finish signing in in Discord or your browser."
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.CONNECTING -> "Connecting your Discord account."
+                    else -> "Link your Discord account to share game activity."
+                },
+                onActivate = {
+                    if (discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+                        discordController.signIn()
+                    }
+                },
+                trailingText = when (discordState.status) {
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN -> discordState.username ?: "Connected"
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.AUTHORIZING -> "Waiting"
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.CONNECTING -> "Connecting"
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.ERROR -> "Try again"
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_OUT -> "Not connected"
+                },
+                trailingColor = if (discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) Lumen.colors.ink else Lumen.colors.ink60,
+                trailingCheck = discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN,
+                chevron = discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN,
+            )
+        } else {
+            null
+        },
+        if (discordController != null && discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+            SettingsItem.Toggle(
+                key = SettingsKeys.DISCORD_PRESENCE,
+                label = "Share game activity",
+                about = "Shows the game Lumen launched on your Discord profile. Discord must be installed.",
+                checked = settings.discordRichPresence,
+                onToggle = { enabled -> controller.updateSettings { it.copy(discordRichPresence = enabled) } },
+            )
+        } else {
+            null
+        },
+        if (discordController != null && discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+            SettingsItem.Action(
+                key = SettingsKeys.DISCORD_SIGN_OUT,
+                label = "Sign out of Discord",
+                onActivate = discordController::signOut,
                 chevron = false,
             )
         } else {

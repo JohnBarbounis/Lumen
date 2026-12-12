@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         graph.crashGuard.markLaunchStarted()
+        graph.discordPresence.attachActivity(this)
         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.let {
             screenReaderOn.value = it.isTouchExplorationEnabled
             it.addTouchExplorationStateChangeListener(screenReaderListener)

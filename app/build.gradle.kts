@@ -24,9 +24,15 @@ android {
         applicationId = "dev.odinportal.lumen.home"
         minSdk = 33
         targetSdk = 35
+        ndkVersion = "30.0.16248370"
         versionCode = 5
         versionName = "2.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++20"
+            }
+        }
         // the deployed artwork server (server/art-proxy), e.g. -Plumen.artServerUrl=https://lumen-art.<account>.workers.dev;
         // empty = off until the user sets one in Settings
         val artServerUrl = providers.gradleProperty("lumen.artServerUrl").getOrElse("").trim()
@@ -41,6 +47,14 @@ android {
             "lumen.gameInfoServerUrl must be an https:// address"
         }
         buildConfigField("String", "GAME_INFO_SERVER_URL", "\"$gameInfoServerUrl\"")
+        val discordApplicationId = providers.gradleProperty("lumen.discordApplicationId")
+            .getOrElse("1581294938547560578")
+            .trim()
+        require(discordApplicationId.matches(Regex("[0-9]{17,20}"))) {
+            "lumen.discordApplicationId must be a numeric Discord application ID"
+        }
+        buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
+        manifestPlaceholders["discordApplicationId"] = discordApplicationId
     }
 
     signingConfigs {
@@ -77,6 +91,14 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "4.1.2"
+        }
     }
 
     compileOptions {
@@ -96,6 +118,8 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":privileged"))
+    implementation(files("libs/discord_partner_sdk.aar"))
+    implementation(libs.browser)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

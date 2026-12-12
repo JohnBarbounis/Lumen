@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,8 +36,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import dev.odinportal.lumen.home.ui.lerpColor
+import coil3.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +51,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -161,6 +165,7 @@ private fun PageTitle(state: QuickPanelState) {
     LText(
         when (state.tab) {
             QuickTab.SETTINGS -> "QUICK SETTINGS"
+            QuickTab.DISCORD -> "DISCORD"
             QuickTab.PERFORMANCE -> "PERFORMANCE"
             QuickTab.BATTERY -> "BATTERY"
             QuickTab.APPEARANCE -> "APPEARANCE"
@@ -198,6 +203,7 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
             val sideBySide = sideBySideShown(state)
             when (state.tab) {
                 QuickTab.SETTINGS -> if (sideBySide) PlayingAndSwitch(state, Modifier.tracked(QuickItem.SWITCH_GAME)) else Header(state)
+                QuickTab.DISCORD -> Unit
                 QuickTab.BATTERY -> BatteryHero(battery, state.batteryMinutesLeft, state.vitals?.batteryTempTenths, state.chargeMinutesLeft, state.batteryMilliwatts)
                 QuickTab.PERFORMANCE -> PerfCard(state.perf, state.vitals)
                 QuickTab.EXTERNAL_DISPLAY -> state.externalDisplay?.let { DisplayCard(it) }
@@ -206,6 +212,10 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
             }
             var section: String? = null
             for (item in state.rows.flatten()) {
+                if (item == QuickItem.DISCORD_OVERVIEW) {
+                    DiscordOverview(state, Modifier.tracked(item))
+                    continue
+                }
                 if (item == QuickItem.SWITCH_GAME) {
                     if (!sideBySide) SwitchCard(state, Modifier.tracked(item))
                     continue
@@ -225,6 +235,99 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
         // over the rows, so a row's divider can't cut its bottom edge off; with no fill nothing under it is hidden
         // the side-by-side card draws its own outline, on its slanted half
         Highlight(state, bounds[state.focused].takeUnless { state.focused == QuickItem.SWITCH_GAME && sideBySideShown(state) })
+    }
+}
+
+@Composable
+private fun DiscordOverview(state: QuickPanelState, modifier: Modifier) {
+    val controller = state.discordPresence
+    val account = controller?.state?.collectAsState()?.value ?: DiscordAccountState()
+    val friends = controller?.friends?.collectAsState()?.value.orEmpty()
+    val shape = RoundedCornerShape(8.su)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.su)
+            .background(Deck.cardTop, shape)
+            .border(1.su, Deck.divider, shape)
+            .padding(16.su)
+            .testTag(DISCORD_CARD_TAG),
+        verticalArrangement = Arrangement.spacedBy(10.su),
+    ) {
+        val profile = account.profile
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.su)) {
+            DiscordAvatar(profile?.avatarUrl, account.username ?: "D", sizeSu = 48f)
+            Column(verticalArrangement = Arrangement.spacedBy(2.su)) {
+                LText(
+                    account.username ?: when (account.status) {
+                        DiscordLoginStatus.SIGNED_OUT -> "Sign in to Discord in Settings."
+                        DiscordLoginStatus.AUTHORIZING -> "Finish signing in in your browser."
+                        DiscordLoginStatus.CONNECTING -> "Connecting to Discord."
+                        DiscordLoginStatus.SIGNED_IN -> "Discord"
+                        DiscordLoginStatus.ERROR -> account.message ?: "Discord connection failed."
+                    },
+                    Lumen.typography.bodyStrong,
+                    color = Deck.text,
+                )
+                if (profile != null && profile.username != account.username) {
+                    LText("@${profile.username}", Lumen.typography.body, color = Deck.dim)
+                }
+                if (account.status == DiscordLoginStatus.SIGNED_IN) {
+                    LText("YOU", Lumen.typography.bodyStrong, color = Deck.dim)
+                }
+            }
+        }
+        if (account.status == DiscordLoginStatus.SIGNED_IN) {
+            SectionHeader("FRIENDS · ${friends.size}")
+            if (friends.isEmpty()) {
+                LText("No Discord friends.", Lumen.typography.body, color = Deck.dim)
+            } else {
+                friends.forEach { friend ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 5.su),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.su),
+                    ) {
+                        DiscordAvatar(friend.avatarUrl, friend.displayName, sizeSu = 42f)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.su)) {
+                            LText(friend.displayName, Lumen.typography.bodyStrong, color = Deck.text)
+                            val accountLine = buildList {
+                                if (friend.username.isNotBlank()) add("@${friend.username}")
+                                add(friend.status)
+                            }.joinToString(" · ")
+                            LText(accountLine, Lumen.typography.body, color = Deck.dim)
+                            val activityLine = listOfNotNull(
+                                friend.activityName,
+                                friend.activityDetails,
+                                friend.activityState,
+                            ).filter(String::isNotBlank).distinct().joinToString(" · ")
+                            if (activityLine.isNotBlank()) {
+                                LText(activityLine, Lumen.typography.body, color = Deck.text)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscordAvatar(url: String?, name: String, sizeSu: Float) {
+    Box(
+        Modifier.size(sizeSu.su).clip(CircleShape).background(Deck.rail),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            LText(name.firstOrNull()?.uppercase() ?: "D", Lumen.typography.bodyStrong, color = Deck.dim)
+        }
     }
 }
 
@@ -948,6 +1051,7 @@ internal data class RowLook(val icon: LumenIcon, val label: String, val value: S
 internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (item) {
     QuickItem.RETURN_TO_GAME -> RowLook(LumenIcon.PLAY, "Return to game")
     QuickItem.CLOSE_GAME -> RowLook(LumenIcon.CLOSE, "Close game")
+    QuickItem.DISCORD_OVERVIEW -> RowLook(LumenIcon.ACCOUNT, "Discord")
     QuickItem.BRIGHTNESS -> if (state.canSetBrightness) {
         RowLook(LumenIcon.BRIGHTNESS, "Brightness", "${state.brightness}%")
     } else {
@@ -1044,6 +1148,7 @@ private fun fanOther(mode: Int?): String? = when (mode) {
 
 private fun iconOf(page: QuickTab): LumenIcon = when (page) {
     QuickTab.SETTINGS -> LumenIcon.SETTINGS
+    QuickTab.DISCORD -> LumenIcon.ACCOUNT
     QuickTab.PERFORMANCE -> LumenIcon.PERFORMANCE
     QuickTab.BATTERY -> LumenIcon.BATTERY
     QuickTab.APPEARANCE -> LumenIcon.THEME
@@ -1070,6 +1175,7 @@ internal const val HIGHLIGHT_TAG = "quick:highlight"
 internal const val PLAY_TAG = "quick:play"
 internal const val DISPLAY_CARD_TAG = "quick:display"
 internal const val NOTICES_TAG = "quick:notices"
+internal const val DISCORD_CARD_TAG = "quick:discord"
 private const val MAX_NOTICES = 8
 // three across: the nine figures make a square, and "1050 MHz" fits whole (four cut it to "1050 M…", user 2026-12-10)
 private const val PERF_COLUMNS = 3

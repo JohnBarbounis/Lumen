@@ -447,6 +447,7 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     if (settings.hideNotInstalled != ui.hideNotInstalled) add(SettingsKeys.HIDE_NOT_INSTALLED)
     if (settings.secondScreen != ui.secondScreen) add(SettingsKeys.SECOND_SCREEN)
     if (settings.storeArtBackground != ui.storeArtBackground) add(SettingsKeys.STORE_ART_BACKGROUND)
+    if (settings.discordRichPresence != ui.discordRichPresence) add(SettingsKeys.DISCORD_PRESENCE)
     val n = settings.notifications
     val nd = ui.notifications
     if (n.sessionCard != nd.sessionCard) add(NotificationSettingsKeys.SESSION_CARD)

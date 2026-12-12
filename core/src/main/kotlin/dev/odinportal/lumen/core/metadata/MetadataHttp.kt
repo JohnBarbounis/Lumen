@@ -173,6 +173,7 @@ class UrlConnectionHttp(
             SteamStore.STORE_HOST,
             SteamStore.API_HOST,
             SteamStore.CDN_HOST,
+            "cdn.discordapp.com",
             "cdn.akamai.steamstatic.com",
             "steamcdn-a.akamaihd.net",
             "cdn.cloudflare.steamstatic.com",

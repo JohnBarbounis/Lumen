@@ -141,6 +141,14 @@ class DataStoreUiSettingsRepositoryTest {
         assertEquals(false, repository.settings.first().highContrast)
     }
 
+    @Test
+    fun discordRichPresenceStartsOffAndIsKept() = runBlocking {
+        repository.update { UiSettings() }
+        assertEquals(false, repository.settings.first().discordRichPresence)
+        repository.update { it.copy(discordRichPresence = true) }
+        assertEquals(true, DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).settings.first().discordRichPresence)
+    }
+
     /** The top bar's clock and battery start shown and are kept hidden once turned off. */
     @Test
     fun topBarItemsStartShownAndAreKept() = runBlocking {

@@ -78,6 +78,15 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun discordRichPresenceOptInIsBackedUp() {
+        val on = current.copy(ui = UiSettings(discordRichPresence = true))
+        val off = current.copy(ui = UiSettings(discordRichPresence = false))
+        assertEquals(true, SettingsBackup.fromJson(on.toJson(), off).ui.discordRichPresence)
+        assertEquals(false, SettingsBackup.fromJson(off.toJson(), on).ui.discordRichPresence)
+        assertEquals(true, SettingsBackup.fromJson("""{"lumenBackup":1,"ui":{}}""", on).ui.discordRichPresence)
+    }
+
+    @Test
     fun emulatorChoicesAreBackedUpAndAnOlderBackupKeepsThem() {
         val choices = dev.odinportal.lumen.core.library.EmulatorChoices(
             systems = mapOf("psx" to "com.retroarch.aarch64", "psp" to "org.ppsspp.ppssppgold"),

@@ -137,6 +137,8 @@ class DataStoreSealedStorage(private val context: Context) : SealedStorage {
 
 enum class CredentialState { ABSENT, PRESENT, NEEDS_REENTRY }
 
+data class DiscordAuthTokens(val accessToken: String?, val refreshToken: String)
+
 /** What a RetroAchievements username and Web API key (retroachievements.org/settings) look like. */
 object RetroAchievementsKeys {
     private val USERNAME = Regex("[A-Za-z0-9_.-]{2,32}")
@@ -252,6 +254,45 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         else -> CredentialState.PRESENT
     }
 
+    /** Discord's OAuth tokens, encrypted together and deliberately excluded from settings backups. */
+    suspend fun setDiscordAuthTokens(tokens: DiscordAuthTokens?) {
+        val refresh = tokens?.refreshToken?.trim().orEmpty()
+        if (refresh.isEmpty()) {
+            storage.write(DISCORD_REFRESH_TOKEN, null)
+            return
+        }
+        val access = tokens?.accessToken?.trim().orEmpty()
+        val encoded = if (access.isEmpty()) {
+            refresh
+        } else {
+            "$DISCORD_TOKEN_VERSION\n$access\n$refresh"
+        }
+        storage.write(DISCORD_REFRESH_TOKEN, cipher.encrypt(encoded.toByteArray(Charsets.UTF_8)))
+    }
+
+    /** Reads current tokens and supports the refresh-token-only value stored by older Lumen versions. */
+    suspend fun discordAuthTokens(): DiscordAuthTokens? {
+        val stored = open(DISCORD_REFRESH_TOKEN)?.takeIf(String::isNotBlank) ?: return null
+        if (!stored.startsWith("$DISCORD_TOKEN_VERSION\n")) {
+            return DiscordAuthTokens(accessToken = null, refreshToken = stored)
+        }
+        val parts = stored.split('\n', limit = 3)
+        if (parts.size != 3 || parts[2].isBlank()) return null
+        return DiscordAuthTokens(accessToken = parts[1].takeIf(String::isNotBlank), refreshToken = parts[2])
+    }
+
+    /** Backward-compatible access to the refresh token. */
+    suspend fun setDiscordRefreshToken(token: String?) {
+        if (token.isNullOrBlank()) {
+            setDiscordAuthTokens(null)
+            return
+        }
+        setDiscordAuthTokens(DiscordAuthTokens(discordAuthTokens()?.accessToken, token))
+    }
+
+    /** Null when no Discord token is stored or the Keystore can no longer decrypt it. */
+    suspend fun discordRefreshToken(): String? = discordAuthTokens()?.refreshToken
+
     private suspend fun open(name: String): String? {
         val sealed = storage.read(name) ?: return null
         return try {
@@ -269,5 +310,7 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         const val RA_USER = "retroachievements.user"
         const val RA_KEY = "retroachievements.key"
         const val STEAM_WEB_API = "steam.webapi"
+        const val DISCORD_REFRESH_TOKEN = "discord.refresh_token"
+        const val DISCORD_TOKEN_VERSION = "discord-tokens-v2"
     }
 }

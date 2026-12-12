@@ -267,12 +267,15 @@ interface QuickActions {
 }
 
 /** The pages of the icon column, top to bottom. */
-enum class QuickTab { SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL_DISPLAY, NOTIFICATIONS, POWER }
+enum class QuickTab { SETTINGS, DISCORD, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL_DISPLAY, NOTIFICATIONS, POWER }
 
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
     // Game
     RETURN_TO_GAME, CLOSE_GAME,
+
+    // Discord
+    DISCORD_OVERVIEW,
 
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
@@ -311,6 +314,7 @@ class QuickPanelState(
     private val lumen: QuickLumen = object : QuickLumen {},
     private val clock: () -> Long = android.os.SystemClock::uptimeMillis,
     val hasRunningGame: Boolean = title != null,
+    val discordPresence: DiscordPresenceController? = null,
     private val sound: (UiSound) -> Unit = {},
 ) {
     var tab: QuickTab by mutableStateOf(QuickTab.SETTINGS)
@@ -479,6 +483,7 @@ class QuickPanelState(
     private fun rebuildTabs() {
         tabs = buildList {
             add(QuickTab.SETTINGS)
+            add(QuickTab.DISCORD)
             if (rowsOf(QuickTab.PERFORMANCE).isNotEmpty() || hasRoot) add(QuickTab.PERFORMANCE)
             add(QuickTab.BATTERY)
             for (page in LUMEN_TABS) if (rowsOf(page).isNotEmpty() || (page == QuickTab.EXTERNAL_DISPLAY && externalDisplay != null)) add(page)
@@ -550,6 +555,7 @@ class QuickPanelState(
                 // System
                 if (hasRoot) add(QuickItem.SCREENSHOT)
             }
+            QuickTab.DISCORD -> add(QuickItem.DISCORD_OVERVIEW)
             QuickTab.PERFORMANCE -> {
                 // the overlay's figures come from root
                 if (hasRoot && perfOverlay != null) add(QuickItem.PERF_OVERLAY)
@@ -781,6 +787,7 @@ class QuickPanelState(
         when (item) {
             QuickItem.RETURN_TO_GAME -> actions.returnToGame()
             QuickItem.CLOSE_GAME -> actions.closeGame()
+            QuickItem.DISCORD_OVERVIEW -> Unit
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
@@ -1003,6 +1010,7 @@ class QuickPanelState(
         const val CONFIRM_MS = 4_000L
 
         fun tabOf(item: QuickItem): QuickTab = when (item) {
+            QuickItem.DISCORD_OVERVIEW -> QuickTab.DISCORD
             QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE, QuickItem.PERF_OVERLAY, QuickItem.GAME_PROFILE -> QuickTab.PERFORMANCE
             QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER -> QuickTab.BATTERY
             QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,

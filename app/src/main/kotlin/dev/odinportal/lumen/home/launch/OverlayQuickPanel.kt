@@ -69,6 +69,7 @@ internal class OverlayQuickPanel(
     private val sound: (dev.odinportal.lumen.home.sound.UiSound) -> Unit = {},
     /** Lumen's settings and the system actions on Appearance, External display, Notifications and Power. */
     private val lumen: QuickLumen = object : QuickLumen {},
+    private val discordPresence: DiscordPresenceController? = null,
 ) : GameKeys.Panel {
     private val main = Handler(Looper.getMainLooper())
     private var shown: Shown? = null
@@ -131,7 +132,17 @@ internal class OverlayQuickPanel(
                 onSwitch(gameId)
             }
         }
-        val state = QuickPanelState(controls, actions, title, lastFocus, art, lumen, hasRunningGame = hasRunningGame, sound = sound)
+        val state = QuickPanelState(
+            controls,
+            actions,
+            title,
+            lastFocus,
+            art,
+            lumen,
+            hasRunningGame = hasRunningGame,
+            sound = sound,
+            discordPresence = discordPresence,
+        )
         router.sink = dev.odinportal.lumen.home.input.InputSink { action, isRepeat ->
             if (shown === current && !current.leaving) state.onAction(action, isRepeat)
         }

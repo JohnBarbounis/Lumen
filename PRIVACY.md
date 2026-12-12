@@ -23,6 +23,7 @@ downloads altogether, in Settings > Art and Downloads.
 | Games installed on your PC (only with PC streaming and a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the computers signed in to your Steam account and the games installed on your PC, so only those are added to it |
 | Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |
 | ROM achievements (only if you sign in) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and the RetroAchievements ids of the games you open. Your ROM files never leave the device: Lumen hashes them on the device |
+| Discord account, friends, and game activity (only after you sign in; game activity sharing only when enabled in Settings > Users and Accounts > Discord) | Discord, through its Social SDK and OAuth sign-in; avatar images from `cdn.discordapp.com` | Discord receives the account-link request and friend-list requests. When sharing is enabled, it also receives the title and public HTTPS cover URL of the game Lumen launched while it is open. Lumen loads friend avatars from Discord's CDN |
 | Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`) | Nothing about you |
 
 ## On your device only
@@ -35,6 +36,10 @@ downloads altogether, in Settings > Art and Downloads.
   your network, and left out of backups and problem reports.
 - **Your RetroAchievements username and Web API key**, if you sign in: stored encrypted the same way. Backups hold
   the username, never the key.
+- **Your Discord sign-in**, if you link an account: its access and refresh tokens are encrypted with Android's Keystore
+  key and left out of backups. Sign out removes the saved tokens.
+- **Discord profile details**, while connected: friend names, usernames, avatars, statuses, and available activity
+  details are shown in Quick Controls. Lumen does not save these details or send them anywhere else.
 - **Usage access** (play time and recently played): read on the device, never uploaded.
 - **Layout previews**: a screenshot of each home layout, taken by Lumen itself for Settings > Home Screen > Layout, kept
   in Lumen's own app storage and never shared or uploaded. Retake there replaces one; uninstalling removes them.

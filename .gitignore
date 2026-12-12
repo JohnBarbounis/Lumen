@@ -3,6 +3,7 @@ research/evidence/raw/
 /decompiled/
 .gradle/
 build/
+**/.cxx/
 local.properties
 .kotlin/
 *.iml

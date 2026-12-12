@@ -3,6 +3,7 @@ package dev.odinportal.lumen.home
 import android.app.Application
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import dev.odinportal.lumen.core.capability.AndroidCapabilityProbe
 import dev.odinportal.lumen.core.db.LumenDatabase
 import dev.odinportal.lumen.core.launch.AndroidGameLauncher
@@ -23,6 +24,9 @@ import dev.odinportal.lumen.home.media.AndroidCaptureStore
 import dev.odinportal.lumen.home.launch.AndroidDeviceControls
 import dev.odinportal.lumen.home.launch.AndroidPauseAudio
 import dev.odinportal.lumen.home.launch.GamePause
+import dev.odinportal.lumen.home.launch.AndroidDiscordPresencePlatform
+import dev.odinportal.lumen.home.launch.DiscordPresenceController
+import dev.odinportal.lumen.home.launch.SecureDiscordTokenStore
 import dev.odinportal.lumen.home.launch.PrefsFrozenPackages
 import dev.odinportal.lumen.home.shell.SharedPrefsProfileStore
 import dev.odinportal.lumen.home.update.AndroidUpdateInstaller
@@ -58,13 +62,17 @@ import dev.odinportal.lumen.privileged.PrivilegedState
 import dev.odinportal.lumen.core.library.PackageChangeMonitor
 import dev.odinportal.lumen.core.session.UsageAccess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import org.json.JSONException
+import java.io.IOException
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -77,6 +85,7 @@ import kotlinx.coroutines.flow.stateIn
 class AppGraph(private val app: Application) {
     val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val mainScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var discordArtworkJob: Job? = null
 
     val crashGuard: CrashGuard by lazy { CrashGuard(app) }
     val database: LumenDatabase by lazy { LumenDatabase.create(app) }
@@ -173,6 +182,19 @@ class AppGraph(private val app: Application) {
     val uiSettings: StateFlow<UiSettings> by lazy {
         uiSettingsRepository.settings.stateIn(mainScope, SharingStarted.Eagerly, UiSettings())
     }
+    val discordPresence: DiscordPresenceController by lazy {
+        DiscordPresenceController(
+            AndroidDiscordPresencePlatform(),
+            BuildConfig.DISCORD_APPLICATION_ID,
+            mainScope,
+            SecureDiscordTokenStore(
+                dev.odinportal.lumen.core.metadata.CredentialStore(
+                    AndroidKeystoreCipher(),
+                    DataStoreSealedStorage(app),
+                ),
+            ),
+        )
+    }
     val privilegedGateway: PrivilegedGateway by lazy { PrivilegedGateways.select(app) }
     /** The game's art on a second screen (the AYN Thor's lower panel). */
     val secondScreen: dev.odinportal.lumen.home.display.SecondScreen by lazy {
@@ -204,6 +226,13 @@ class AppGraph(private val app: Application) {
 
     val gamePause: GamePause by lazy {
         GamePause(mainScope, privilegedGateway, PrefsFrozenPackages(app), AndroidPauseAudio(app)).also { pause ->
+            pause.onPresenceChanged = ::updateDiscordGamePresence
+            mainScope.launch {
+                uiSettings.map { it.discordRichPresence }.distinctUntilChanged().collect { enabled ->
+                    discordPresence.setEnabled(enabled)
+                    if (enabled) updateDiscordGamePresence(pause.game)
+                }
+            }
             mainScope.launch {
                 privilegedGateway.state.collect { if (it is PrivilegedState.Connected) pause.sweep() }
             }
@@ -311,6 +340,7 @@ class AppGraph(private val app: Application) {
             activity = { gameIdFor -> sessionTracker.activity(java.time.LocalDate.now(), java.time.ZoneId.systemDefault(), gameIdFor) },
             closer = OverlayGameCloser(app, uiSettings),
             gamePause = gamePause,
+            discordPresence = discordPresence,
             frontSignals = gamePause,
             songs = YouTubeSongSource(GameSongStore(java.io.File(app.filesDir, "game_songs.json"))),
             songPlayers = { YouTubeSongPlayer(app) },
@@ -378,5 +408,34 @@ class AppGraph(private val app: Application) {
      */
     fun onTrimMemory(level: Int) {
         if (captureStoreLazy.isInitialized()) captureStore.onTrimMemory(level)
+    }
+
+    private fun updateDiscordGamePresence(game: GamePause.Game?) {
+        discordArtworkJob?.cancel()
+        discordArtworkJob = null
+        discordPresence.updateGame(game?.title)
+        val gameId = game?.gameId ?: return
+        if (!uiSettings.value.discordRichPresence) return
+        discordArtworkJob = backgroundScope.launch {
+            val artworkUrl = try {
+                metadataRepository.discordArtworkUrl(gameId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                Log.w("LumenDiscord", "Game artwork lookup failed", e)
+                null
+            } catch (e: JSONException) {
+                Log.w("LumenDiscord", "Game artwork lookup returned invalid metadata", e)
+                null
+            }
+            if (artworkUrl == null) {
+                Log.w("LumenDiscord", "No public artwork URL was available for Rich Presence")
+            } else {
+                Log.d("LumenDiscord", "Public artwork URL resolved for Rich Presence")
+            }
+            mainScope.launch {
+                if (gamePause.game == game) discordPresence.updateGame(game.title, artworkUrl)
+            }
+        }
     }
 }

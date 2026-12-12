@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 const val OFL_ASSET = "licenses/OFL.txt"
 const val SOUND_CREDITS_ASSET = "third_party/CREDITS.txt"
 const val APACHE_ASSET = "licenses/Apache-2.0.txt"
+const val DISCORD_SDK_NOTICES_ASSET = "licenses/Discord-Social-SDK-License-Notices.txt"
 
 /** Where game info for games that aren't on Steam comes from. RAWG's terms ask for credit with a link wherever its data is shown. */
 const val GAME_INFO_CREDIT = "Game info from IGDB (via Playnite's service) and RAWG: details, backgrounds and screenshots for " +
@@ -50,6 +51,9 @@ fun AboutScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val apacheLicense by produceState(emptyList<String>()) {
         value = withContext(Dispatchers.IO) { readAssetParagraphs(context, APACHE_ASSET) }
+    }
+    val discordNotices by produceState(emptyList<String>()) {
+        value = withContext(Dispatchers.IO) { readAssetParagraphs(context, DISCORD_SDK_NOTICES_ASSET) }
     }
 
     val items = buildList {
@@ -100,6 +104,8 @@ fun AboutScreen(controller: ShellController, entry: BackStackEntry) {
         license.forEachIndexed { index, paragraph -> add(SettingsItem.Text("ofl:$index", paragraph)) }
         add(SettingsItem.Header("Apache License 2.0"))
         apacheLicense.forEachIndexed { index, paragraph -> add(SettingsItem.Text("apache:$index", paragraph)) }
+        add(SettingsItem.Header("Discord Social SDK"))
+        discordNotices.forEachIndexed { index, paragraph -> add(SettingsItem.Text("discord-sdk:$index", paragraph)) }
     }
     val firstKey = "about:version"
 

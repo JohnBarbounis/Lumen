@@ -135,6 +135,54 @@ class CredentialStoreTest {
     }
 
     @Test
+    fun discordRefreshTokenIsEncryptedAndRemovable() = runBlocking {
+        val storage = MemoryStorage()
+        val store = CredentialStore(XorCipher(), storage)
+        val token = "discord-refresh-token"
+
+        store.setDiscordRefreshToken(token)
+
+        assertEquals(token, store.discordRefreshToken())
+        assertFalse(String(storage.values.getValue("discord.refresh_token").ciphertext, Charsets.UTF_8).contains(token))
+        store.setDiscordRefreshToken(null)
+        assertNull(store.discordRefreshToken())
+        assertTrue(storage.values.isEmpty())
+    }
+
+    @Test
+    fun discordAccessAndRefreshTokensRoundTripTogether() = runBlocking {
+        val storage = MemoryStorage()
+        val store = CredentialStore(XorCipher(), storage)
+        val tokens = DiscordAuthTokens("discord-access-token", "discord-refresh-token")
+
+        store.setDiscordAuthTokens(tokens)
+
+        assertEquals(tokens, store.discordAuthTokens())
+        val ciphertext = String(storage.values.getValue("discord.refresh_token").ciphertext, Charsets.UTF_8)
+        assertFalse(ciphertext.contains(tokens.accessToken!!))
+        assertFalse(ciphertext.contains(tokens.refreshToken))
+    }
+
+    @Test
+    fun discordRefreshTokensFromOlderVersionsStillRestore() = runBlocking {
+        val store = CredentialStore(XorCipher(), MemoryStorage())
+        store.setDiscordRefreshToken("legacy-refresh-token")
+
+        assertEquals(DiscordAuthTokens(null, "legacy-refresh-token"), store.discordAuthTokens())
+    }
+
+    @Test
+    fun undecryptableDiscordRefreshTokenNeedsSignInAgain() = runBlocking {
+        val cipher = XorCipher()
+        val store = CredentialStore(cipher, MemoryStorage())
+        store.setDiscordRefreshToken("discord-refresh-token")
+
+        cipher.broken = true
+
+        assertNull(store.discordRefreshToken())
+    }
+
+    @Test
     fun steamWebApiKeyFormat() {
         assertTrue(SteamWebApiKeys.isValid(key))
         assertTrue(SteamWebApiKeys.isValid(" $key "))

@@ -1,0 +1,1 @@
+-keep class dev.odinportal.lumen.home.launch.AndroidDiscordPresencePlatform { *; }

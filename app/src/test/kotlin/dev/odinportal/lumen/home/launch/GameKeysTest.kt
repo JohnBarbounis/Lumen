@@ -41,6 +41,9 @@ class GameKeysTest {
         override fun singleHomeSwallowed() {
             calls += "swallowed"
         }
+        override fun pausedGameHomeSwallowed() {
+            calls += "resume hint"
+        }
         override fun dismissHomeHint() {
             calls += "hint gone"
         }
@@ -249,13 +252,53 @@ class GameKeysTest {
     }
 
     @Test
-    fun theHoldDoesNothingWhileLumenIsOverThePausedGame() {
+    fun homeTwiceFromLumenResumesThePausedGame() {
+        host.paused = true
+        host.front = GameKeys.Front.LUMEN
+        assertTrue(tap(KeyEvent.KEYCODE_HOME).first)
+        assertEquals(emptyList<String>(), host.calls)
+
+        advance(100)
+        assertTrue(down(KeyEvent.KEYCODE_HOME))
+        assertEquals(listOf("hint gone", "resume"), host.calls)
+        assertTrue(up(KeyEvent.KEYCODE_HOME))
+        advance(1_000)
+        assertEquals(listOf("hint gone", "resume"), host.calls)
+    }
+
+    @Test
+    fun aSingleHomeFromLumenDoesNotResumeThePausedGame() {
+        host.paused = true
+        host.front = GameKeys.Front.LUMEN
+        tap(KeyEvent.KEYCODE_HOME)
+        assertEquals(emptyList<String>(), host.calls)
+
+        advance(DoubleHomeDetector.WINDOW_MILLIS)
+        assertEquals(listOf("home"), host.calls)
+    }
+
+    @Test
+    fun aGuardedHomeFromLumenExplainsHowToResumeThePausedGame() {
+        host.paused = true
+        host.front = GameKeys.Front.LUMEN
+        host.guarding = true
+        tap(KeyEvent.KEYCODE_HOME)
+        assertEquals(listOf("resume hint"), host.calls)
+
+        advance(100)
+        tap(KeyEvent.KEYCODE_HOME)
+        assertEquals(listOf("resume hint", "hint gone", "resume"), host.calls)
+    }
+
+    @Test
+    fun holdingHomeInLumenOverThePausedGameOpensQuickSettings() {
         host.paused = true
         host.front = GameKeys.Front.LUMEN
         assertTrue(down(KeyEvent.KEYCODE_HOME))
-        advance(1_000)
-        assertEquals(listOf("resume"), host.calls)
-        assertFalse(keys.panelOpen)
+        advance(DoubleHomeDetector.HOLD_MILLIS)
+        assertEquals(listOf("panel over lumen"), host.calls)
+        assertTrue(keys.panelOpen)
+        assertTrue(keys.panelOverLumen)
     }
 
     @Test

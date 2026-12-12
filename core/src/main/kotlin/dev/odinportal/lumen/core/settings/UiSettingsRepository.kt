@@ -70,6 +70,8 @@ data class UiSettings(
     val perfOverlay: Int = 0,
     /** The Store shows the focused game's art behind it. */
     val storeArtBackground: Boolean = false,
+    /** Shares the title of the active game with Discord Rich Presence. */
+    val discordRichPresence: Boolean = false,
 )
 
 /** Selene's Trailer delay (`trailerdelay`): how long a game stays selected before its trailer plays; [NEVER]: only when opened. */

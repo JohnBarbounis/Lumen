@@ -817,6 +817,7 @@ class FakeShell(
     val gameNativeCompat: FakeGameNativeCompat = FakeGameNativeCompat(),
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
+    val discordPresence: dev.odinportal.lumen.home.launch.DiscordPresenceController? = null,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -872,6 +873,7 @@ class FakeShell(
         gameNativeCompat = gameNativeCompat,
         pcHosts = pcHosts,
         gameNativeDetection = gameNativeDetection,
+        discordPresence = discordPresence,
     )
 }
 
@@ -937,7 +939,7 @@ class FakeGamePause : dev.odinportal.lumen.home.shell.GamePausePort {
     /** False to make a detach fail (the game wasn't actually frozen), so the shell ends it instead of keeping it. */
     var canDetach = true
 
-    override fun watch(packageName: String, source: GameSource, title: String?) {
+    override fun watch(packageName: String, source: GameSource, title: String?, gameId: String?) {
         calls += "watch $packageName"
         currentPackage = packageName
     }

@@ -315,7 +315,7 @@ class QuickPanelStateTest {
         // one item a row
         assertTrue(panel.rows.all { it.size == 1 })
         // no root, no tuning, nothing of Lumen's: no Performance, Appearance or External display
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
         assertEquals(listOf(QuickItem.DO_NOT_DISTURB), state(QuickItem.DO_NOT_DISTURB).items)
         assertEquals(listOf(QuickItem.SLEEP, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), state(QuickItem.SLEEP).items)
         // automatic brightness, no light sensor, a fixed volume
@@ -351,7 +351,7 @@ class QuickPanelStateTest {
         controls.withDeviceRoot()
         panel.refresh()
         assertTrue(QuickItem.WIFI in panel.items)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
     }
 
     @Test
@@ -507,7 +507,7 @@ class QuickPanelStateTest {
     @Test
     fun leftOrAGoIntoThePageAndBComesBackOutThenCloses() {
         val panel = state(onRail = true)
-        panel.press(InputAction.DOWN, InputAction.DOWN, InputAction.DOWN)
+        panel.press(InputAction.DOWN, InputAction.DOWN, InputAction.DOWN, InputAction.DOWN)
         assertEquals(QuickTab.POWER, panel.tab)
         assertTrue(panel.railFocused)
         panel.press(InputAction.LEFT)
@@ -758,6 +758,7 @@ class QuickPanelStateTest {
                 QuickItem.AIRPLANE_MODE, QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS,
                 QuickItem.GAMEPAD_MOUSE, QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS, QuickItem.SCREENSHOT,
             ),
+            QuickTab.DISCORD to listOf(QuickItem.DISCORD_OVERVIEW),
             QuickTab.PERFORMANCE to listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE),
             QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER),
             QuickTab.APPEARANCE to listOf(
@@ -769,11 +770,11 @@ class QuickPanelStateTest {
         )
         for ((page, items) in pages) for (item in items) assertEquals(item.name, page, QuickPanelState.tabOf(item))
         controls.withDeviceRoot(ALL_TUNING)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), state().tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), state().tabs)
         // everything there: every page, Lumen's after Battery
         lumen.layout = HomeMode.SPOTLIGHT
         lumen.display = ExternalDisplayInfo("TV", 1920, 1080, 60f)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY) + QuickPanelState.LUMEN_TABS, state().tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY) + QuickPanelState.LUMEN_TABS, state().tabs)
         // no root: Performance only for PULSE's row
         controls.root = false
         controls.tuningNow = null
@@ -811,8 +812,11 @@ class QuickPanelStateTest {
     fun theShouldersSwitchPagesAndStopAtTheEnds() {
         controls.withDeviceRoot()
         val panel = state()
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
         assertEquals(QuickTab.SETTINGS, panel.tab)
+        panel.press(InputAction.NEXT_TAB)
+        assertEquals(QuickTab.DISCORD, panel.tab)
+        assertEquals(listOf(QuickItem.DISCORD_OVERVIEW), panel.items)
         panel.press(InputAction.NEXT_TAB)
         assertEquals(QuickTab.PERFORMANCE, panel.tab)
         assertEquals(listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN), panel.items)
@@ -826,7 +830,7 @@ class QuickPanelStateTest {
         assertEquals(listOf(QuickItem.DO_NOT_DISTURB), panel.items)
         panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
         assertEquals(QuickTab.POWER, panel.tab)
-        panel.press(InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB)
+        panel.press(InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB)
         assertEquals(QuickTab.SETTINGS, panel.tab)
         assertEquals(panel.items.first(), panel.focused)
         panel.press(InputAction.PREV_TAB)
@@ -857,7 +861,7 @@ class QuickPanelStateTest {
         assertEquals(QuickTab.POWER, panel.tab)
         panel.press(InputAction.UP, InputAction.UP, InputAction.UP, InputAction.UP, InputAction.UP)
         assertEquals(QuickTab.SETTINGS, panel.tab)
-        panel.press(InputAction.DOWN, InputAction.LEFT)
+        panel.press(InputAction.DOWN, InputAction.DOWN, InputAction.LEFT)
         assertFalse(panel.railFocused)
         assertEquals(QuickItem.PERFORMANCE_MODE, panel.focused)
         // back in (Right at High), then A goes back to the rows and sets nothing
@@ -932,8 +936,8 @@ class QuickPanelStateTest {
         controls.withDeviceRoot(DeviceTuning())
         val panel = state()
         assertEquals(QuickItem.VOLUME, panel.focused)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
-        panel.press(InputAction.NEXT_TAB)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
         assertEquals(QuickTab.PERFORMANCE, panel.tab)
         assertTrue(panel.rows.isEmpty())
         // the Settings page's row isn't shown here: Left, A and Right leave it alone
@@ -946,7 +950,7 @@ class QuickPanelStateTest {
         // nothing on this page to go back to
         panel.press(InputAction.LEFT, InputAction.CONFIRM)
         assertTrue(panel.railFocused)
-        panel.press(InputAction.UP)
+        panel.press(InputAction.UP, InputAction.UP)
         assertEquals(QuickTab.SETTINGS, panel.tab)
 
         // nor Auto-rotate, remembered from the last opening
@@ -1441,8 +1445,8 @@ class QuickPanelStateTest {
         panel.press(InputAction.CONFIRM)
         assertEquals(listOf(UiSound.CONFIRM), sounds)
         sounds.clear()
-        panel.press(InputAction.NEXT_TAB)
-        assertEquals(listOf(UiSound.MOVE), sounds)
+        panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
+        assertEquals(listOf(UiSound.MOVE, UiSound.MOVE), sounds)
         sounds.clear()
         panel.press(InputAction.RIGHT)
         assertEquals(listOf(UiSound.MOVE), sounds)
@@ -1539,7 +1543,7 @@ class QuickPanelStateTest {
         val panel = state(QuickItem.VOLUME)
         panel.press(InputAction.DOWN, InputAction.DOWN)
         assertEquals(QuickItem.AUTO_BRIGHTNESS, panel.focused)
-        panel.press(InputAction.NEXT_TAB)
+        panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
         assertEquals(QuickItem.PERFORMANCE_MODE, panel.focused)
         panel.press(InputAction.DOWN)
         assertEquals(QuickItem.FAN, panel.focused)
@@ -1551,7 +1555,7 @@ class QuickPanelStateTest {
         panel.press(InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB)
         assertEquals(QuickTab.PERFORMANCE, panel.tab)
         assertEquals(QuickItem.FAN, panel.focused)
-        panel.press(InputAction.PREV_TAB)
+        panel.press(InputAction.PREV_TAB, InputAction.PREV_TAB)
         assertEquals(QuickItem.AUTO_BRIGHTNESS, panel.focused)
         // a tap on the icon too
         panel.tapTab(QuickTab.POWER)
@@ -1759,7 +1763,7 @@ class QuickPanelStateTest {
         assertFalse(QuickTab.EXTERNAL_DISPLAY in none.tabs)
         lumen.display = ExternalDisplayInfo("LG TV", 1920, 1080, 59.94f)
         none.refresh()
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.BATTERY, QuickTab.EXTERNAL_DISPLAY, QuickTab.NOTIFICATIONS, QuickTab.POWER), none.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.EXTERNAL_DISPLAY, QuickTab.NOTIFICATIONS, QuickTab.POWER), none.tabs)
         val panel = state(QuickItem.SECOND_SCREEN)
         assertEquals(QuickTab.EXTERNAL_DISPLAY, panel.tab)
         assertEquals(listOf(QuickItem.SECOND_SCREEN), panel.items)

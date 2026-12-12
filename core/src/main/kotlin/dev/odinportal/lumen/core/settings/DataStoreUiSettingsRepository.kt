@@ -169,6 +169,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             secondScreen = this[Keys.SECOND_SCREEN] ?: defaults.secondScreen,
             perfOverlay = (this[Keys.PERF_OVERLAY] ?: defaults.perfOverlay).coerceIn(0, 4),
             storeArtBackground = this[Keys.STORE_ART_BACKGROUND] ?: defaults.storeArtBackground,
+            discordRichPresence = this[Keys.DISCORD_RICH_PRESENCE] ?: defaults.discordRichPresence,
         )
     }
 
@@ -322,6 +323,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.SECOND_SCREEN] = settings.secondScreen
         this[Keys.PERF_OVERLAY] = settings.perfOverlay
         this[Keys.STORE_ART_BACKGROUND] = settings.storeArtBackground
+        this[Keys.DISCORD_RICH_PRESENCE] = settings.discordRichPresence
         val notifications = settings.notifications
         this[Keys.SESSION_CARD] = notifications.sessionCard
         this[Keys.PROGRESS_CARDS] = notifications.progressCards
@@ -407,6 +409,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val PERF_OVERLAY = intPreferencesKey("perf_overlay")
         // "_v2": off became the default, the theme's wallpaper behind the Store (user 2026-12-07); the old key held on for everyone
         val STORE_ART_BACKGROUND = booleanPreferencesKey("store_art_background_v2")
+        val DISCORD_RICH_PRESENCE = booleanPreferencesKey("discord_rich_presence")
         val SESSION_CARD = booleanPreferencesKey("notify_session_card")
         val PROGRESS_CARDS = booleanPreferencesKey("notify_progress_cards")
         val NOTIFICATION_SOUND = booleanPreferencesKey("notify_sound")

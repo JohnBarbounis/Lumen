@@ -1,6 +1,7 @@
 package dev.odinportal.lumen.home.screens
 
 import android.app.Application
+import android.app.Activity
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,6 +18,12 @@ import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.launch.DiscordPresenceController
+import dev.odinportal.lumen.home.launch.DiscordPresenceEvents
+import dev.odinportal.lumen.home.launch.DiscordPresencePlatform
+import dev.odinportal.lumen.home.launch.DiscordProfile
+import dev.odinportal.lumen.home.launch.DiscordTokenStore
+import dev.odinportal.lumen.core.metadata.DiscordAuthTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,9 +51,13 @@ class AccountAndStoreSettingsTest {
     private lateinit var router: InputRouter
     private val steam = FakeSteamAccount(SteamAccountState.SignedIn("Player", "1", 3))
 
-    private fun start(settings: Boolean = true) {
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, steam = steam)
+    private fun start(
+        settings: Boolean = true,
+        discordPresence: DiscordPresenceController? = null,
+        reuseScope: Boolean = false,
+    ) {
+        if (!reuseScope || !::scope.isInitialized) scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, steam = steam, discordPresence = discordPresence)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         if (settings) controller.navigate(Destination.Settings)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
@@ -132,5 +143,52 @@ class AccountAndStoreSettingsTest {
         // no Store in the tests: neither the group nor its new row
         compose.onNodeWithTag(SettingsGroup.STORE.key).assertDoesNotExist()
         compose.onNodeWithTag(SettingsKeys.STORE_HIDE_OWNED).assertDoesNotExist()
+    }
+
+    @Test
+    fun discordMustBeConnectedBeforeGameActivityCanBeEnabled() {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        start(discordPresence = discord, reuseScope = true)
+        openAccounts()
+
+        compose.onNodeWithTag(SettingsKeys.DISCORD_ACCOUNT).assertExists()
+        compose.onNodeWithTag(SettingsKeys.DISCORD_PRESENCE).assertDoesNotExist()
+        downTo(SettingsKeys.DISCORD_ACCOUNT)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(1, platform.authorizations)
+
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        compose.waitForIdle()
+        compose.onNodeWithTag(SettingsKeys.DISCORD_PRESENCE).assertExists()
+        compose.onNodeWithTag(SettingsKeys.DISCORD_SIGN_OUT).assertExists()
+    }
+
+    private class FakeDiscordTokenStore : DiscordTokenStore {
+        override suspend fun read(): DiscordAuthTokens? = null
+        override suspend fun write(tokens: DiscordAuthTokens?) = Unit
+    }
+
+    private class FakeDiscordPresencePlatform : DiscordPresencePlatform {
+        var authorizations = 0
+        var events: DiscordPresenceEvents? = null
+
+        override fun attachActivity(activity: Activity) = Unit
+        override fun start(applicationId: String, events: DiscordPresenceEvents): Boolean {
+            this.events = events
+            return true
+        }
+        override fun runCallbacks() = Unit
+        override fun authorize() {
+            authorizations++
+        }
+        override fun connect(accessToken: String, refreshToken: String) = Unit
+        override fun refresh(refreshToken: String) = Unit
+        override fun update(title: String, artworkUrl: String?) = Unit
+        override fun clear() = Unit
+        override fun disconnect() = Unit
+        override fun signOut() = Unit
     }
 }

@@ -789,7 +789,7 @@ private const val SESSION_CARD_HEIGHT = 156f
 /**
  * Selene's closing screen (`HomeNav.ShowClosingScreen`) while Close game ends the game: the game's art soft and dark
  * (blurred, 55 %, 1.1×), a radial veil, the square or cover tile (220, r26, a white edge), the logo or the name, and
- * "Closing this game or app" with three pulsing dots; it fades in over 320 ms while the tile rises 18 su (520 ms),
+ * "Closing game" with three pulsing dots; it fades in over 320 ms while the tile rises 18 su (520 ms),
  * and fades out over 450 ms once the game is gone.
  */
 @Composable
@@ -873,7 +873,7 @@ fun ClosingScreen(game: GameView, modifier: Modifier = Modifier) {
                 title()
             }
             Row(Modifier.padding(top = 14.su), verticalAlignment = Alignment.CenterVertically) {
-                LText("Closing this game or app", type.bodyLarge.copy(fontSize = scale.sp(24f)), color = Color.White.copy(alpha = 0xB8 / 255f))
+                LText("Closing game", type.bodyLarge.copy(fontSize = scale.sp(24f)), color = Color.White.copy(alpha = 0xB8 / 255f))
                 val dots = rememberInfiniteTransition(label = "closingDots")
                 repeat(3) { i ->
                     val dot by dots.animateFloat(

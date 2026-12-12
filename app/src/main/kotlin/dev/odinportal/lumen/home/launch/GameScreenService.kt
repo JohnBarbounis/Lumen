@@ -35,9 +35,9 @@ import java.time.ZoneId
  *
  * It also gives Lumen Selene's Guide button (D-1): while a game Lumen started is in front, Home twice opens Lumen over it
  * and pauses it ([GamePause]); one Home is the system's, sent once the double-press window has passed. The Guide button
- * (BUTTON_MODE) does the same in one press, as Selene's Guide does. While the game is paused, the next Home or Guide
- * press goes back to it. Home held opens the quick panel over the running game (ADR-0020), which takes the controller
- * until it closes. Non-volume keys keep their existing routing and otherwise pass through untouched ([GameKeys]).
+ * (BUTTON_MODE) does the same in one press, as Selene's Guide does. While Lumen covers the paused game, Home twice
+ * resumes it and Guide resumes it at once. Home held opens the quick panel over the game (ADR-0020), which takes the
+ * controller until it closes. Non-volume keys keep their existing routing and otherwise pass through untouched ([GameKeys]).
  */
 class GameScreenService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
@@ -101,6 +101,10 @@ class GameScreenService : AccessibilityService() {
 
         override fun singleHomeSwallowed() {
             toast.show("Press Home twice to go home", ok = true, hint = true)
+        }
+
+        override fun pausedGameHomeSwallowed() {
+            toast.show("Press Home twice to resume game", ok = true, hint = true)
         }
 
         override fun dismissHomeHint() = toast.removeHint()
@@ -170,6 +174,7 @@ class GameScreenService : AccessibilityService() {
                     override fun shutdown() = quickRoot.shutdown()
                 },
             ),
+            discordPresence = graph.discordPresence,
         )
     }
 
