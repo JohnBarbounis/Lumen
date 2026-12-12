@@ -8,6 +8,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +52,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.GameSource
+import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.steam.SteamAccountState
+import dev.odinportal.lumen.home.launch.DiscordLoginStatus
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
@@ -106,6 +112,9 @@ internal class SetupItem(
 fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRun: Boolean = true) {
     val deps = controller.deps
     val steam by deps.steam.state.collectAsStateWithLifecycle()
+    val retro by deps.retro.state.collectAsStateWithLifecycle()
+    val discord = deps.discordPresence
+    val discordState = discord?.state?.collectAsStateWithLifecycle()?.value
     var installedSources by remember { mutableStateOf(deps.sourceApps.installedSources()) }
     val gameNative = GameSource.GAMENATIVE in installedSources
     val droidDeck = GameSource.DROIDDECK in installedSources
@@ -188,6 +197,52 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 run = { controller.navigate(Destination.SteamGridDbKey) },
             ),
         )
+        add(
+            SetupItem(
+                key = "retroachievements",
+                title = "RetroAchievements",
+                icon = SetupIcon.ROMS,
+                about = (retro as? RaAccountState.SignedOut)?.reason ?: RETROACHIEVEMENTS_ABOUT,
+                ready = retro is RaAccountState.SignedIn,
+                optional = true,
+                readyWord = "Signed in",
+                missingWord = if (retro is RaAccountState.Loading) "Loading" else "Optional",
+                action = "Sign in",
+                run = { controller.navigate(Destination.RetroAchievementsSignIn) },
+            ),
+        )
+        if (discord != null && discordState != null) {
+            add(
+                SetupItem(
+                    key = "discord",
+                    title = "Discord",
+                    icon = SetupIcon.GAMENATIVE,
+                    about = discordState.message ?: when (discordState.status) {
+                        DiscordLoginStatus.SIGNED_IN -> "Connected to Discord."
+                        DiscordLoginStatus.AUTHORIZING -> "Finish signing in in Discord or your browser."
+                        DiscordLoginStatus.CONNECTING -> "Connecting your Discord account."
+                        else -> "Connect Discord. Turn on game activity sharing in Settings."
+                    },
+                    ready = discordState.status == DiscordLoginStatus.SIGNED_IN,
+                    optional = true,
+                    readyWord = "Connected",
+                    missingWord = when (discordState.status) {
+                        DiscordLoginStatus.AUTHORIZING -> "Waiting"
+                        DiscordLoginStatus.CONNECTING -> "Connecting"
+                        DiscordLoginStatus.ERROR -> "Try again"
+                        else -> "Optional"
+                    },
+                    action = "Sign in",
+                    run = {
+                        if (discordState.status == DiscordLoginStatus.SIGNED_IN) {
+                            controller.navigate(Destination.Settings)
+                        } else {
+                            discord.signIn()
+                        }
+                    },
+                ),
+            )
+        }
         add(
             SetupItem(
                 key = "loading",
@@ -326,14 +381,22 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 color = colors.inkAt(0.7f),
                 textAlign = TextAlign.Center,
             )
-            val fit = setupRowFit(items.size, Lumen.scale)
+            val fit = setupRowFit(minOf(items.size, 4), Lumen.scale)
             val panelWidth = setupPanelWidth(Lumen.scale)
-            Row(Modifier.padding(top = 46.su), horizontalArrangement = Arrangement.spacedBy(fit.gapSu.su)) {
+            val scroll = rememberScrollState()
+            Row(
+                Modifier.padding(top = 46.su).horizontalScroll(scroll).padding(horizontal = 24.su),
+                horizontalArrangement = Arrangement.spacedBy(fit.gapSu.su),
+            ) {
                 items.forEachIndexed { i, item ->
+                    val requester = remember(item.key) { BringIntoViewRequester() }
+                    LaunchedEffect(i == index, requester) {
+                        if (i == index) requester.bringIntoView()
+                    }
                     Rising(delayMillis = 140 + i * 45, fromSu = 18f, millis = 320) {
                         // touch: the first tap shows the card's details, the next does its step (A)
-                        Box(Modifier.tapToFocus(i == index, onFocus = { index = i })) {
-                            SetupCard(item, focused = i == index, pop = pops[item.key] ?: 0, widthSu = fit.cardSu, refresh = resumes)
+                        Box(Modifier.bringIntoViewRequester(requester).padding(horizontal = 8.su).tapToFocus(i == index, onFocus = { index = i })) {
+                            SetupCard(item, focused = i == index, pop = pops[item.key] ?: 0, widthSu = fit.cardSu - 16f, refresh = resumes)
                         }
                     }
                 }
@@ -427,7 +490,14 @@ internal fun SetupCard(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SetupIconTile(item, SETUP_CARD_ICON_SU, refresh)
-        LText(item.title, if (narrow) type.labelStrong.copy(fontSize = scale.sp(17f)) else type.labelStrong, Modifier.padding(top = 14.su), maxLines = 1)
+        LText(
+            item.title,
+            if (narrow) type.labelStrong.copy(fontSize = scale.sp(17f)) else type.labelStrong,
+            Modifier.padding(top = 14.su),
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+            wholeWords = true,
+        )
         Box(Modifier.padding(top = 9.su).graphicsLayer { scaleX = chipPop.value; scaleY = chipPop.value }) {
             SetupChip(item)
         }

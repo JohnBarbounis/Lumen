@@ -979,7 +979,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             SettingsItem.Toggle(
                 key = SettingsKeys.DISCORD_PRESENCE,
                 label = "Share game activity",
-                about = "Shows the game Lumen launched on your Discord profile. Discord must be installed.",
+                about = "Shows the game Lumen launched on your Discord profile.",
                 checked = settings.discordRichPresence,
                 onToggle = { enabled -> controller.updateSettings { it.copy(discordRichPresence = enabled) } },
             )

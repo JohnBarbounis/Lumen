@@ -25,8 +25,8 @@ android {
         minSdk = 33
         targetSdk = 35
         ndkVersion = "30.0.16248370"
-        versionCode = 5
-        versionName = "2.1.1"
+        versionCode = 6
+        versionName = "3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {

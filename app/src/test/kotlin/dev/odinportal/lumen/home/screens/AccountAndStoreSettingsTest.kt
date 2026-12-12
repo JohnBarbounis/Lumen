@@ -4,14 +4,24 @@ import android.app.Application
 import android.app.Activity
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.store.StoreItem
 import dev.odinportal.lumen.core.store.StoreState
 import dev.odinportal.lumen.home.fakes.FakeShell
+import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
+import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
@@ -55,10 +65,12 @@ class AccountAndStoreSettingsTest {
         settings: Boolean = true,
         discordPresence: DiscordPresenceController? = null,
         reuseScope: Boolean = false,
+        firstRun: Boolean = false,
+        retro: FakeRetroAchievements = FakeRetroAchievements(),
     ) {
         if (!reuseScope || !::scope.isInitialized) scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, steam = steam, discordPresence = discordPresence)
-        controller = ShellController(shell.deps, startWithOnboarding = false)
+        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, steam = steam, discordPresence = discordPresence, retro = retro)
+        controller = ShellController(shell.deps, startWithOnboarding = firstRun)
         if (settings) controller.navigate(Destination.Settings)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
@@ -164,6 +176,64 @@ class AccountAndStoreSettingsTest {
         compose.waitForIdle()
         compose.onNodeWithTag(SettingsKeys.DISCORD_PRESENCE).assertExists()
         compose.onNodeWithTag(SettingsKeys.DISCORD_SIGN_OUT).assertExists()
+    }
+
+    @Test
+    fun firstRunOpensRetroAchievementsAndUpdatesItsStatus() {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        val retro = FakeRetroAchievements()
+        start(settings = false, discordPresence = discord, reuseScope = true, firstRun = true, retro = retro)
+        compose.onNodeWithTag(SetupKeys.card("discord")).assertExists()
+        val retroCard = compose.onNodeWithTag(SetupKeys.card("retroachievements"))
+        retroCard.assertIsDisplayed()
+        val title = compose.onNode(hasText("RetroAchievements") and hasAnyAncestor(hasTestTag(SetupKeys.card("retroachievements"))), useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        assertTrue(title.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+        assertFalse(layouts.single().hasVisualOverflow)
+        retroCard.performTouchInput { click() }
+        retroCard.performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(Destination.RetroAchievementsSignIn, controller.navigator.current.destination)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        compose.runOnUiThread { retro.mutableState.value = RaAccountState.SignedIn("Player") }
+        compose.waitForIdle()
+        compose.onNode(hasText("✓ SIGNED IN") and hasAnyAncestor(hasTestTag(SetupKeys.card("retroachievements"))), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun setupCheckConnectsDiscordAndKeepsTheLongRowNavigable() {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        start(settings = false, discordPresence = discord, reuseScope = true)
+        compose.runOnUiThread { controller.navigate(Destination.SetupCheck) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(SetupKeys.card("retroachievements")).assertExists()
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        compose.onNodeWithTag(SetupKeys.card("discord")).assertIsDisplayed()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(1, platform.authorizations)
+        compose.onNode(hasText("WAITING") and hasAnyAncestor(hasTestTag(SetupKeys.card("discord"))), useUnmergedTree = true).assertExists()
+        compose.runOnUiThread { platform.events?.onFailure("Sign-in failed") }
+        compose.waitForIdle()
+        compose.onNode(hasText("TRY AGAIN") and hasAnyAncestor(hasTestTag(SetupKeys.card("discord"))), useUnmergedTree = true).assertExists()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(2, platform.authorizations)
+        compose.runOnUiThread { platform.events?.onReady(DiscordProfile("123", "Player", "player", null)) }
+        compose.waitForIdle()
+        compose.onNode(hasText("✓ CONNECTED") and hasAnyAncestor(hasTestTag(SetupKeys.card("discord"))), useUnmergedTree = true).assertExists()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(2, platform.authorizations)
+        assertEquals(Destination.Settings, controller.navigator.current.destination)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        compose.onNodeWithTag(SetupKeys.card("shizuku")).assertIsDisplayed()
+        repeat(6) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        compose.onNodeWithTag(SetupKeys.card("folders")).assertIsDisplayed()
     }
 
     private class FakeDiscordTokenStore : DiscordTokenStore {
