@@ -1,6 +1,9 @@
 package dev.odinportal.lumen.core.library
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.ResolveInfo
 import android.provider.DocumentsContract
 import dev.odinportal.lumen.core.db.LumenDatabase
 import dev.odinportal.lumen.core.db.SessionEntity
@@ -24,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -114,6 +118,54 @@ class AndroidLibraryRepositoryTest {
         assertEquals(listOf("android:b"), repo.games.awaitSize(1).map { it.id })
         assertEquals(listOf("android:a"), repo.hiddenGames.awaitSize(1).map { it.id })
         assertNotNull(repo.game("android:a"))
+    }
+
+    @Test
+    fun unhiddenAppStaysOutOfGamesUntilExplicitlyAdded() = runBlocking {
+        val packageName = "example.tool"
+        val id = GameIds.android(packageName)
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName)
+        val info = ApplicationInfo().apply { this.packageName = packageName }
+        val resolve = ResolveInfo().apply {
+            nonLocalizedLabel = "Tool"
+            activityInfo = ActivityInfo().apply {
+                this.packageName = packageName
+                name = "$packageName.Main"
+                applicationInfo = info
+            }
+        }
+        shadowOf(RuntimeEnvironment.getApplication().packageManager).addResolveInfoForIntent(intent, resolve)
+        val repo = repository()
+        assertEquals(id, repo.hideAndroidApp(packageName))
+        assertEquals(id, repo.hiddenGames.awaitSize(1).single().id)
+        repo.setFavourite(id, true)
+        repo.setHidden(id, false)
+        repo.hiddenGames.first { it.isEmpty() }
+        repo.games.first { it.isEmpty() }
+        assertTrue(db.gameDao().get(id)!!.favourite)
+
+        assertEquals(id, repo.addAndroidApp(packageName))
+        val restored = repo.games.awaitSize(1).single()
+        assertTrue(restored.isFavourite)
+        assertFalse(restored.isAppOnly)
+    }
+
+    @Test
+    fun discoveredGamePreviouslyHiddenAsAnAppKeepsItsHiddenState() = runBlocking {
+        native.games = listOf(discovered("android:a", "Alpha"))
+        val repo = repository()
+        repo.refresh()
+        repo.games.awaitSize(1)
+        val template = db.gameDao().get("android:a")!!
+        db.gameDao().putAndroidApp(template.copy(id = "android:tool", manual = true), appOnly = true, hidden = true)
+        repo.hiddenGames.awaitSize(1)
+
+        native.games = listOf(discovered("android:a", "Alpha"), discovered("android:tool", "Tool"))
+        repo.refresh()
+        val hidden = repo.hiddenGames.first { it.singleOrNull()?.isAppOnly == false }.single()
+        assertEquals("android:tool", hidden.id)
+        repo.setHidden(hidden.id, false)
+        assertTrue(repo.games.awaitSize(2).any { it.id == hidden.id })
     }
 
     @Test

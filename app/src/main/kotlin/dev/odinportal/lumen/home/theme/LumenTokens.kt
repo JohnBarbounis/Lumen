@@ -268,8 +268,6 @@ object LumenSpacing {
     const val SPOTLIGHT_PITCH = 178f
     const val SPOTLIGHT_ANCHOR_SLOT = 2
     const val SPOTLIGHT_BLOCK_WIDTH = 900f
-    const val TRAILER_CARD_WIDTH = 284f
-    const val TRAILER_CARD_SCALE = 1.5f
     const val SHOT_GAP = 22f
     const val LIBRARY_COVER_WIDTH = 211.9f
     const val LIBRARY_COVER_HEIGHT = 317.8f

@@ -89,12 +89,17 @@ class AndroidLibraryRepository(
 
     /** Visible games, most recently played first, then by title. */
     override val games: StateFlow<List<GameEntry>> = library
-        .map { entries -> entries.filterNot { it.isHidden || it.isRemoved } }
+        .map { entries -> entries.filterNot { it.isHidden || it.isRemoved || it.isAppOnly } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val hiddenGames: StateFlow<List<GameEntry>> = library
         .map { entries -> entries.filter { it.isHidden && !it.isRemoved } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** App-only rows are retained so a hidden-app setting can be restored. */
+    val appOnlyIds: StateFlow<Set<String>> = library
+        .map { entries -> entries.filter { it.isAppOnly && !it.isRemoved }.mapTo(HashSet()) { it.id } }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     /** Games taken out of the library (Remove from library), still installed, to put back. */
     val removedGames: StateFlow<List<GameEntry>> = library
@@ -425,9 +430,16 @@ class AndroidLibraryRepository(
     suspend fun addAndroidApp(packageName: String): String? {
         val discovered = AndroidNativeSource(context).entryFor(packageName) ?: return null
         return withContext(ioDispatcher) {
-            if (gameDao.get(discovered.id) == null) gameDao.upsertManual(discovered.toEntity(installed = true, manual = true))
-            gameDao.setRemoved(discovered.id, false)
-            gameDao.setHidden(discovered.id, false)
+            gameDao.putAndroidApp(discovered.toEntity(installed = true, manual = true), appOnly = false, hidden = false)
+            discovered.id
+        }
+    }
+
+    /** Hides a tool without making it a game when it is later unhidden. */
+    suspend fun hideAndroidApp(packageName: String): String? {
+        val discovered = AndroidNativeSource(context).entryFor(packageName) ?: return null
+        return withContext(ioDispatcher) {
+            gameDao.putAndroidApp(discovered.toEntity(installed = true, manual = true), appOnly = true, hidden = true)
             discovered.id
         }
     }

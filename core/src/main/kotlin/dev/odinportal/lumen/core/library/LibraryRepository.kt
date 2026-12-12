@@ -41,6 +41,11 @@ data class GameEntry(
     val hostOffline: Boolean = false,
 )
 
+/** A library row kept only to record an app's hidden state, not a game. */
+const val APP_ONLY_EXTRA = "lumen.appOnly"
+
+val GameEntry.isAppOnly: Boolean get() = launchExtras[APP_ONLY_EXTRA] == "true"
+
 interface LibraryRepository {
     val games: StateFlow<List<GameEntry>>
     suspend fun refresh()

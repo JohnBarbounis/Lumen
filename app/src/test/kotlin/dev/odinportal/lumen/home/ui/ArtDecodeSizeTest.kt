@@ -18,11 +18,12 @@ class ArtDecodeSizeTest {
 
     @Test
     fun tilesAreDecodedAtLeastAsBigAsTheyAreDrawnZoomed() {
-        // the art drawn through decodePx: Spotlight tiles, the trailer card at its widest, Collection covers, the screenshot
+        // the art drawn through decodePx: Spotlight tiles and expanded art, Collection covers, the screenshot
         // strip (448 su, 1.03), Spotlight card pictures (420 x 236, 1.04), Store and News tiles (420 x 236, 1.04 to 1.06)
         val drawn = listOf(
             LumenSpacing.SPOTLIGHT_TILE to LumenFocus.tile.scale,
-            LumenSpacing.TRAILER_CARD_WIDTH to LumenSpacing.TRAILER_CARD_SCALE,
+            SPOTLIGHT_ARTWORK_WIDTH to 1f,
+            SPOTLIGHT_ARTWORK_HEIGHT to 1f,
             LumenSpacing.LIBRARY_COVER_WIDTH to LumenFocus.cover.scale,
             LumenSpacing.LIBRARY_COVER_HEIGHT to LumenFocus.cover.scale,
             448f to 1.03f,

@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -109,6 +110,7 @@ class SteamMetadataRepository(
     private val metadataDao = database.metadataDao()
 
     private val userFiles = UserArtFiles(File(context.filesDir, "user_art"))
+    @Volatile private var wideGridAccessAvailable = false
 
     /** The pictures the player chose, by game and kind, as file URIs: laid over the downloaded art in [all]. */
     private val userUris = MutableStateFlow<Map<String, Map<ArtKind, String>>>(emptyMap())
@@ -131,7 +133,11 @@ class SteamMetadataRepository(
     ) { rows, trailers, steamMatches, chosen ->
         val steamApps = steamMatches.mapNotNull { m -> m.providerId.toIntOrNull()?.takeIf { it > 0 }?.let { m.gameId to it } }.toMap()
         val downloaded = rows.filter { it.status == MetadataStatus.OK }.associate { row ->
-            val metadata = MetadataMapping.toMetadata(row).copy(steamAppId = steamApps[row.gameId])
+            val wide = File(gameDir(row.gameId), WIDE_GRID_FILE).takeIf { !row.artEvicted && it.isFile }
+            val metadata = MetadataMapping.toMetadata(row).copy(
+                steamAppId = steamApps[row.gameId],
+                wideGridUri = wide?.let { Uri.fromFile(it).buildUpon().appendQueryParameter("v", it.lastModified().toString()).build().toString() },
+            )
             row.gameId to if (trailers) metadata else metadata.copy(trailers = emptyList())
         }
         if (chosen.isEmpty()) {
@@ -145,7 +151,7 @@ class SteamMetadataRepository(
             }
             merged
         }
-    }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val ingest = MutableStateFlow<IngestState>(IngestState.Idle)
     override val ingestState: StateFlow<IngestState> = ingest.asStateFlow()
@@ -211,7 +217,12 @@ class SteamMetadataRepository(
             scope.launch {
                 val kinds = mediaDownloads.map { it?.takeIf(MediaDownloads::allowed)?.let { d -> Triple(d.gameArt, d.trailers, d.installedOnly) } }.distinctUntilChanged()
                 combine(library.games, kinds) { games, wanted -> games to wanted }
-                    .collect { (games, wanted) -> if (wanted != null) enqueueDue(games) }
+                    .collect { (games, wanted) ->
+                        if (wanted != null) {
+                            if (wanted.first) sgdbAccess()
+                            enqueueDue(games)
+                        }
+                    }
             }
         }
         scope.launch {
@@ -459,11 +470,13 @@ class SteamMetadataRepository(
     /** Stores the user's SteamGridDB key (or removes it with null) and refetches games Steam could not match. */
     suspend fun setSteamGridDbKey(key: String?) {
         credentials.setSteamGridDbKey(key)
+        sgdbAccess()
         if (key.isNullOrBlank()) return
         val retry = metadataDao.getAll()
             .filter { it.status != MetadataStatus.OK || it.source == MetadataProviders.LOCAL }
             .map { it.gameId }
         requestIngest(retry, force = true)
+        retryDue()
     }
 
     /**
@@ -472,11 +485,13 @@ class SteamMetadataRepository(
      */
     suspend fun setArtServerUrl(url: String?) {
         credentials.setArtServerUrl(url)
+        sgdbAccess()
         if (url.isNullOrBlank()) return
         val retry = metadataDao.getAll()
             .filter { it.status != MetadataStatus.OK || it.source == MetadataProviders.LOCAL }
             .map { it.gameId }
         requestIngest(retry, force = true)
+        retryDue()
     }
 
     /** The address the user set; null when none (the build's default may still be in use, see [artServerDefault]). */
@@ -486,7 +501,7 @@ class SteamMetadataRepository(
     private suspend fun sgdbAccess(): SgdbAccess? {
         val server = credentials.artServerUrl() ?: ArtServer.normalize(artServerDefault)
         artServerHosts.hosts = setOfNotNull(server?.let(ArtServer::host))
-        return SgdbAccess.resolve(credentials.steamGridDbKey(), server)
+        return SgdbAccess.resolve(credentials.steamGridDbKey(), server).also { wideGridAccessAvailable = it != null }
     }
 
     suspend fun hasSteamGridDbKey(): Boolean = credentials.steamGridDbState() == CredentialState.PRESENT
@@ -650,12 +665,17 @@ class SteamMetadataRepository(
         val sgdb = sgdbAccess() ?: return emptyList()
         val game = gameDao.get(gameId) ?: return emptyList()
         val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
-        val sgdbGameId = metadataDao.match(gameId)?.takeIf { it.provider == MetadataProviders.STEAMGRIDDB }?.providerId?.toLongOrNull()
-            ?: searchSgdb(title, sgdb)?.providerId?.toLongOrNull()
-            ?: return emptyList()
+        val match = metadataDao.match(gameId)
+        val sgdbGameId = if (kind == ArtKind.WIDE_GRID) {
+            wideGridGameId(game, title, sgdb, match)
+        } else {
+            match?.takeIf { it.provider == MetadataProviders.STEAMGRIDDB }?.providerId?.toLongOrNull()
+                ?: searchSgdb(title, sgdb)?.providerId?.toLongOrNull()
+        } ?: return emptyList()
         return when (kind) {
             ArtKind.COVER -> sgdbImages(SteamGridDb.gridsUrl(sgdbGameId, square = false, sgdb.apiBase), sgdb)
             ArtKind.TILE -> sgdbImages(SteamGridDb.gridsUrl(sgdbGameId, square = true, sgdb.apiBase), sgdb)
+            ArtKind.WIDE_GRID -> sgdbImages(SteamGridDb.wideGridsUrl(sgdbGameId, sgdb.apiBase), sgdb).filter(::isWideGrid)
             ArtKind.BACKGROUND -> SteamGridDb.sharpestHeroesFirst(sgdbImages(SteamGridDb.heroesUrl(sgdbGameId, sgdb.apiBase), sgdb))
             ArtKind.LOGO -> sgdbImages(SteamGridDb.logosUrl(sgdbGameId, sgdb.apiBase), sgdb)
         }.take(MAX_ART_CHOICES)
@@ -859,7 +879,10 @@ class SteamMetadataRepository(
         val errors = rows.filter { it.status == MetadataStatus.ERROR }.map(IngestPolicy::errorRetryAt)
         val pendingArt = rows.mapNotNull { row ->
             pendingFailures[row.gameId]
-                ?.takeIf { row.status == MetadataStatus.OK && row.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT }
+                ?.takeIf {
+                    row.status == MetadataStatus.OK &&
+                        (row.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT || wideGridDue(row.gameId))
+                }
                 ?.let { it.atMillis + IngestPolicy.errorBackoff(it.attempts) }
         }
         return (errors + pendingArt).filter { it > now }.minOrNull()
@@ -984,13 +1007,72 @@ class SteamMetadataRepository(
     private fun isDueFor(row: MetadataEntity?, now: Long, wanted: MediaDownloads, roomForEvicted: Boolean): Boolean =
         IngestPolicy.isDue(row, now, wanted.gameArt, roomForEvicted, row?.let { pendingFailures[it.gameId] }) ||
             (wanted.gameArt && row != null && IngestPolicy.isLogoRetryDue(row, now)) ||
+            (wanted.gameArt && wideGridAccessAvailable && row?.status == MetadataStatus.OK && !row.artEvicted && wideGridDue(row.gameId) &&
+                pendingFailures[row.gameId]?.let { now - it.atMillis >= IngestPolicy.errorBackoff(it.attempts) } != false) ||
             (wanted.trailers && isTrailerLookupDue(row, now))
+
+    private fun wideGridDue(gameId: String): Boolean {
+        val dir = gameDir(gameId)
+        if (File(dir, WIDE_GRID_FILE).isFile) return false
+        val checked = File(dir, WIDE_GRID_CHECKED)
+        if (!checked.isFile) return true
+        val checkedAt = checked.readText().toLongOrNull() ?: return true
+        return clock() - checkedAt >= IngestPolicy.NOT_FOUND_RETRY_MS
+    }
+
+    private suspend fun wideGridGameId(game: GameEntity, title: String, sgdb: SgdbAccess, match: MetadataMatchEntity?): Long? =
+        match?.takeIf { it.provider == MetadataProviders.STEAMGRIDDB }?.providerId?.toLongOrNull()
+            ?: (IngestPolicy.steamAppIdOf(game) ?: match?.takeIf { it.provider == MetadataProviders.STEAM }?.providerId?.toIntOrNull())
+                ?.let { fetchTextOrNull(SteamGridDb.steamGameUrl(it, sgdb.apiBase), sgdb.headers)?.let(SteamGridDb::parseGameId) }
+            ?: searchSgdb(title, sgdb)?.providerId?.toLongOrNull()
+
+    private fun isWideGrid(image: SgdbImage): Boolean =
+        image.width == 920 && image.height == 430 || image.width == 460 && image.height == 215
+
+    private suspend fun refreshWideGrid(row: MetadataEntity, game: GameEntity, title: String) {
+        if (!wideGridDue(row.gameId)) return
+        val sgdb = sgdbAccess() ?: return
+        val match = metadataDao.match(row.gameId)
+        val sgdbId = wideGridGameId(game, title, sgdb, match)
+        val images = sgdbId?.let { sgdbImages(SteamGridDb.wideGridsUrl(it, sgdb.apiBase), sgdb) }.orEmpty()
+        var bitmap: Bitmap? = null
+        for (image in images.filter(::isWideGrid).take(MAX_CANDIDATES)) {
+            val candidate = downloadFirst(listOf(image.url), Derivative.WIDE_GRID) ?: continue
+            if (candidate.width.toLong() * 430 == candidate.height.toLong() * 920) {
+                bitmap = candidate
+                break
+            }
+            candidate.recycle()
+        }
+        val current = metadataDao.get(row.gameId)
+        if (current == null || current.status != MetadataStatus.OK || current.artEvicted || metadataDao.match(row.gameId) != match) {
+            bitmap?.recycle()
+            return
+        }
+        val dir = gameDir(row.gameId)
+        dir.mkdirs()
+        val target = File(dir, WIDE_GRID_FILE)
+        val oldBytes = target.takeIf { it.isFile }?.length() ?: 0L
+        if (bitmap == null) {
+            File(dir, WIDE_GRID_CHECKED).writeText(clock().toString())
+            return
+        }
+        val output = ArtProcessor.fitTo(bitmap, Derivative.WIDE_GRID.width, Derivative.WIDE_GRID.height)
+        val bytes = ArtProcessor.writeWebp(output, target, alpha = false)
+        if (output !== bitmap) output.recycle()
+        bitmap.recycle()
+        File(dir, WIDE_GRID_CHECKED).delete()
+        evictFor(row.gameId, (current.artBytes - oldBytes + bytes).coerceAtLeast(0))
+        metadataDao.upsert(current.copy(artBytes = (current.artBytes - oldBytes + bytes).coerceAtLeast(0)))
+    }
 
     private suspend fun recordError(gameId: String) {
         val existing = metadataDao.get(gameId)
         if (existing?.status == MetadataStatus.OK) {
             // the row keeps its details; one still waiting for its art backs off in memory instead
-            if (existing.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT || existing.artEvicted) {
+            if (existing.fetchedAtMillis == IngestPolicy.ART_PENDING_FETCHED_AT || existing.artEvicted ||
+                (wideGridAccessAvailable && wideGridDue(gameId))
+            ) {
                 val attempts = (pendingFailures[gameId]?.attempts ?: 0) + 1
                 val at = clock()
                 pendingFailures[gameId] = IngestPolicy.PendingFailure(attempts, at)
@@ -1058,9 +1140,16 @@ class SteamMetadataRepository(
             if (wanted.trailers && current != null && isTrailerLookupDue(current, clock())) {
                 refreshYoutubeTrailer(current, title, posters = wanted.gameArt)
             }
+            if (wanted.gameArt) {
+                val latest = metadataDao.get(gameId)
+                if (latest != null && latest.status == MetadataStatus.OK && !latest.artEvicted) refreshWideGrid(latest, game, title)
+            }
             return
         }
-        if (!force && copySiblingArt(game, wanted)) return
+        if (!force && copySiblingArt(game, wanted)) {
+            metadataDao.get(gameId)?.let { refreshWideGrid(it, game, title) }
+            return
+        }
         val sgdb = if (wanted.gameArt) sgdbAccess() else null
 
         var match = resolveMatch(game, title, sgdb, force)
@@ -1102,7 +1191,15 @@ class SteamMetadataRepository(
             throw e
         }
         built.squarePick?.let { saveSquarePick(gameId, it) }
-        evictFor(gameId, built.bytes)
+        val wideFile = File(gameDir, WIDE_GRID_FILE)
+        val wideBytes = if (force) {
+            wideFile.delete()
+            File(gameDir, WIDE_GRID_CHECKED).delete()
+            0L
+        } else {
+            wideFile.takeIf { it.isFile }?.length() ?: 0L
+        }
+        evictFor(gameId, built.bytes + wideBytes)
         val metadata = GameMetadata(
             gameId = gameId,
             description = collected?.description,
@@ -1125,8 +1222,9 @@ class SteamMetadataRepository(
             criticScore = collected?.criticScore,
             communityScore = collected?.communityScore,
         )
-        metadataDao.upsert(MetadataMapping.toEntity(metadata, built.bytes, trailerCheckedAt = trailerCheckedAt))
-        gameDir.listFiles()?.filter { it.name != stamp }?.forEach { it.deleteRecursively() }
+        metadataDao.upsert(MetadataMapping.toEntity(metadata, built.bytes + wideBytes, trailerCheckedAt = trailerCheckedAt))
+        gameDir.listFiles()?.filter { it.isDirectory && it.name != stamp }?.forEach { it.deleteRecursively() }
+        if (wanted.gameArt) metadataDao.get(gameId)?.let { refreshWideGrid(it, game, title) }
     }
 
     /**
@@ -1155,6 +1253,10 @@ class SteamMetadataRepository(
             try {
                 dir.mkdirs()
                 files.distinct().forEach { it.copyTo(File(dir, it.name), overwrite = true) }
+                listOf(WIDE_GRID_FILE, WIDE_GRID_CHECKED).forEach { name ->
+                    File(gameDir, name).delete()
+                    File(gameDir(siblingId), name).takeIf { it.isFile }?.copyTo(File(gameDir, name), overwrite = true)
+                }
                 true
             } catch (e: IOException) {
                 dir.deleteRecursively()
@@ -1182,7 +1284,7 @@ class SteamMetadataRepository(
             ),
         )
         metadataDao.match(siblingId)?.let { metadataDao.upsertMatch(it.copy(gameId = game.id, updatedAt = clock())) }
-        gameDir.listFiles()?.filter { it.name != stamp }?.forEach { it.deleteRecursively() }
+        gameDir.listFiles()?.filter { it.isDirectory && it.name != stamp }?.forEach { it.deleteRecursively() }
         return true
     }
 
@@ -1771,6 +1873,8 @@ class SteamMetadataRepository(
     }
 
     companion object {
+        private const val WIDE_GRID_FILE = "wide_grid.webp"
+        private const val WIDE_GRID_CHECKED = ".wide_grid_checked"
         private const val MAX_SCREENSHOTS = 8
         private const val MAX_FULL_SCREENSHOTS = 8
         private const val MAX_TRAILER_POSTERS = 3

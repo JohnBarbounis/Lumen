@@ -1,14 +1,18 @@
 package dev.odinportal.lumen.home.screens
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.view.KeyEvent
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
+import dev.odinportal.lumen.core.library.GameIds
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.HomeMode
@@ -42,12 +46,13 @@ class AppsScreenTest {
 
     private fun app(n: Int) = InstalledApp("App $n", "pkg.app$n")
 
-    private fun start(count: Int) {
+    private fun start(count: Int, configure: (FakeShell) -> Unit = {}) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope)
         shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         shell.systemActions.apps = (1..count).map(::app)
         shell.library.openableApps += (1..count).map { "pkg.app$it" }
+        configure(shell)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -121,6 +126,50 @@ class AppsScreenTest {
     }
 
     @Test
+    fun allAppsExcludesGamesButKeepsToolsPinnedToHome() {
+        start(6) { shell ->
+            val manualId = GameIds.android("pkg.app2")
+            val pinnedId = GameIds.android("pkg.app4")
+            shell.library.replaceAll(listOf(fakeGame(2).copy(id = manualId), fakeGame(4).copy(id = pinnedId)))
+            shell.preferences.setPinnedApps(listOf(pinnedId))
+            shell.systemActions.apps = listOf(
+                app(1),
+                app(2),
+                app(3).copy(category = ApplicationInfo.CATEGORY_GAME, isGame = true),
+                app(4),
+                app(5).copy(isGame = true),
+                app(6).copy(category = ApplicationInfo.CATEGORY_GAME, isGame = false),
+            )
+        }
+        compose.onNodeWithTag(appTileTag("pkg.app1")).assertExists()
+        compose.onNodeWithTag(appTileTag("pkg.app2")).assertDoesNotExist()
+        compose.onNodeWithTag(appTileTag("pkg.app3")).assertDoesNotExist()
+        compose.onNodeWithTag(appTileTag("pkg.app4")).assertExists()
+        compose.onNodeWithTag(appTileTag("pkg.app5")).assertDoesNotExist()
+        compose.onNodeWithTag(appTileTag("pkg.app6")).assertExists()
+
+        press(KeyEvent.KEYCODE_BUTTON_X)
+        compose.onNodeWithTag(appTileTag("pkg.app1")).assertDoesNotExist()
+        assertTrue(shell.library.games.value.any { it.id == GameIds.android("pkg.app1") })
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(listOf("pkg.app4"), shell.systemActions.openedApps)
+    }
+
+    @Test
+    fun searchingFindsToolsButNotGames() {
+        start(4) { shell ->
+            shell.library.replaceAll(listOf(fakeGame(2).copy(id = GameIds.android("pkg.app2"))))
+        }
+        press(KeyEvent.KEYCODE_BUTTON_Y)
+        compose.onNodeWithTag(APPS_SEARCH_FIELD).performTextInput("App 2")
+        compose.onNodeWithText("No apps match").assertExists()
+        compose.onNodeWithTag(appTileTag("pkg.app2")).assertDoesNotExist()
+        compose.onNodeWithTag(APPS_SEARCH_FIELD).performTextClearance()
+        compose.onNodeWithTag(APPS_SEARCH_FIELD).performTextInput("App 4")
+        compose.onNodeWithTag(appTileTag("pkg.app4")).assertExists()
+    }
+
+    @Test
     fun appOptionsOpenAndroidInfoAndHideAnyAppInTheHiddenGamesList() {
         start(3)
         press(KeyEvent.KEYCODE_BUTTON_SELECT)
@@ -137,6 +186,7 @@ class AppsScreenTest {
             listOf(dev.odinportal.lumen.core.library.GameIds.android("pkg.app1")),
             shell.deps.libraryActions.hiddenGames.value.map { it.id },
         )
+        val backup = controller.currentBackup()
         compose.onNodeWithTag(appTileTag("pkg.app1")).assertDoesNotExist()
 
         compose.runOnUiThread { controller.navigate(Destination.HiddenGames) }
@@ -144,8 +194,16 @@ class AppsScreenTest {
         compose.onNodeWithText("pkg.app1").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue(shell.deps.libraryActions.hiddenGames.value.isEmpty())
+        assertTrue(shell.library.games.value.none { it.id == GameIds.android("pkg.app1") })
+        compose.runOnUiThread { controller.applyBackup(backup) }
+        compose.waitUntil(5_000) { shell.library.hiddenGames.value.isNotEmpty() }
+        compose.runOnUiThread { controller.setHidden(shell.library.hiddenGames.value.single(), false) }
+        compose.waitUntil(5_000) { shell.library.hiddenGames.value.isEmpty() }
         press(KeyEvent.KEYCODE_BUTTON_B)
         compose.onNodeWithTag(appTileTag("pkg.app1")).assertExists()
+        press(KeyEvent.KEYCODE_BUTTON_X)
+        compose.onNodeWithTag(appTileTag("pkg.app1")).assertDoesNotExist()
+        assertTrue(shell.library.games.value.any { it.id == GameIds.android("pkg.app1") })
     }
 
     @Test

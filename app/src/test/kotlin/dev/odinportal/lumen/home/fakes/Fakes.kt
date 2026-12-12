@@ -65,11 +65,15 @@ fun fakeGame(index: Int, source: GameSource = GameSource.ANDROID_NATIVE) = GameE
 
 class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, LibraryActions {
     private var all = initial
-    private val visible = MutableStateFlow(initial.filterNot { it.isHidden || it.isRemoved })
+    private val visible = MutableStateFlow(initial.filterNot {
+        it.isHidden || it.isRemoved || it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true"
+    })
     private val hidden = MutableStateFlow(initial.filter { it.isHidden && !it.isRemoved })
     private val removed = MutableStateFlow(initial.filter { it.isRemoved })
+    private val appOnly = MutableStateFlow(initial.filter { !it.isRemoved && it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true" }.mapTo(HashSet()) { it.id }.toSet())
     override val games: StateFlow<List<GameEntry>> = visible
     override val hiddenGames: StateFlow<List<GameEntry>> = hidden
+    override val appOnlyIds: StateFlow<Set<String>> = appOnly
     override val removedGames: StateFlow<List<GameEntry>> = removed
     val report = MutableStateFlow<RefreshReport?>(null)
     override val lastRefresh: StateFlow<RefreshReport?> = report
@@ -223,8 +227,21 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
     override suspend fun addAppAsGame(packageName: String): String? {
         if (packageName !in openableApps) return null
         val id = dev.odinportal.lumen.core.library.GameIds.android(packageName)
-        val row = all.firstOrNull { it.id == id }?.copy(isRemoved = false, isHidden = false)
+        val row = all.firstOrNull { it.id == id }?.let {
+            it.copy(isRemoved = false, isHidden = false, launchExtras = it.launchExtras - dev.odinportal.lumen.core.library.APP_ONLY_EXTRA)
+        }
             ?: GameEntry(id, packageName, packageName, null, GameSource.ANDROID_NATIVE, null, 0L, isManual = true)
+        all = all.filterNot { it.id == id } + row
+        publish()
+        return id
+    }
+
+    override suspend fun hideApp(packageName: String): String? {
+        if (packageName !in openableApps) return null
+        val id = dev.odinportal.lumen.core.library.GameIds.android(packageName)
+        val row = (all.firstOrNull { it.id == id }
+            ?: GameEntry(id, packageName, packageName, null, GameSource.ANDROID_NATIVE, null, 0L, isManual = true))
+            .let { it.copy(isRemoved = false, isHidden = true, launchExtras = it.launchExtras + (dev.odinportal.lumen.core.library.APP_ONLY_EXTRA to "true")) }
         all = all.filterNot { it.id == id } + row
         publish()
         return id
@@ -237,9 +254,10 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
     }
 
     private fun publish() {
-        visible.value = all.filterNot { it.isHidden || it.isRemoved }
+        visible.value = all.filterNot { it.isHidden || it.isRemoved || it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true" }
         hidden.value = all.filter { it.isHidden && !it.isRemoved }
         removed.value = all.filter { it.isRemoved }
+        appOnly.value = all.filter { !it.isRemoved && it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true" }.mapTo(HashSet()) { it.id }
     }
 
     /** As Room's two queries: the hidden list catches up this much later than the visible one (0: together). */
@@ -248,10 +266,11 @@ class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, Libra
     private suspend fun update(id: String, transform: (GameEntry) -> GameEntry) {
         require(all.any { it.id == id }) { "Unknown game id $id" }
         all = all.map { if (it.id == id) transform(it) else it }
-        visible.value = all.filterNot { it.isHidden || it.isRemoved }
+        visible.value = all.filterNot { it.isHidden || it.isRemoved || it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true" }
         if (hiddenLagMillis > 0) kotlinx.coroutines.delay(hiddenLagMillis)
         hidden.value = all.filter { it.isHidden && !it.isRemoved }
         removed.value = all.filter { it.isRemoved }
+        appOnly.value = all.filter { !it.isRemoved && it.launchExtras[dev.odinportal.lumen.core.library.APP_ONLY_EXTRA] == "true" }.mapTo(HashSet()) { it.id }
     }
 }
 

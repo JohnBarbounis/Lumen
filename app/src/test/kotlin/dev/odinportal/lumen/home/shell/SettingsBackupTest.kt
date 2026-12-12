@@ -148,6 +148,7 @@ class SettingsBackupTest {
                     capturesCard = false,
                     storeCard = false,
                     cardPictures = false,
+                    expandedArtwork = false,
                     trailerDelay = TrailerDelay.S5,
                     idleScreen = IdleScreenAfter.NEVER,
                     backgroundShade = 50,

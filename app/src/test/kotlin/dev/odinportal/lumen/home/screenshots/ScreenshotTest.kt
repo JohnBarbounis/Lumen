@@ -149,7 +149,7 @@ open class ScreenshotTest {
     fun spotlightSourceTab() = shoot("spotlight-source-tab", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.NEXT_TAB))
 
     @Test
-    fun spotlightTrailerCard() = shoot("spotlight-trailer", mode = HomeMode.SPOTLIGHT, trailerDelayMillis = 0L)
+    fun spotlightExpandedArtwork() = shoot("spotlight-expanded-artwork", mode = HomeMode.SPOTLIGHT)
 
     @Test
     fun spotlightScreenshotStrip() = shoot("spotlight-strip", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.DOWN, InputAction.DOWN))

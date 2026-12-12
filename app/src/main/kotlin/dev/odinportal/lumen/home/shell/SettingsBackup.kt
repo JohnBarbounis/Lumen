@@ -107,6 +107,7 @@ data class SettingsBackup(
                 .put("newsCard", ui.spotlight.newsCard)
                 .put("storeCard", ui.spotlight.storeCard)
                 .put("cardPictures", ui.spotlight.cardPictures)
+                .put("expandedArtwork", ui.spotlight.expandedArtwork)
                 .put("trailerDelay", ui.spotlight.trailerDelay.name)
                 .put("idleScreen", ui.spotlight.idleScreen.name)
                 .put("backgroundShade", ui.spotlight.backgroundShade)
@@ -243,6 +244,7 @@ data class SettingsBackup(
                             newsCard = bool(spotlight, "newsCard", s.newsCard),
                             storeCard = bool(spotlight, "storeCard", s.storeCard),
                             cardPictures = bool(spotlight, "cardPictures", s.cardPictures),
+                            expandedArtwork = bool(spotlight, "expandedArtwork", s.expandedArtwork),
                             trailerDelay = enumOr(spotlight.optString("trailerDelay"), s.trailerDelay),
                             idleScreen = enumOr(spotlight.optString("idleScreen"), s.idleScreen),
                             backgroundShade = percent(spotlight, "backgroundShade", s.backgroundShade),

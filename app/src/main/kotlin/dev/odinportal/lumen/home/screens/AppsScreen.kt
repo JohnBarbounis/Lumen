@@ -76,8 +76,7 @@ import kotlin.math.ceil
 import dev.odinportal.lumen.home.theme.LumenShapes
 
 /**
- * Installed apps, with a Hidden tab for apps the player left out of the drawer. A opens; Options opens app actions,
- * X adds it to games, Y searches, B goes back.
+ * Installed non-game apps. A opens; Options opens app actions, X adds it to games, Y searches, B goes back.
  */
 @Composable
 fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
@@ -85,10 +84,16 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
         value = withContext(Dispatchers.IO) { controller.deps.systemActions.installedApps() }
     }
     val all = apps.orEmpty()
+    val games by controller.deps.library.games.collectAsStateWithLifecycle()
     val hiddenGames by controller.deps.libraryActions.hiddenGames.collectAsStateWithLifecycle()
+    val pinnedApps by controller.deps.preferences.pinnedApps.collectAsStateWithLifecycle()
     val hiddenGameIds = remember(hiddenGames) { hiddenGames.mapTo(HashSet()) { it.id } }
-    val visible = remember(all, hiddenGameIds) {
-        all.filterNot { GameIds.android(it.packageName) in hiddenGameIds }
+    val gameIds = remember(games, pinnedApps) {
+        val pinned = pinnedApps.toHashSet()
+        games.filterNot { it.id in pinned }.mapTo(HashSet()) { it.id }
+    }
+    val visible = remember(all, hiddenGameIds, gameIds) {
+        all.filterNot { it.isGame || GameIds.android(it.packageName) in hiddenGameIds || GameIds.android(it.packageName) in gameIds }
     }
     // categories from Android's own (user, 2026-12-07); a tab with no apps isn't shown
     val tabs = remember(visible) { AppTab.entries.filter { tab -> tab == AppTab.ALL || visible.any { tab.matches(it) } } }
@@ -206,6 +211,7 @@ fun AppsScreen(controller: ShellController, entry: BackStackEntry) {
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .testTag(APPS_SEARCH_FIELD)
                                 .focusRequester(searchField.focusRequester)
                                 .onFocusChanged { searchField.focused = it.isFocused },
                             singleLine = true,
@@ -407,6 +413,7 @@ private fun AppsMark(k: Float) {
 }
 
 internal fun appTileTag(packageName: String) = "appTile:$packageName"
+internal const val APPS_SEARCH_FIELD = "apps:search"
 
 /** The Apps page's pin for [packageName]: Unpin when pinned, nothing for a game ([gameIds]), else Pin. */
 internal fun appPinLabel(packageName: String, gameIds: Set<String>, pinnedApps: Collection<String>): String? {
@@ -448,13 +455,12 @@ private const val FOCUS_SCALE = 1.06f
 
 /** The Apps page's categories, from Android's ApplicationInfo.category. */
 internal enum class AppTab(val label: String) {
-    ALL("All"), GAMES("Games"), MEDIA("Media"), TOOLS("Tools"), SOCIAL("Social"), OTHER("Other");
+    ALL("All"), MEDIA("Media"), TOOLS("Tools"), SOCIAL("Social"), OTHER("Other");
 
     fun matches(app: InstalledApp): Boolean = this == ALL || this == of(app.category)
 
     companion object {
         fun of(category: Int): AppTab = when (category) {
-            android.content.pm.ApplicationInfo.CATEGORY_GAME -> GAMES
             android.content.pm.ApplicationInfo.CATEGORY_AUDIO,
             android.content.pm.ApplicationInfo.CATEGORY_VIDEO,
             android.content.pm.ApplicationInfo.CATEGORY_IMAGE -> MEDIA

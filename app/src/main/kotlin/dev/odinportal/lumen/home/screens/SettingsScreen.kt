@@ -572,7 +572,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         SettingsItem.Toggle(
             key = "play_trailers",
             label = "Play trailers",
-            about = "Autoplay a game's trailer while it's focused, in every layout. Off keeps the art still.",
+            about = "Autoplay trailers in Shelf and Art Book. Off keeps the art still.",
             checked = settings.playTrailers,
             onToggle = { on -> controller.updateSettings { it.copy(playTrailers = on) } },
         ),

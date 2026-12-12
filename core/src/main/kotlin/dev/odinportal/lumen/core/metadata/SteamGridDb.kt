@@ -40,6 +40,9 @@ object SteamGridDb {
         return base + "grids/game/$gameId?dimensions=$dimensions&$FILTERS"
     }
 
+    fun wideGridsUrl(gameId: Long, base: String = API) =
+        base + "grids/game/$gameId?dimensions=920x430,460x215&$FILTERS"
+
     fun heroesUrl(gameId: Long, base: String = API) = base + "heroes/game/$gameId?$FILTERS"
 
     fun logosUrl(gameId: Long, base: String = API) = base + "logos/game/$gameId?$FILTERS"

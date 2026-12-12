@@ -360,10 +360,16 @@ class AndroidSystemActions(private val context: Context) : SystemActions {
 
     override fun installedApps(): List<InstalledApp> {
         val pm = context.packageManager
+        val source = dev.odinportal.lumen.core.library.AndroidNativeSource(context)
+        val homeApps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .mapTo(HashSet()) { it.activityInfo.packageName }
         return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .filter { it.activityInfo.packageName != context.packageName }
             .distinctBy { it.activityInfo.packageName }
-            .map { InstalledApp(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.applicationInfo.category) }
+            .map {
+                val info = it.activityInfo.applicationInfo
+                InstalledApp(it.loadLabel(pm).toString(), it.activityInfo.packageName, info.category, source.isLibraryGame(info, homeApps))
+            }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
 
@@ -448,6 +454,7 @@ class AndroidLibraryActions(
     scope: CoroutineScope,
 ) : LibraryActions {
     override val hiddenGames: StateFlow<List<GameEntry>> = repository.hiddenGames
+    override val appOnlyIds: StateFlow<Set<String>> = repository.appOnlyIds
     override val removedGames: StateFlow<List<GameEntry>> = repository.removedGames
     override val lastRefresh: StateFlow<RefreshReport?> = repository.lastRefresh
     override val gameNativeFolder: StateFlow<String?> = settings.appPreferences
@@ -471,6 +478,7 @@ class AndroidLibraryActions(
     override suspend fun setHidden(id: String, hidden: Boolean) = repository.setHidden(id, hidden)
 
     override suspend fun addAppAsGame(packageName: String): String? = repository.addAndroidApp(packageName)
+    override suspend fun hideApp(packageName: String): String? = repository.hideAndroidApp(packageName)
     override suspend fun unpinApp(id: String) = repository.unpinAndroidApp(id)
 
     override suspend fun setCustomTitle(id: String, title: String?) = repository.setCustomTitle(id, title)

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.core.settings.MediaDownloads
+import dev.odinportal.lumen.core.metadata.ArtKind
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -165,6 +166,16 @@ class GameOptionsTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf(UiSound.KEY), shell.sounds.played)
         assertTrue(shell.library.all().first { it.id == native.id }.isFavourite)
+    }
+
+    @Test
+    fun artworkMenuOpensTheSpotlightArtworkPicker() {
+        start(native.id)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.ArtworkPicker(native.id, ArtKind.WIDE_GRID), controller.navigator.current.destination)
     }
 
     @Test

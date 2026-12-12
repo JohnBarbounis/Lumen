@@ -31,8 +31,7 @@ class AndroidNativeSource(private val context: Context) : LibrarySource {
         ).map { it.activityInfo.packageName }.toSet()
 
         val apps = launchers
-            .filter { isGame(it.activityInfo.applicationInfo) }
-            .filterNot { isExcluded(it.activityInfo.packageName, homeApps) }
+            .filter { isLibraryGame(it.activityInfo.applicationInfo, homeApps) }
             .distinctBy { it.activityInfo.packageName }
             .map { it.toDiscoveredGame(pm) }
         // games that are another app's shortcut pinned to Lumen ([PinnedShortcuts]), kept by every scan
@@ -46,6 +45,10 @@ class AndroidNativeSource(private val context: Context) : LibrarySource {
             packageName in Integrations.NOT_GAMES ||
             packageName in Emulation.emulatorPackages ||
             Integrations.isProviderPackage(packageName)
+
+    /** Uses the same exclusions as discovery so provider apps remain available as tools. */
+    fun isLibraryGame(info: ApplicationInfo, homeApps: Set<String>): Boolean =
+        isGame(info) && !isExcluded(info.packageName, homeApps)
 
     /** [packageName] as a game whatever its category (the player adds it from Apps), or null when it has no launcher. */
     fun entryFor(packageName: String): DiscoveredGame? {

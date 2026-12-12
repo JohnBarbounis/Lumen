@@ -504,7 +504,12 @@ interface SystemActions {
 }
 
 /** [category]: Android's ApplicationInfo.category for the app (-1: none given). */
-data class InstalledApp(val label: String, val packageName: String, val category: Int = -1)
+data class InstalledApp(
+    val label: String,
+    val packageName: String,
+    val category: Int = -1,
+    val isGame: Boolean = category == android.content.pm.ApplicationInfo.CATEGORY_GAME,
+)
 
 /** The user's optional SteamGridDB API key. Core stores it encrypted; it is never logged or shown back. */
 interface ArtworkKeys {
@@ -549,6 +554,7 @@ interface SourceApps {
 /** Library state and writes beyond core's read-only LibraryRepository interface. */
 interface LibraryActions {
     val hiddenGames: StateFlow<List<GameEntry>>
+    val appOnlyIds: StateFlow<Set<String>>
 
     /** Games taken out of the library (Game options > Remove from library), to put back. */
     val removedGames: StateFlow<List<GameEntry>>
@@ -576,6 +582,9 @@ interface LibraryActions {
 
     /** Any app as a game (an emulator, a recomp, a port): its library id, or null when it can't be opened. */
     suspend fun addAppAsGame(packageName: String): String? = null
+
+    /** Hides a non-game app without adding it to the games library. */
+    suspend fun hideApp(packageName: String): String? = null
 
     /** Takes an app pinned to Home ([addAppAsGame] made its row) back out: its row goes, or is removed as before. */
     suspend fun unpinApp(id: String) {}

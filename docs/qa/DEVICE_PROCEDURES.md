@@ -60,10 +60,14 @@ Automated: `qa scenario start_menu`, `qa scenario mode_switch`, `qa scenario det
 
 ## 6. Image sharpness (strip, viewer, trailers, art)
 1. Spotlight: focus a game with screenshots, Down x2 (screenshot strip); `qa shot strip --png`.
-2. A (viewer); `qa shot viewer --png`. 3. Wait for the trailer card (4 s on a game tile); `qa shot trailer --png`.
+2. A (viewer); `qa shot viewer --png`. 3. Return to the game row and capture a game with a SteamGridDB wide grid; check that the full image keeps its proportions,
+   changes immediately on Left / Right, and can be turned off in Layouts > Spotlight. A game without a wide grid keeps its
+   normal tile.
+4. Open Game options > Artwork > Choose spotlight artwork from SteamGridDB, select another grid, and return to Spotlight.
+   Check that it changes without changing the tile or background. Use automatic art restores the downloaded grid.
 - Inspect the PNGs at 1:1 (crop, do not scale).
 - **Pass:** text and edges in the screenshots are crisp at 1:1 (the viewer image is the full-size screenshot, at least
-  1280 px wide for Steam games); the trailer shows no macro-blocking or upscaling blur on a static scene.
+  1280 px wide for Steam games); the expanded game artwork is sharp.
 - **Fail:** visible blur or blockiness compared with the source image at the same scale.
 
 ## 7. Performance

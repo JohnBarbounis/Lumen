@@ -22,6 +22,7 @@ object SpotlightSettingsKeys {
     const val BACKGROUND_SHADE = "spotlight_background_shade"
     const val IDLE_SCREEN = "spotlight_idle_screen"
     const val CARD_PICTURES = "spotlight_card_pictures"
+    const val EXPANDED_ARTWORK = "spotlight_expanded_artwork"
     const val TRAILER_DELAY = "spotlight_trailer_delay"
     const val ACHIEVEMENTS = "spotlight_achievements"
     const val STATS = "spotlight_stats"
@@ -111,7 +112,7 @@ internal const val SHADE_STEP = 25
 
 /**
  * Settings > Spotlight: its shade and idle screen, the cards that lead it (those [cardAvailable] on
- * this device) and the trailer delay. [change] writes a new [SpotlightSettings].
+ * this device), artwork expansion and the trailer delay. [change] writes a new [SpotlightSettings].
  */
 internal fun spotlightItems(
     settings: SpotlightSettings,
@@ -174,10 +175,18 @@ internal fun spotlightItems(
         ),
     )
     add(
+        SettingsItem.Toggle(
+            key = SpotlightSettingsKeys.EXPANDED_ARTWORK,
+            label = "Expand game artwork",
+            checked = settings.expandedArtwork,
+            onToggle = { on -> change { it.copy(expandedArtwork = on) } },
+        ),
+    )
+    add(
         SettingsItem.Choice(
             key = SpotlightSettingsKeys.TRAILER_DELAY,
             label = "Trailer delay",
-            about = "Never: trailers play only when opened.",
+            about = "Controls automatic trailers in Shelf and Art Book.",
             options = TrailerDelay.entries.map { it.label() },
             selected = settings.trailerDelay.ordinal,
             onSelect = { i -> change { it.copy(trailerDelay = TrailerDelay.entries[i]) } },
@@ -418,6 +427,7 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     if (s.idleScreen != d.idleScreen) add(SpotlightSettingsKeys.IDLE_SCREEN)
     SpotlightCard.entries.forEach { card -> if (card.shownBy(s) != card.shownBy(d)) add(SpotlightSettingsKeys.card(card)) }
     if (s.cardPictures != d.cardPictures) add(SpotlightSettingsKeys.CARD_PICTURES)
+    if (s.expandedArtwork != d.expandedArtwork) add(SpotlightSettingsKeys.EXPANDED_ARTWORK)
     if (s.trailerDelay != d.trailerDelay) add(SpotlightSettingsKeys.TRAILER_DELAY)
     if (s.achievements != d.achievements) add(SpotlightSettingsKeys.ACHIEVEMENTS)
     if (s.stats != d.stats) add(SpotlightSettingsKeys.STATS)

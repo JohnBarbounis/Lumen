@@ -38,6 +38,8 @@ data class GameMetadata(
     val communityScore: Int? = null,
     /** The Steam app the game was matched to (a PC or Android game that is also on Steam): its achievements are Steam's. */
     val steamAppId: Int? = null,
+    /** A separate landscape grid for Spotlight, never the background or square tile. */
+    val wideGridUri: String? = null,
 )
 
 sealed interface IngestState {

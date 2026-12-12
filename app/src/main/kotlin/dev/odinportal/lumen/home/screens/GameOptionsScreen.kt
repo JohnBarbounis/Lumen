@@ -739,7 +739,7 @@ private fun sourceOptions(controller: ShellController, game: GameEntry, library:
     }
 
 /**
- * Artwork: a picture of the player's own for the cover, tile, background or logo (from the device), or one of SteamGridDB's
+ * Artwork: a picture of the player's own for the cover, tile, Spotlight artwork, background or logo, or one of SteamGridDB's
  * chosen from a grid or the next of them (with media downloads on); [chosen] are the kinds already the player's. Use
  * automatic art gives them all up.
  */

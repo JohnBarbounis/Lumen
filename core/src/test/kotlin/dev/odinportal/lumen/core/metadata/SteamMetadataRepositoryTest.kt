@@ -110,6 +110,103 @@ class SteamMetadataRepositoryTest {
     }
 
     @Test
+    fun existingGameGetsSeparateWideGridWhenSteamGridDbBecomesAvailable() = runBlocking {
+        serveSteamPersona()
+        source.games = listOf(gameNativeSteam())
+        http.routes.add(0, Route({ "games/steam/1687950" in it }) {
+            """{"success":true,"data":{"id":42}}""".toByteArray()
+        })
+        http.routes.add(0, Route({ "grids/game/42" in it && "920x430" in it }) {
+            """{"success":true,"data":[{"url":"https://cdn2.steamgriddb.com/x/wide.jpg","width":920,"height":430,"mime":"image/jpeg","upvotes":1,"downvotes":0}]}""".toByteArray()
+        })
+        http.routes.add(0, Route({ it.endsWith("/wide.jpg") }) { jpeg(920, 430) })
+        val (_, repo) = start()
+        val before = awaitMetadata(repo, P5R)
+        assertNull(before.wideGridUri)
+        withTimeout(30_000) { repo.ingestState.first { it == IngestState.Idle } }
+
+        repo.setSteamGridDbKey("0123456789abcdef0123456789abcdef")
+        val after = withTimeout(30_000) { repo.all.first { it[P5R]?.wideGridUri != null }.getValue(P5R) }
+
+        assertEquals(before.squareUri, after.squareUri)
+        assertEquals(before.heroUri, after.heroUri)
+        assertTrue(http.requested.any { "dimensions=920x430,460x215" in it })
+        val cached = File(requireNotNull(Uri.parse(after.wideGridUri).path))
+        val bytes = cached.readBytes()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        assertEquals(Size(920, 430), Size(bounds.outWidth, bounds.outHeight))
+        assertTrue(db.metadataDao().get(P5R)!!.artBytes >= cached.length())
+        withTimeout(30_000) { repo.ingestState.first { it == IngestState.Idle } }
+        downloads.value = MediaDownloads(consent = MediaConsent.NOT_NOW)
+        repo.clearArt()
+        assertFalse("clearing downloaded art removes the wide grid", cached.exists())
+        withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri == null } }
+        Unit
+    }
+
+    @Test
+    fun absentWideGridLeavesTheExistingArtAlone() = runBlocking {
+        serveSteamPersona()
+        source.games = listOf(gameNativeSteam())
+        http.routes.add(0, Route({ "games/steam/1687950" in it }) {
+            """{"success":true,"data":{"id":42}}""".toByteArray()
+        })
+        http.routes.add(0, Route({ "grids/game/42" in it && "920x430" in it }) {
+            """{"success":true,"data":[]}""".toByteArray()
+        })
+        val (_, repo) = start(sgdbKey = "0123456789abcdef0123456789abcdef")
+        val metadata = awaitMetadata(repo, P5R)
+        withTimeout(30_000) { repo.ingestState.first { it == IngestState.Idle } }
+        assertNull(repo.all.value.getValue(P5R).wideGridUri)
+        assertTrue(metadata.squareUri != null)
+        assertTrue(metadata.heroUri != null)
+        assertTrue(http.requested.any { "dimensions=920x430,460x215" in it })
+    }
+
+    @Test
+    fun chosenSpotlightArtworkOverridesAndCanRestoreTheAutomaticGrid() = runBlocking {
+        serveSteamPersona()
+        source.games = listOf(gameNativeSteam())
+        http.routes.add(0, Route({ "games/steam/1687950" in it }) {
+            """{"success":true,"data":{"id":42}}""".toByteArray()
+        })
+        http.routes.add(0, Route({ "grids/game/42" in it && "920x430" in it }) {
+            """{"success":true,"data":[
+                {"url":"https://cdn2.steamgriddb.com/x/wide0.jpg","width":920,"height":430,"mime":"image/jpeg","upvotes":2,"downvotes":0},
+                {"url":"https://cdn2.steamgriddb.com/x/wide1.jpg","width":920,"height":430,"mime":"image/jpeg","upvotes":1,"downvotes":0}
+            ]}""".toByteArray()
+        })
+        http.routes.add(0, Route({ it.endsWith("/wide0.jpg") }) { jpeg(920, 430) })
+        http.routes.add(0, Route({ it.endsWith("/wide1.jpg") }) { jpeg(920, 430) })
+        val (_, repo) = start(sgdbKey = "0123456789abcdef0123456789abcdef")
+        val automatic = withTimeout(30_000) { repo.all.first { it[P5R]?.wideGridUri != null }.getValue(P5R) }
+        withTimeout(30_000) { repo.artPending.first { it.isEmpty() } }
+        val choices = repo.providerArtChoices(P5R, ArtKind.WIDE_GRID)
+        assertEquals(listOf("wide0.jpg", "wide1.jpg"), choices.map { it.url.substringAfterLast('/') })
+        assertTrue(repo.useProviderArt(P5R, ArtKind.WIDE_GRID, choices[1]))
+        val chosen = withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri != automatic.wideGridUri }.getValue(P5R) }
+        withTimeout(10_000) { repo.userArt.first { ArtKind.WIDE_GRID in it[P5R].orEmpty() } }
+        assertEquals(automatic.squareUri, chosen.squareUri)
+        assertEquals(automatic.heroUri, chosen.heroUri)
+
+        assertTrue(repo.nextProviderArt(P5R, ArtKind.WIDE_GRID))
+        assertTrue(http.requested.last { it.endsWith(".jpg") }.endsWith("/wide0.jpg"))
+        repo.clearUserArt(P5R, ArtKind.WIDE_GRID)
+        withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri == automatic.wideGridUri } }
+        withTimeout(10_000) { repo.userArt.first { ArtKind.WIDE_GRID !in it[P5R].orEmpty() } }
+
+        assertTrue(repo.useProviderArt(P5R, ArtKind.WIDE_GRID, choices[1]))
+        val saved = withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri != automatic.wideGridUri }.getValue(P5R).wideGridUri }
+        downloads.value = MediaDownloads(consent = MediaConsent.NOT_NOW)
+        repo.clearArt()
+        withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri == saved && it[P5R]?.heroUri == null } }
+        repo.clearUserArt(P5R, ArtKind.WIDE_GRID)
+        withTimeout(10_000) { repo.all.first { it[P5R]?.wideGridUri == null } }
+        Unit
+    }
+
+    @Test
     fun theSecondCopyOfASteamGameCopiesTheFirstCopysArtInsteadOfFetchingAgain() = runBlocking {
         serveSteamPersona()
         val deck = gameNativeSteam().copy(id = "droiddeck:STEAM:1687950", packageName = "com.droiddeck", source = GameSource.DROIDDECK)

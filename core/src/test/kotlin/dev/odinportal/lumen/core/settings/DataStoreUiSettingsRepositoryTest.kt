@@ -48,6 +48,7 @@ class DataStoreUiSettingsRepositoryTest {
             newsCard = false,
             storeCard = false,
             cardPictures = false,
+            expandedArtwork = false,
             trailerDelay = TrailerDelay.NEVER,
             idleScreen = IdleScreenAfter.MIN_20,
             backgroundShade = 25,

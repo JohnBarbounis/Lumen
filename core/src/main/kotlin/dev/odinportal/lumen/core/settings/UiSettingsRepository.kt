@@ -95,6 +95,8 @@ data class SpotlightSettings(
     val storeCard: Boolean = true,
     /** Selene's "Pictures under cards": a focused card's pictures (captures, recent games, headlines...) under it. */
     val cardPictures: Boolean = true,
+    /** Show the selected game's wide artwork in Spotlight. */
+    val expandedArtwork: Boolean = true,
     val trailerDelay: TrailerDelay = TrailerDelay.S2_5,
     val idleScreen: IdleScreenAfter = IdleScreenAfter.NEVER,
     /** Selene's "Background shade" (`shade`): how much of the art's shade behind the text is drawn, 0 to 100 %. */

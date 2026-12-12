@@ -9,6 +9,7 @@ import kotlin.math.sqrt
 enum class Derivative(val width: Int, val height: Int, val fit: Boolean = false) {
     COVER(600, 900),
     SQUARE(512, 512),
+    WIDE_GRID(920, 430),
     HERO(1920, 1080),
     HERO_BLUR(240, 135),
     LOGO(1280, 720, fit = true),

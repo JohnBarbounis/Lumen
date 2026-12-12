@@ -187,7 +187,7 @@ fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, game
 /** Covers and tiles six to a row, the wide backgrounds and logos three. */
 internal fun artPickerColumns(kind: ArtKind): Int = when (kind) {
     ArtKind.COVER, ArtKind.TILE -> 6
-    ArtKind.BACKGROUND, ArtKind.LOGO -> 3
+    ArtKind.WIDE_GRID, ArtKind.BACKGROUND, ArtKind.LOGO -> 3
 }
 
 internal fun artChoiceKey(choice: ArtChoice): String = "artchoice:${choice.index}"

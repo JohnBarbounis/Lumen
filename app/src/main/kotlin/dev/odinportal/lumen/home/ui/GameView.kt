@@ -29,6 +29,7 @@ data class GameView(val entry: GameEntry, val meta: GameMetadata?) {
 
     /** Spotlight tile: square art, else the cover, else the hero, cropped to the square. */
     val tileArt: String? = localArt(meta?.squareUri) ?: coverArt ?: heroArt
+    val wideGridArt: String? = localArt(meta?.wideGridUri)
     val screenshots: List<String> = meta?.screenshotUris.orEmpty().mapNotNull(::localArt)
 
     /** The same screenshots at full size where one was kept (1920 x 1080), for anything drawn bigger than a thumbnail. */

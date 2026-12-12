@@ -96,6 +96,15 @@ class ArtworkPickerTest {
     }
 
     @Test
+    fun aSpotlightArtworkGridIsThreeToARow() {
+        start(ArtKind.WIDE_GRID)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.waitForIdle()
+        assertEquals(listOf(Triple(game.id, ArtKind.WIDE_GRID, choices[3])), shell.metadata.usedArt)
+    }
+
+    @Test
     fun bGoesBackWithoutChangingAnything() {
         start(ArtKind.TILE)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)

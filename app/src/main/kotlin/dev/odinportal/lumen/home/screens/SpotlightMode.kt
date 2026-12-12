@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -84,9 +85,6 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
@@ -107,7 +105,10 @@ import dev.odinportal.lumen.home.ui.MediaTile
 import dev.odinportal.lumen.home.ui.SpotlightTile
 import dev.odinportal.lumen.home.ui.Stat
 import dev.odinportal.lumen.home.ui.StatRow
-import dev.odinportal.lumen.home.ui.TrailerCard
+import dev.odinportal.lumen.home.ui.ExpandedSpotlightArtwork
+import dev.odinportal.lumen.home.ui.SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU
+import dev.odinportal.lumen.home.ui.SPOTLIGHT_ARTWORK_HEIGHT
+import dev.odinportal.lumen.home.ui.SPOTLIGHT_ARTWORK_WIDTH
 import dev.odinportal.lumen.home.ui.glideHost
 import dev.odinportal.lumen.home.ui.rememberGlideHighlight
 import dev.odinportal.lumen.home.ui.animateTileShift
@@ -177,8 +178,7 @@ internal fun SpotlightContent(
     val motion = Lumen.motion
     val chrome = LocalChrome.current
     val layout = remember(scale.viewWidthSu, scale.viewHeightSu) { spotlightLayout(scale.viewWidthSu, scale.viewHeightSu) }
-    // the row's lists as states: every derived state below is made once and always reads the current row (a filter or a
-    // re-sort must never leave the trailer card on a tile index from the previous list)
+    // The row's derived states always read the current games and cards after a filter or sort.
     val currentGames = rememberUpdatedState(games)
     val currentCards = rememberUpdatedState(cards)
     val moving = rememberUpdatedState(movingKey)
@@ -196,8 +196,8 @@ internal fun SpotlightContent(
     val settledGame = rememberSettledState(selectedGame) { it?.id }
     // the strip's six pictures follow a moment later, so the settle doesn't build them in the same frame as the game block
     val stripGame = rememberSettledState(settledGame, settleMillis = STRIP_AFTER_MILLIS) { it?.id }
-    // the game whose trailer card may play: the focused tile's only (leaving the tile, sideways or down, closes it)
-    val trailerGame = remember {
+    // Only the focused game shows expanded artwork; buttons, section cards and Move leave it closed.
+    val focusedGame = remember {
         derivedStateOf {
             val key = focus.focusedKey
             when {
@@ -207,12 +207,6 @@ internal fun SpotlightContent(
                 // the buttons below close it (user, 2026-12-05; Selene keeps it playing there)
                 else -> null
             }
-        }
-    }
-    val trailerIndex = remember {
-        derivedStateOf {
-            val game = trailerGame.value ?: return@derivedStateOf -1
-            currentGames.value.indexOfFirst { it.id == game.id }.takeIf { it >= 0 }?.plus(currentCards.value.size) ?: -1
         }
     }
     // the screenshot strip or a card's pictures: the page lifts to show them whole
@@ -253,86 +247,23 @@ internal fun SpotlightContent(
     val lift by animateFloatAsState(if (stripFocused) 1f else 0f, motion.inOut(motion.stripLift, LumenEasing.QuinticInOut), label = "stripLift")
     val liftPx = scale.px(layout.liftSu)
 
-    // the row's top in root pixels (the trailer card hangs from it; the logo checks it before making room)
+    // The logo checks the expanded artwork's bottom before making room.
     val rowTopPx = remember { mutableFloatStateOf(0f) }
-    val owner = remember { Any() }
-    // (drawn out of sight for Settings > Layout's preview: no trailer)
     val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
-    // the global Play trailers switch gates every layout (user, 2026-12-08)
-    val playTrailers = controller.deps.uiSettings.collectAsStateWithLifecycle().value.playTrailers
-    // a new row (L2 / R2's filter) closes the playing trailer; the focused game's starts again in the new row
-    LaunchedEffect(controller, trailerGame, rowKey, playTrailers) {
-        if (offstage) return@LaunchedEffect
-        controller.trailers.request(owner, null)
-        if (!playTrailers) return@LaunchedEffect
-        snapshotFlow { trailerGame.value }.collect { game ->
-            val source = game?.trailer
-            controller.trailers.request(owner, if (game != null && source != null) TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, game.id, source) else null)
-        }
-    }
-    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
-    val cardState = remember(controller) {
+    val artworkEnabled = rememberUpdatedState(spotlightSettings.expandedArtwork && !offstage)
+    val expandedGame = focusedGame.value.takeIf { spotlightSettings.expandedArtwork && !offstage && it?.wideGridArt != null }
+    val cardOpen = expandedGame != null
+    val cardIndex = remember {
         derivedStateOf {
-            val state = controller.trailers.state as? TrailerState.Playing
-            state?.takeIf { it.request.slot == TrailerSlot.SPOTLIGHT_CARD && it.request.gameId == trailerGame.value?.id }
+            val game = focusedGame.value
+            if (game?.wideGridArt == null || !artworkEnabled.value) -1
+            else currentGames.value.indexOfFirst { it.id == game.id }.takeIf { it >= 0 }?.plus(currentCards.value.size) ?: -1
         }
     }
-    // The card opens only once the video shows frames, so it never sits on the still poster; until then the player
-    // runs hidden inside the closed card. Selene's SmoothClosePreview: a move shrinks it back to its own tile over 230 ms
-    // (QuinticOut), the tiles after it closing up on the same curve.
-    val cardOpen = cardState.value?.showingFrames == true
-    val cardAnim = remember { Animatable(0f) }
-    val cardProgress = cardAnim.asState()
-    val closingCard = remember { mutableStateOf<CardSlot?>(null) }
-    val currentRowKey = rememberUpdatedState(rowKey)
-    LaunchedEffect(cardOpen, trailerGame.value?.id) {
-        val game = trailerGame.value
-        if (cardOpen && game != null) {
-            closingCard.value = CardSlot(game, trailerIndex.value, currentRowKey.value)
-            cardAnim.animateTo(1f, motion.inOut(motion.trailerCard, LumenEasing.CubicInOut))
-        } else {
-            if (cardAnim.value > 0f) cardAnim.animateTo(0f, motion.inOut(motion.trailerClose, LumenEasing.QuinticOut))
-            closingCard.value = null
-        }
-    }
-    // A new row (L2 / R2) replaces the old one at once and fades in: a card still closing goes with the old row (Selene
-    // closes it on the old row, which the filter switch then rebuilds), never drawn on whichever tile has its index now,
-    // from the very frame the row changes.
-    val closingInRow = remember { derivedStateOf { closingCard.value?.takeIf { it.rowKey == currentRowKey.value } } }
-    val cardRow = remember { mutableStateOf(rowKey) }
-    LaunchedEffect(rowKey) {
-        if (cardRow.value == rowKey) return@LaunchedEffect
-        cardRow.value = rowKey
-        cardAnim.snapTo(0f)
-        closingCard.value = null
-    }
-    // the tile the card is drawn on: the live one while its trailer plays (or waits, hidden), else the one shrinking
-    val playingIndex = remember(controller) {
-        derivedStateOf {
-            val playing = (controller.trailers.state as? TrailerState.Playing)?.request?.gameId
-            if (playing != null && playing == trailerGame.value?.id) trailerIndex.value else closingInRow.value?.index ?: -1
-        }
-    }
-    val cardIndex = remember { derivedStateOf { if (cardProgress.value > 0f) playingIndex.value else -1 } }
-    // Selene's OnPreviewOpened: the video fades in over 400 ms after 200
-    val videoFade = remember { Animatable(0f) }
-    LaunchedEffect(cardOpen) {
-        videoFade.snapTo(0f)
-        if (!cardOpen) return@LaunchedEffect
-        if (motion.reduced) {
-            videoFade.snapTo(1f)
-        } else {
-            videoFade.animateTo(1f, tween(motion.trailerVideoFade, delayMillis = motion.trailerVideoDelay, easing = LinearEasing))
-        }
-    }
-    val videoAlpha = videoFade.asState()
-    // Selene's SetPreviewLogoSpacing: the logo eases 45 down (smaller) while the card is open, over 420 ms CubicInOut
     val logoDrop = animateFloatAsState(if (cardOpen) 1f else 0f, motion.inOut(motion.trailerLogo, LumenEasing.CubicInOut), label = "logoDrop")
-    // the focused tile the others make room for: on the buttons, the tile under the open card
     val rowAnchor = remember { derivedStateOf { focusedTileIndex.intValue.takeIf { it >= 0 } ?: cardIndex.value } }
-    // each game tile's push for the focused tile before it, by index: a card shrinking back onto a tile moves with it (a
-    // Left move pushes the tile it closes on aside while it shrinks)
     val tileShifts = remember { mutableStateMapOf<Int, State<Float>>() }
+    val artworkPushes = remember { mutableStateMapOf<Int, State<Float>>() }
 
     // Selene's home: a section card (or "Background only") shows the backdrop instead of a game's art
     val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == HomeBackground.BACKGROUND_ONLY
@@ -525,12 +456,18 @@ internal fun SpotlightContent(
                                 val index = cards.size + gameIndex
                                 val shifted by remember(index) { derivedStateOf { rowAnchor.value in 0 until index } }
                                 val shift = animateTileShift(shifted)
+                                val pushed by remember(index) { derivedStateOf { cardIndex.value in 0 until index } }
+                                val artworkPush = animateFloatAsState(if (pushed) 1f else 0f, motion.focusSpec(), label = "artworkPush")
                                 // the focused tile moved (recently played re-sorted the row while a game was open): without
                                 // this the row anchors on whatever tile took its old index and the card overlaps its neighbour
                                 if (!offstage) LaunchedEffect(index) { if (focus.focusedKey == HomeKeys.tile(game.id)) focusedTileIndex.intValue = index }
-                                DisposableEffect(index, shift) {
+                                DisposableEffect(index, shift, artworkPush) {
                                     tileShifts[index] = shift
-                                    onDispose { if (tileShifts[index] === shift) tileShifts.remove(index) }
+                                    artworkPushes[index] = artworkPush
+                                    onDispose {
+                                        if (tileShifts[index] === shift) tileShifts.remove(index)
+                                        if (artworkPushes[index] === artworkPush) artworkPushes.remove(index)
+                                    }
                                 }
                                 val drop = animateFloatAsState(if (movingKey == HomeKeys.tile(game.id)) 1f else 0f, motion.tween(MOVE_DROP_MILLIS), label = "moveDrop")
                                 SpotlightTile(
@@ -544,8 +481,8 @@ internal fun SpotlightContent(
                                     focusKey = HomeKeys.tile(game.id),
                                     shift = { shift.value },
                                     ambientAllowed = chrome.idle.ambientActive,
-                                    cardProgress = { if (cardIndex.value == index) cardProgress.value else 0f },
-                                    cardPush = { if (cardIndex.value in 0 until index) cardProgress.value else 0f },
+                                    cardProgress = { if (cardIndex.value == index) 1f else 0f },
+                                    cardPush = { artworkPush.value },
                                     onActivate = { if (moving.value != null) onDrop() else controller.launch(game.entry) },
                                     onFocusChanged = { focused ->
                                         if (focused) {
@@ -569,8 +506,33 @@ internal fun SpotlightContent(
                         cardTitle = focusedCard.value?.title,
                         rowKey = rowKey,
                     )
-                    TrailerCardOverlay(controller, trailerGame, playingIndex, closingInRow, cardProgress, videoAlpha, listState) { index ->
-                        tileShifts[index]?.value ?: 0f
+                    key(rowKey) {
+                        Crossfade(
+                            targetState = expandedGame?.id,
+                            animationSpec = motion.fade(180),
+                            modifier = Modifier.fillMaxSize(),
+                            label = "expandedArtwork",
+                        ) { gameId ->
+                            val gameIndex = currentGames.value.indexOfFirst { it.id == gameId }
+                            if (gameIndex >= 0) {
+                                val game = currentGames.value[gameIndex]
+                                val index = currentCards.value.size + gameIndex
+                                Box(Modifier.fillMaxSize()) {
+                                    ExpandedSpotlightArtwork(
+                                        game,
+                                        Modifier
+                                            .offset {
+                                                val x = listState.itemXOrEstimate(index) ?: 0
+                                                val shift = (tileShifts[index]?.value ?: 0f) * spotlightTileShiftPx(scale)
+                                                val push = (artworkPushes[index]?.value ?: 0f) * scale.px(SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU)
+                                                IntOffset((x + shift + push).roundToInt(), scale.px(LumenSpacing.S16).roundToInt())
+                                            }
+                                            .introFlight(index, intro, introPlan, introPx)
+                                            .testTag(expandedArtworkTag(game.id)),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -615,7 +577,7 @@ internal fun SpotlightContent(
                     game = settledGame,
                     logoSlot = layout.logoSlot,
                     logoDrop = { logoDrop.value },
-                    cardBottomPx = { rowTopPx.floatValue + scale.px(LumenSpacing.S16 + LumenSpacing.SPOTLIGHT_TILE * LumenSpacing.TRAILER_CARD_SCALE + LumenFocus.tile.ringGapSu) },
+                    cardBottomPx = { rowTopPx.floatValue + scale.px(LumenSpacing.S16 + SPOTLIGHT_ARTWORK_HEIGHT + LumenFocus.tile.ringGapSu) },
                     focus = focus,
                     onPlay = { selectedGame.value?.let { controller.launch(it.entry) } },
                     onDetails = { selectedGame.value?.let { controller.navigate(Destination.Details(it.id)) } },
@@ -735,7 +697,7 @@ private fun LazyListState.itemX(index: Int): Int? {
 
 /**
  * Item [index]'s x in the row even once it has scrolled out of the laid-out items: worked out from the first laid-out
- * item and the row's even pitch. A trailer card still shrinking on a tile a held direction carried away goes off with
+ * item and the row's even pitch. Artwork still fading on a tile a held direction carried away goes off with
  * the row instead of falling back to x 0 and staying at the left edge (user, 2026-12-06).
  */
 private fun LazyListState.itemXOrEstimate(index: Int): Int? {
@@ -931,47 +893,6 @@ private class SpotlightShowcaseActions(private val controller: ShellController) 
     override fun openStoreGame(store: String, id: String) = controller.navigate(Destination.StoreGame(store, id))
 }
 
-/** A trailer card being drawn: its game, its tile's index in the row and the row (filter) it is in. */
-private class CardSlot(val game: GameView, val index: Int, val rowKey: Any?)
-
-@Composable
-private fun TrailerCardOverlay(
-    controller: ShellController,
-    trailerGame: State<GameView?>,
-    cardIndex: State<Int>,
-    closingCard: State<CardSlot?>,
-    cardProgress: State<Float>,
-    videoAlpha: State<Float>,
-    listState: LazyListState,
-    /** How far (0 to 1) the tile at an index is pushed aside right now, read in the card's placement. */
-    tileShift: (Int) -> Float,
-) {
-    val live = trailerGame.value
-    val playing = live != null && (controller.trailers.state as? TrailerState.Playing)?.request?.gameId == live.id
-    val visible by remember { derivedStateOf { cardProgress.value > 0f } }
-    val game = if (playing) live else closingCard.value?.game?.takeIf { visible }
-    if (game == null) return
-    val scale = Lumen.scale
-    val shiftPx = spotlightTileShiftPx(scale)
-    val player = controller.trailers.player
-    TrailerCard(
-        game = game,
-        progress = { cardProgress.value },
-        videoAlpha = { videoAlpha.value },
-        soundOn = controller.trailers.soundOn,
-        video = if (player != null && playing) { modifier -> player.Surface(modifier) } else null,
-        closing = !playing,
-        modifier = Modifier
-            .offset {
-                // on its tile as the row draws it: the tile's slot plus the push it gets while the focus is before it
-                val index = cardIndex.value
-                val x = (listState.itemXOrEstimate(index) ?: 0) + (tileShift(index) * shiftPx).roundToInt()
-                IntOffset(x, scale.px(LumenSpacing.S16).roundToInt())
-            }
-            .testTag(trailerCardTag(game.id)),
-    )
-}
-
 @Composable
 private fun FocusedTileTitle(
     intro: IntroClock,
@@ -986,7 +907,7 @@ private fun FocusedTileTitle(
     val scale = Lumen.scale
     // Selene's ScheduleTitle: gone at once on a move (and while a direction is held), back 230 ms later over 200 ms. A new
     // tile, a new name in the same slot or a new row (L2 / R2) each count as a move.
-    val index = if (cardOpen) -1 else focusedTileIndex.intValue
+    val index = focusedTileIndex.intValue
     val text = cardTitle ?: selectedGame.value?.title.orEmpty()
     val shown = TitleFor(index, text, rowKey)
     val fade = remember { Animatable(0f) }
@@ -1002,7 +923,7 @@ private fun FocusedTileTitle(
         fade.animateTo(1f, tween(TITLE_FADE_MILLIS, easing = LinearEasing))
     }
     if (index < 0) return
-    val leftOffsetPx = scale.px(LumenSpacing.SPOTLIGHT_TILE * LumenFocus.tile.scale + LumenSpacing.S18)
+    val leftOffsetPx = scale.px((if (cardOpen) SPOTLIGHT_ARTWORK_WIDTH else LumenSpacing.SPOTLIGHT_TILE * LumenFocus.tile.scale) + LumenSpacing.S18)
     val topPx = scale.px(LumenSpacing.S16 + LumenSpacing.SPOTLIGHT_TILE + LumenSpacing.S12)
     LText(
         text,
@@ -1024,7 +945,7 @@ private data class TitleFor(val index: Int, val text: String, val rowKey: Any?)
 
 internal const val SPOTLIGHT_TITLE_TAG = "spotlight:title"
 
-internal fun trailerCardTag(gameId: String) = "trailerCard:$gameId"
+internal fun expandedArtworkTag(gameId: String) = "expandedArtwork:$gameId"
 
 internal const val SPOTLIGHT_STATS_TAG = "spotlight:stats"
 
@@ -1054,7 +975,7 @@ private fun GameBlock(
     game: State<GameView?>,
     logoSlot: Float,
     logoDrop: () -> Float,
-    /** Where the open trailer card's bottom edge is, in root pixels (the logo only makes room when it would reach it). */
+    /** Where the expanded artwork's bottom edge is, in root pixels. */
     cardBottomPx: () -> Float,
     focus: ScreenFocus,
     onPlay: () -> Unit,

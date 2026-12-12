@@ -8,6 +8,7 @@ import java.net.URLEncoder
 enum class ArtKind(val label: String, val derivative: Derivative, val file: String) {
     COVER("Cover", Derivative.COVER, "cover.webp"),
     TILE("Tile", Derivative.SQUARE, "square.webp"),
+    WIDE_GRID("Spotlight artwork", Derivative.WIDE_GRID, "wide_grid.webp"),
     BACKGROUND("Background", Derivative.HERO, "hero.webp"),
     LOGO("Logo", Derivative.LOGO, "logo.webp"),
 }
@@ -72,6 +73,7 @@ fun GameMetadata.withUserArt(uris: Map<ArtKind, String>, blurUri: String?): Game
     return copy(
         coverUri = uris[ArtKind.COVER] ?: coverUri,
         squareUri = uris[ArtKind.TILE] ?: squareUri,
+        wideGridUri = uris[ArtKind.WIDE_GRID] ?: wideGridUri,
         heroUri = uris[ArtKind.BACKGROUND] ?: heroUri,
         heroBlurUri = if (ArtKind.BACKGROUND in uris) blurUri ?: heroBlurUri else heroBlurUri,
         logoUri = uris[ArtKind.LOGO] ?: logoUri,

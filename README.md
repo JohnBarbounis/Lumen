@@ -39,7 +39,8 @@ Where games come from: Android games and any app you add from Apps, GameNative, 
 Moonlight or Artemis (Sunshine, Apollo, Vibepollo, with Playnite and folder games added for you), a ROMs folder for
 emulators (RetroArch, Dolphin, DuckStation, NetherSX2, ARMSX3 for PS3, PPSSPP, melonDS, Azahar, Flycast, Eden, and
 Switch ports in Peanuts Native or Banana Native) or Bannerlator's exported Windows shortcuts, a RomM server, and any
-app's home screen shortcuts. Group them your way with platforms of your own (Game options → Platform).
+app's home screen shortcuts. All apps lists your tools and other non-game apps; games stay in the library. Group games
+your way with platforms of your own (Game options → Platform).
 
 Back to the stock launcher: Android **Settings → Apps → Default apps → Home app**. If Lumen stops several times in a
 row, a recovery screen opens instead. No account, no telemetry: [PRIVACY.md](PRIVACY.md) lists what goes online.
@@ -49,7 +50,7 @@ row, a recovery screen opens instead. No account, no telemetry: [PRIVACY.md](PRI
 <table>
   <tr>
     <td width="50%"><img src="docs/readme/spotlight.gif" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> One row: your cards, then your games</sub></p></td>
-    <td width="50%"><img src="docs/readme/trailer.gif" alt="Trailers"><p align="center"><sub><b>Trailers</b> Rest on a game and its trailer plays</sub></p></td>
+    <td width="50%"><img src="docs/readme/trailer.gif" alt="Trailers"><p align="center"><sub><b>Trailers</b> Rest on a game in Shelf or Art Book and its trailer plays</sub></p></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/readme/collection.gif" alt="Shelf"><p align="center"><sub><b>Shelf</b> The whole library on one row, filtered with L2 / R2</sub></p></td>
@@ -71,7 +72,7 @@ Four home layouts, picked in Settings → Home Screen → Layout (with a full-sc
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/spotlight.png" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> Your cards and games on one row, the trailer beside the focused game</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/spotlight.png" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> Your cards and games on one row, with wide grid artwork you can choose when available</sub></p></td>
     <td width="50%"><img src="docs/screenshots/library.png" alt="Library"><p align="center"><sub><b>Library</b> A PS5-style grid with the focused game's logo, figures and achievements</sub></p></td>
   </tr>
   <tr>

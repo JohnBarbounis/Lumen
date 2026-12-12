@@ -226,7 +226,7 @@ class TrailerController(
     }
 
     /**
-     * Selene's Trailer delay (`HomeNav.ArmPreview`, `LibraryStage`): how long a Spotlight or Collection game stays selected
+     * Trailer delay: how long a Shelf or Art Book game stays selected
      * before its trailer plays, or never. The shipped choice is the policy's delay (Selene's 2.5 s). Requests with their own
      * delay (the Store's) keep it.
      */

@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
@@ -63,7 +62,6 @@ import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import kotlin.math.ceil
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.cos
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -281,7 +279,15 @@ internal object BackdropProgress {
  * that was already there when the face appeared shows at once. Same size either way, so nothing moves.
  */
 @Composable
-fun ArtOrGeneratedCover(game: GameView, art: String?, modifier: Modifier, decodeWidth: Int?, decodeHeight: Int?) {
+fun ArtOrGeneratedCover(
+    game: GameView,
+    art: String?,
+    modifier: Modifier,
+    decodeWidth: Int?,
+    decodeHeight: Int?,
+    contentScale: ContentScale = ContentScale.Crop,
+    imageBackground: Boolean = true,
+) {
     // whether this face has shown the generated cover: a plain holder, read and written only here
     val coverShown = remember(game.id) { booleanArrayOf(art == null) }
     if (art == null) coverShown[0] = true
@@ -292,9 +298,10 @@ fun ArtOrGeneratedCover(game: GameView, art: String?, modifier: Modifier, decode
         if (art != null) {
             ArtImage(
                 art,
-                if (arriving) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Lumen.colors.glass86),
+                if (arriving || !imageBackground) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Lumen.colors.glass86),
                 decodeWidth,
                 decodeHeight,
+                contentScale = contentScale,
                 fallback = generated,
                 fadeInMillis = if (arriving && !Lumen.motion.reduced) ART_ARRIVAL_FADE_MS else 0,
             )
@@ -365,19 +372,19 @@ internal const val SPOTLIGHT_CARD_FILL_ALPHA = 0.40f
 
 internal const val SPOTLIGHT_CARD_FACE_TAG = "spotlightCardFace"
 
-/** Extra push for the tiles after an open trailer card: its (284 + 14) × 1.5 footprint against a focused tile's. */
-/** The focused tile's outline is gone by 1 / this of the trailer card's opening. */
+/** The focused tile's outline is gone by 1 / this of the artwork preview's opening. */
 private const val CARD_OUTLINE_FADE = 8f
 
-const val TRAILER_CARD_EXTRA_SHIFT_SU =
-    (LumenSpacing.TRAILER_CARD_WIDTH + 14f) * LumenSpacing.TRAILER_CARD_SCALE - LumenSpacing.SPOTLIGHT_PITCH -
-        LumenSpacing.SPOTLIGHT_TILE * (1.3f - 1f)
+internal const val SPOTLIGHT_ARTWORK_WIDTH = 240f * 920f / 430f
+internal const val SPOTLIGHT_ARTWORK_HEIGHT = 240f
+internal const val SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU =
+    SPOTLIGHT_ARTWORK_WIDTH + 21f - LumenSpacing.SPOTLIGHT_PITCH - LumenSpacing.SPOTLIGHT_TILE * (1.3f - 1f)
 
 /**
  * Spotlight tile (160 su, focus 1.3 grown from the top-left, ring r19 + glow). Followers of the focused
- * tile are pushed right by [shift] ([animateTileShift]; further after an open trailer card, [cardPush]) so the enlarged
+ * tile are pushed right by [shift] ([animateTileShift]; further for expanded artwork, [cardPush]) so the enlarged
  * tile keeps its slot; transform-only, read in the layer so focus moves never recompose the row. The tile's own ring
- * and glow fade out under its opening trailer card ([cardProgress]), whose rounder corner would otherwise leave a
+ * and glow fade out under its expanded artwork ([cardProgress]), whose rounder corner would otherwise leave a
  * sliver showing.
  */
 @Composable
@@ -396,21 +403,21 @@ fun SpotlightTile(
     glide: GlideHighlight? = null,
 ) {
     SpotlightTileFrame(focus, focusKey, shift, ambientAllowed, cardProgress, cardPush, onActivate, onFocusChanged, modifier, glint = true, shadowAlpha = shadowAlpha, glide = glide) {
-        progress -> TileContent(game, progress)
+        TileContent(game)
     }
 }
 
 /** A tile's face as the row draws it: its art (or fallback), dimmed with a download badge when not installed. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.TileContent(game: GameView, focus: () -> Float = { 0f }) {
+private fun androidx.compose.foundation.layout.BoxScope.TileContent(game: GameView, zoom: Float = LumenFocus.tile.scale) {
     val notInstalled = game.entry.installState == InstallState.NOT_INSTALLED
-    TileFace(game, Modifier.fillMaxSize().notInstalledDim(notInstalled).clip(Lumen.shapes.spotlightCardClip))
+    TileFace(game, Modifier.fillMaxSize().notInstalledDim(notInstalled).clip(Lumen.shapes.spotlightCardClip), zoom)
     if (notInstalled) DownloadBadge(Modifier.align(Alignment.BottomEnd).padding(end = 8.su, bottom = 8.su))
 }
 
 /**
  * How far (0 to 1) a Spotlight tile is pushed right for the enlarged focused tile before it ([shifted]), on the focus
- * curve. The row keeps each tile's state so the trailer card shrinking back onto a tile moves with that tile.
+ * curve. The row keeps each tile's state so fading artwork moves with its tile.
  */
 @Composable
 fun animateTileShift(shifted: Boolean): State<Float> =
@@ -487,7 +494,7 @@ private fun SpotlightTileFrame(
     var focused by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(if (focused) 1f else 0f, motion.focusSpec(), label = "tileFocus")
     val shiftPx = spotlightTileShiftPx(scale)
-    val cardShiftPx = scale.px(TRAILER_CARD_EXTRA_SHIFT_SU)
+    val cardShiftPx = scale.px(SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU)
     var phase by remember { mutableFloatStateOf(0f) }
     var pulse by remember { mutableFloatStateOf(LumenFocus.TILE_GLOW_PULSE_MAX) }
     var shine by remember { mutableFloatStateOf(SHINE_REST) }
@@ -521,8 +528,7 @@ private fun SpotlightTileFrame(
             .lumenDropShadow(shapes.spotlightCardFace, Shadow(radius = scale.dp(18f), color = Color.Black, alpha = 0.55f), outsideOnly = translucent) { shadowAlpha() }
             .then(
                 if (glide != null) {
-                    // the grow, the push and the card's opening move the tile in its layer: read here, they redraw the
-                    // host on their frames; the outline fades under an opening trailer card and mid-flight in the intro
+                    // The grow and push move the tile in its layer; the outline fades under expanded artwork.
                     val look = GlideLook(
                         cornerPx = scale.px(LumenShapes.SPOTLIGHT_CARD_SU),
                         outsetPx = scale.px(LumenFocus.tile.ringGapSu),
@@ -627,105 +633,46 @@ internal fun DownloadBadge(modifier: Modifier) {
 }
 
 @Composable
-private fun TileFace(game: GameView, modifier: Modifier) {
-    val px = decodePx(Lumen.scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)
+private fun TileFace(game: GameView, modifier: Modifier, zoom: Float) {
+    val px = decodePx(Lumen.scale, LumenSpacing.SPOTLIGHT_TILE, zoom)
     ArtOrGeneratedCover(game, game.tileArt, modifier, px, px)
 }
 
-/**
- * Selene's trailer card (`HomeNav.cs:2742-2903`): the focused tile widens from 160 to 284 su (16:9) while its zoom
- * goes from 1.3 to 1.5, both driven by [progress] (measured and drawn, never recomposed). The poster shows until the
- * video's first frame, then [video] fades in over it ([videoAlpha]). While the video plays, Selene's sound badge
- * (`Main.xaml` SoundBadge) sits bottom-right showing whether R3 has the sound on ([soundOn]).
- */
 @Composable
-fun TrailerCard(
-    game: GameView,
-    progress: () -> Float,
-    videoAlpha: () -> Float,
-    modifier: Modifier = Modifier,
-    soundOn: Boolean = false,
-    video: (@Composable (Modifier) -> Unit)? = null,
-    /**
-     * Shrinking back after a move (Selene's SmoothClosePreview): the tile itself goes back to its size, so the card shows
-     * the tile's own face exactly as the row draws it (its art, or its fallback when it has none, dimmed when not
-     * installed; never the trailer's poster or an empty glass face), has no focus ring (the focus has moved on) and ends
-     * at the tile's unfocused size, where the row's tile takes over without a jump.
-     */
-    closing: Boolean = false,
-) {
+internal fun ExpandedSpotlightArtwork(game: GameView, modifier: Modifier = Modifier) {
     val scale = Lumen.scale
-    val colors = Lumen.colors
-    val shapes = Lumen.shapes
-    val tile = LumenSpacing.SPOTLIGHT_TILE
-    val restZoom = if (closing) 1f else LumenFocus.tile.scale
-    fun zoom(p: Float) = restZoom + (LumenSpacing.TRAILER_CARD_SCALE - restZoom) * p
-    val sheen = rememberFocusSheen(!closing)
+    val shape = Lumen.shapes.spotlightCardFace
     Box(
         modifier
-            .layout { measurable, _ ->
-                val p = progress()
-                val width = scale.px(tile + (LumenSpacing.TRAILER_CARD_WIDTH - tile) * p).roundToInt()
-                val height = scale.px(tile).roundToInt()
-                val placeable = measurable.measure(Constraints.fixed(width, height))
-                layout(width, height) {
-                    placeable.placeWithLayer(0, 0) {
-                        val z = zoom(p)
-                        scaleX = z
-                        scaleY = z
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        alpha = if (p <= 0f) 0f else 1f
-                    }
-                }
-            }
-            .lumenDropShadow(shapes.spotlightCardFace, Shadow(radius = scale.dp(24f), color = Color.Black, alpha = 0.6f))
+            .size(SPOTLIGHT_ARTWORK_WIDTH.su, SPOTLIGHT_ARTWORK_HEIGHT.su)
+            .lumenDropShadow(shape, Shadow(radius = scale.dp(24f), color = Color.Black, alpha = 0.6f))
             .focusRing(
-                progress = { if (closing) 0f else 1f },
-                currentScale = { zoom(progress()) },
+                progress = { 1f },
+                currentScale = { 1f },
                 gapPx = scale.px(LumenFocus.tile.ringGapSu),
                 strokePx = Lumen.strokes.focusRingPx,
                 cornerPx = scale.px(LumenShapes.SPOTLIGHT_CARD_SU),
-                color = colors.focus,
+                color = Lumen.colors.focus,
                 sweepColors = null,
                 sweepPhase = { 0f },
-                sheen = sheen,
-            ),
+            )
+            .background(Lumen.colors.glass86, shape),
     ) {
-        val face = Modifier.fillMaxSize().clip(shapes.spotlightCardClip).background(colors.glass86)
-        Box(face) {
-            val poster = game.trailerPoster ?: game.tileArt
-            if (closing) {
-                // the tile's face at the tile's own decode size, so its art comes from the memory cache in the same frame
-                TileContent(game)
-            } else if (poster != null) {
-                ArtImage(
-                    poster,
-                    Modifier.fillMaxSize(),
-                    decodePx(scale, LumenSpacing.TRAILER_CARD_WIDTH, LumenSpacing.TRAILER_CARD_SCALE),
-                    decodePx(scale, tile, LumenSpacing.TRAILER_CARD_SCALE),
-                )
-            }
-            if (video != null) {
-                video(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha() })
-                SoundBadge(soundOn, Modifier.align(Alignment.BottomEnd).padding(end = 15.su, bottom = 15.su).graphicsLayer { alpha = videoAlpha() })
-            }
+        val width = decodePx(scale, SPOTLIGHT_ARTWORK_WIDTH, 1f)
+        val height = decodePx(scale, SPOTLIGHT_ARTWORK_HEIGHT, 1f)
+        Box(
+            Modifier.fillMaxSize()
+                .notInstalledDim(game.entry.installState == InstallState.NOT_INSTALLED)
+                .clip(Lumen.shapes.spotlightCardClip),
+        ) {
+            ArtOrGeneratedCover(
+                game, game.wideGridArt, Modifier.fillMaxSize(), width, height,
+                contentScale = ContentScale.Crop,
+            )
         }
-    }
-}
-
-/** 26 su disc, scrim 45 % with a 1 su ink 25 % edge, holding a speaker (sound on) or a muted speaker. */
-@Composable
-private fun SoundBadge(soundOn: Boolean, modifier: Modifier) {
-    val colors = Lumen.colors
-    val glyph = colors.ink90
-    Box(
-        modifier
-            .size(26.su)
-            .background(colors.scrim45, Lumen.shapes.circle)
-            .border(Lumen.scale.strokeDp(1f), colors.ink25, Lumen.shapes.circle),
-        contentAlignment = Alignment.Center,
-    ) {
-        LumenIconImage(if (soundOn) LumenIcon.SOUND else LumenIcon.MUTED, glyph, Modifier.size(17.su))
+        if (game.entry.installState == InstallState.NOT_INSTALLED) {
+            DownloadBadge(Modifier.align(Alignment.BottomEnd).padding(end = 8.su, bottom = 8.su))
+        }
     }
 }
 

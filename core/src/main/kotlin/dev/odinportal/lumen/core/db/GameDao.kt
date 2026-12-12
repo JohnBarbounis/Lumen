@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import dev.odinportal.lumen.core.library.APP_ONLY_EXTRA
 import kotlinx.coroutines.flow.Flow
 
 private const val MAX_IDS_PER_QUERY = 500
@@ -40,6 +41,13 @@ interface GameDao {
     suspend fun upsertDiscovered(rows: List<DiscoveredGameRow>) {
         for (chunk in rows.chunked(MAX_IDS_PER_QUERY)) {
             val manual = manualIds(chunk.map { it.id }).toSet()
+            chunk.asSequence().filter { it.source == "ANDROID_NATIVE" && it.id in manual }.forEach { row ->
+                val id = row.id
+                val existing = get(id)
+                if (existing?.launchExtras?.get(APP_ONLY_EXTRA) == "true") {
+                    setLaunchExtras(id, existing.launchExtras - APP_ONLY_EXTRA)
+                }
+            }
             upsertDiscoveredRows(chunk.filterNot { it.id in manual })
         }
         stampAdded()
@@ -65,6 +73,21 @@ interface GameDao {
             ),
         )
     }
+
+    /** Keeps app-only rows and game rows distinct without replacing their existing overrides or history. */
+    @Transaction
+    suspend fun putAndroidApp(game: GameEntity, appOnly: Boolean, hidden: Boolean) {
+        if (get(game.id) == null) upsertManual(game)
+        val existing = checkNotNull(get(game.id))
+        val extras = if (appOnly) existing.launchExtras + (APP_ONLY_EXTRA to "true") else existing.launchExtras - APP_ONLY_EXTRA
+        updateAndroidApp(game.id, extras, hidden)
+    }
+
+    @Query("UPDATE games SET launchExtras = :extras, hidden = :hidden, removed = 0 WHERE id = :id")
+    suspend fun updateAndroidApp(id: String, extras: Map<String, String>, hidden: Boolean): Int
+
+    @Query("UPDATE games SET launchExtras = :extras WHERE id = :id")
+    suspend fun setLaunchExtras(id: String, extras: Map<String, String>): Int
 
     @Query("UPDATE games SET installed = 0 WHERE source = :source AND manual = 0")
     suspend fun markDiscoveredUninstalled(source: String)

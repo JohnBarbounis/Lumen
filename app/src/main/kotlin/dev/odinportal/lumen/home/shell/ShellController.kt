@@ -2235,7 +2235,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 if (game.isFavourite != wanted) deps.libraryActions.setFavourite(game.id, wanted)
             }
             val hiddenNow = deps.libraryActions.hiddenGames.value.map { it.id }.toSet()
-            val known = games.map { it.id }.toSet() + hiddenNow
+            val known = games.map { it.id }.toSet() + hiddenNow + deps.libraryActions.appOnlyIds.value
             (backup.hidden - hiddenNow).filter { it in known }.forEach { deps.libraryActions.setHidden(it, true) }
             (hiddenNow - backup.hidden).forEach { deps.libraryActions.setHidden(it, false) }
             if (backup.emulators != deps.libraryActions.emulatorChoices.value) deps.libraryActions.setEmulatorChoices(backup.emulators)
@@ -3079,12 +3079,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         sounds.play(UiSound.CONFIRM)
         deps.scope.launch {
             try {
-                val id = deps.libraryActions.addAppAsGame(packageName)
+                val id = deps.libraryActions.hideApp(packageName)
                 if (id == null) {
                     showNotice(label, "Can't be opened", packageName = packageName)
                     return@launch
                 }
-                deps.libraryActions.setHidden(id, true)
                 deps.preferences.pinnedApps.value.let { pinned ->
                     if (id in pinned) deps.preferences.setPinnedApps(pinned - id)
                 }

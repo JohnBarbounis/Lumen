@@ -6,8 +6,9 @@ Lumen's author. Your library, play history, profiles, captures and settings stay
 Lumen goes online only to fetch things for the screens you open. Each request goes straight from your device to the
 service named below, which sees your IP address as with any website.
 
-Game art and trailers download by default, so your library has its art from the start. Turn either off, or stop
-downloads altogether, in Settings > Art and Downloads.
+Game art and trailers download by default, so your library has its art from the start. Game art includes separate
+SteamGridDB wide grids for Spotlight when available. Turn either off, or stop downloads altogether, in Settings > Art
+and Downloads.
 
 ## What goes online, and why
 
@@ -54,7 +55,7 @@ downloads altogether, in Settings > Art and Downloads.
   that game's pictures as the automatic art does. Emulator apps you add (Settings > Games > Custom emulators) are kept
   as the app's name and package name, on the device and in your backups.
 - **Backups** you make in Settings > System are files you choose where to save. They hold your settings, favourites,
-  hidden games, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and
+  hidden games and apps, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and
   your play history (each session's game, app, start and end time). Restoring adds the sessions the device doesn't
   have and never removes any. Lumen is left out of Android's cloud backup; a device-to-device transfer can copy its data, but never your keys or sign-ins.
 - **Report a problem** (Settings > System) builds a short text report only when you choose it and puts it on the
