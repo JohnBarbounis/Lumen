@@ -202,6 +202,9 @@ class FakeQuickActions : QuickActions {
     override fun close() {
         calls += "close"
     }
+    override fun closeGame() {
+        calls += "close game"
+    }
     override fun sleep() {
         calls += "sleep"
     }
@@ -297,8 +300,8 @@ class QuickPanelStateTest {
     private var now = 1_000L
 
     /** The panel opens on the icon column; [onRail] false goes into the page first (silently, as a tap on its icon). */
-    private fun state(initial: QuickItem? = null, onRail: Boolean = false) =
-        QuickPanelState(controls, actions, "Hades", initial, lumen = lumen, clock = { now }) { sounds += it }
+    private fun state(initial: QuickItem? = null, onRail: Boolean = false, title: String? = null) =
+        QuickPanelState(controls, actions, title, initial, lumen = lumen, clock = { now }) { sounds += it }
             .also { if (!onRail) it.tapTab(it.tab) }
 
     private fun QuickPanelState.press(vararg actions: InputAction) = actions.forEach { onAction(it, isRepeat = false) }
@@ -457,7 +460,25 @@ class QuickPanelStateTest {
     }
 
     @Test
+    fun gameActionsAppearOnlyForARunningGameAndCloseThroughTheirActionPorts() {
+        val running = state(title = "Hades")
+        assertEquals(listOf(QuickItem.RETURN_TO_GAME, QuickItem.CLOSE_GAME, QuickItem.VOLUME), running.items.take(3))
+        assertFalse(QuickItem.RETURN_TO_GAME in state(title = null).items)
+        assertFalse(QuickItem.CLOSE_GAME in state(title = null).items)
+        val untitledGame = QuickPanelState(controls, actions, title = null, hasRunningGame = true)
+        assertTrue(QuickItem.RETURN_TO_GAME in untitledGame.rows.flatten())
+
+        running.tap(QuickItem.RETURN_TO_GAME)
+        assertEquals(listOf("close"), actions.calls)
+        actions.calls.clear()
+        state(QuickItem.CLOSE_GAME, title = "Hades").press(InputAction.CONFIRM)
+        assertEquals(listOf("close game"), actions.calls)
+    }
+
+    @Test
     fun theNextOpeningNeverStartsOnAOneOffAction() {
+        assertTrue(QuickItem.RETURN_TO_GAME in QuickPanelState.ONE_OFF)
+        assertTrue(QuickItem.CLOSE_GAME in QuickPanelState.ONE_OFF)
         assertTrue(QuickItem.SWITCH_GAME in QuickPanelState.ONE_OFF)
         assertTrue(QuickItem.SLEEP in QuickPanelState.ONE_OFF)
         assertTrue(QuickItem.SCREENSHOT in QuickPanelState.ONE_OFF)
@@ -733,7 +754,7 @@ class QuickPanelStateTest {
         val pages = mapOf(
             QuickTab.SETTINGS to listOf(
                 QuickItem.VOLUME, QuickItem.MONO_AUDIO, QuickItem.BRIGHTNESS, QuickItem.NIGHT_LIGHT, QuickItem.REFRESH_RATE,
-                QuickItem.KEEP_SCREEN_ON, QuickItem.SCREEN_PWM, QuickItem.SCREEN_TIMEOUT, QuickItem.WIFI, QuickItem.BLUETOOTH,
+                QuickItem.KEEP_SCREEN_ON, QuickItem.SCREEN_TIMEOUT, QuickItem.WIFI, QuickItem.BLUETOOTH,
                 QuickItem.AIRPLANE_MODE, QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS,
                 QuickItem.GAMEPAD_MOUSE, QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS, QuickItem.SCREENSHOT,
             ),
@@ -1456,13 +1477,9 @@ class QuickPanelStateTest {
         panel.press(InputAction.CONFIRM)
         assertEquals(true, panel.tuning?.monoAudio)
         assertTrue(QuickItem.KEEP_SCREEN_ON in panel.items)
-        assertTrue(QuickItem.SCREEN_PWM in panel.items)
+        assertFalse(panel.items.any { it.name == "SCREEN_PWM" })
         panel.tap(QuickItem.KEEP_SCREEN_ON)
         assertEquals(true, panel.tuning?.keepScreenOn)
-        // 1 kHz, then A to 3.3 kHz
-        assertEquals("1 kHz", rowLook(panel, QuickItem.SCREEN_PWM).value)
-        panel.tap(QuickItem.SCREEN_PWM)
-        assertEquals("3.3 kHz", rowLook(panel, QuickItem.SCREEN_PWM).value)
         panel.tapTab(QuickTab.BATTERY)
         panel.choose(QuickItem.CHARGING_SPEED, 1)
         assertEquals("Slow", rowLook(panel, QuickItem.CHARGING_SPEED).value)
@@ -1470,7 +1487,6 @@ class QuickPanelStateTest {
             listOf(
                 "switch MONO_AUDIO true",
                 "switch KEEP_SCREEN_ON true",
-                "choice SCREEN_PWM 0",
                 "choice CHARGING_SPEED 1",
             ),
             controls.calls,

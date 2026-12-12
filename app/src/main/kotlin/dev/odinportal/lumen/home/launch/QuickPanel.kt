@@ -250,6 +250,12 @@ data class NoticeLine(val app: String, val title: String, val text: String?)
 interface QuickActions {
     fun close()
 
+    /** Closes Quick Settings and returns input to the running game. */
+    fun returnToGame() = close()
+
+    /** Closes Quick Settings and the running game, returning to Lumen. */
+    fun closeGame() = Unit
+
     /** The panel goes and the screen turns off (the game stays as it is). */
     fun sleep() = Unit
 
@@ -265,11 +271,14 @@ enum class QuickTab { SETTINGS, PERFORMANCE, BATTERY, APPEARANCE, EXTERNAL_DISPL
 
 /** The panel's items, in their order on screen. */
 enum class QuickItem {
+    // Game
+    RETURN_TO_GAME, CLOSE_GAME,
+
     // Settings
     SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
 
     // Display
-    BRIGHTNESS, AUTO_BRIGHTNESS, AUTO_ROTATE, NIGHT_LIGHT, REFRESH_RATE, KEEP_SCREEN_ON, SCREEN_PWM,
+    BRIGHTNESS, AUTO_BRIGHTNESS, AUTO_ROTATE, NIGHT_LIGHT, REFRESH_RATE, KEEP_SCREEN_ON,
 
     // The device's pages
     PERFORMANCE_MODE, FAN, VIBRATION, CONTROLLER_LAYOUT, TRIGGERS, GAMEPAD_MOUSE, STICK_LIGHTS, LIGHT_COLOR,
@@ -301,6 +310,7 @@ class QuickPanelState(
     val art: String? = null,
     private val lumen: QuickLumen = object : QuickLumen {},
     private val clock: () -> Long = android.os.SystemClock::uptimeMillis,
+    val hasRunningGame: Boolean = title != null,
     private val sound: (UiSound) -> Unit = {},
 ) {
     var tab: QuickTab by mutableStateOf(QuickTab.SETTINGS)
@@ -507,6 +517,10 @@ class QuickPanelState(
         val device = tuning
         when (page) {
             QuickTab.SETTINGS -> {
+                if (hasRunningGame) {
+                    add(QuickItem.RETURN_TO_GAME)
+                    add(QuickItem.CLOSE_GAME)
+                }
                 if (switchTargets.isNotEmpty()) add(QuickItem.SWITCH_GAME)
                 // Sound
                 if (volumeSteps > 0) add(QuickItem.VOLUME)
@@ -519,7 +533,6 @@ class QuickPanelState(
                 if (screenTimeoutMs != null) add(QuickItem.SCREEN_TIMEOUT)
                 if (device?.keepScreenOn != null) add(QuickItem.KEEP_SCREEN_ON)
                 add(QuickItem.AUTO_ROTATE)
-                if (device?.screenPwm != null) add(QuickItem.SCREEN_PWM)
                 // Connections: switched only with root (no Android page instead)
                 if (hasRoot && wifi != null) add(QuickItem.WIFI)
                 if (hasRoot && bluetooth != null) add(QuickItem.BLUETOOTH)
@@ -714,7 +727,6 @@ class QuickPanelState(
             QuickItem.CONTROLLER_LAYOUT -> ChoiceRow(CONTROLLER_LAYOUTS, device?.controllerLayout) { controls.setDeviceChoice(DeviceChoice.CONTROLLER_LAYOUT, it) }
             QuickItem.TRIGGERS -> ChoiceRow(TRIGGER_MODES, device?.triggerMode) { controls.setDeviceChoice(DeviceChoice.TRIGGER_MODE, it) }
             QuickItem.LIGHT_COLOR -> ChoiceRow(LIGHT_COLORS, device?.lightColor) { controls.setDeviceChoice(DeviceChoice.LIGHT_COLOR, it) }
-            QuickItem.SCREEN_PWM -> ChoiceRow(SCREEN_PWMS, device?.screenPwm) { controls.setDeviceChoice(DeviceChoice.SCREEN_PWM, it) }
             QuickItem.CHARGING_SPEED -> ChoiceRow(CHARGING_SPEEDS, device?.chargingSpeed) { controls.setDeviceChoice(DeviceChoice.CHARGING_SPEED, it) }
             QuickItem.SCREEN_TIMEOUT -> ChoiceRow(SCREEN_TIMEOUTS, screenTimeoutMs?.let(::nearestTimeout)) { controls.setScreenTimeoutMs(it) }
             QuickItem.HOME_LAYOUT -> ChoiceRow(HOME_LAYOUTS, homeLayout?.ordinal) { lumen.setHomeLayout(dev.odinportal.lumen.home.shell.HomeMode.entries[it]) }
@@ -767,6 +779,8 @@ class QuickPanelState(
         if (item !in items()) return
         sound(UiSound.CONFIRM)
         when (item) {
+            QuickItem.RETURN_TO_GAME -> actions.returnToGame()
+            QuickItem.CLOSE_GAME -> actions.closeGame()
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
@@ -812,7 +826,7 @@ class QuickPanelState(
             QuickItem.MONO_AUDIO -> flip(DeviceSwitch.MONO_AUDIO, tuning?.monoAudio)
             QuickItem.KEEP_SCREEN_ON -> flip(DeviceSwitch.KEEP_SCREEN_ON, tuning?.keepScreenOn)
             QuickItem.PERFORMANCE_MODE, QuickItem.REFRESH_RATE, QuickItem.FAN, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS,
-            QuickItem.LIGHT_COLOR, QuickItem.SCREEN_PWM, QuickItem.CHARGING_SPEED,
+            QuickItem.LIGHT_COLOR, QuickItem.CHARGING_SPEED,
             -> choiceRow(item)?.let { cycle(it.choices, it.current, it.set) }
             QuickItem.GAMEPAD_MOUSE -> flip(DeviceSwitch.GAMEPAD_MOUSE, tuning?.gamepadMouse)
             QuickItem.VIBRATION, QuickItem.LIGHT_BRIGHTNESS -> Unit
@@ -978,7 +992,7 @@ class QuickPanelState(
 
         /** Items that do one thing and close the panel: the next opening starts on a control instead. */
         val ONE_OFF = setOf(
-            QuickItem.SWITCH_GAME, QuickItem.SLEEP, QuickItem.SCREENSHOT, QuickItem.OPEN_PULSE, QuickItem.NOTIFICATION_ACCESS,
+            QuickItem.RETURN_TO_GAME, QuickItem.CLOSE_GAME, QuickItem.SWITCH_GAME, QuickItem.SLEEP, QuickItem.SCREENSHOT, QuickItem.OPEN_PULSE, QuickItem.NOTIFICATION_ACCESS,
             QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RESTART_LUMEN,
         )
 
@@ -1057,12 +1071,6 @@ val LIGHT_COLORS = listOf(
     TuningChoice(4, "Blue"),
     TuningChoice(5, "Purple"),
     TuningChoice(6, "White"),
-)
-
-/** The screen's dimming frequency (`system display_pwm_value`). */
-val SCREEN_PWMS = listOf(
-    TuningChoice(1, "1 kHz"),
-    TuningChoice(0, "3.3 kHz"),
 )
 
 /** How fast the device charges (`system charging_limit_power_limit`): 9 V or 5 V. */

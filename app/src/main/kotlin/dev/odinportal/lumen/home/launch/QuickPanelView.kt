@@ -210,6 +210,10 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
                     if (!sideBySide) SwitchCard(state, Modifier.tracked(item))
                     continue
                 }
+                if (item == QuickItem.RETURN_TO_GAME || item == QuickItem.CLOSE_GAME) {
+                    ControlRow(state, item, Modifier.tracked(item))
+                    continue
+                }
                 val name = sectionOf(item)
                 if (name != section && state.tab == QuickTab.SETTINGS) {
                     SectionHeader(name)
@@ -784,7 +788,6 @@ private fun ControlRow(state: QuickPanelState, item: QuickItem, modifier: Modifi
         QuickItem.FAN -> FAN_MODES to state.tuning?.fanMode
         QuickItem.CONTROLLER_LAYOUT -> CONTROLLER_LAYOUTS to state.tuning?.controllerLayout
         QuickItem.TRIGGERS -> TRIGGER_MODES to state.tuning?.triggerMode
-        QuickItem.SCREEN_PWM -> SCREEN_PWMS to state.tuning?.screenPwm
         QuickItem.CHARGING_SPEED -> CHARGING_SPEEDS to state.tuning?.chargingSpeed
         QuickItem.SCREEN_TIMEOUT -> SCREEN_TIMEOUTS to state.screenTimeoutMs?.let(::nearestTimeout)
         QuickItem.HOME_LAYOUT -> HOME_LAYOUTS to state.homeLayout?.ordinal
@@ -943,6 +946,8 @@ private fun DeckSlider(fill: Float, focused: Boolean, modifier: Modifier, ticks:
 internal data class RowLook(val icon: LumenIcon, val label: String, val value: String? = null, val switchOn: Boolean? = null, val why: String? = null)
 
 internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (item) {
+    QuickItem.RETURN_TO_GAME -> RowLook(LumenIcon.PLAY, "Return to game")
+    QuickItem.CLOSE_GAME -> RowLook(LumenIcon.CLOSE, "Close game")
     QuickItem.BRIGHTNESS -> if (state.canSetBrightness) {
         RowLook(LumenIcon.BRIGHTNESS, "Brightness", "${state.brightness}%")
     } else {
@@ -1005,12 +1010,6 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
     )
     QuickItem.MONO_AUDIO -> RowLook(LumenIcon.SOUND, "Mono audio", switchOn = state.tuning?.monoAudio == true)
     QuickItem.KEEP_SCREEN_ON -> RowLook(LumenIcon.BRIGHTNESS, "Keep screen on", switchOn = state.tuning?.keepScreenOn == true)
-    QuickItem.SCREEN_PWM -> RowLook(
-        LumenIcon.BRIGHTNESS,
-        "Screen PWM",
-        SCREEN_PWMS.labelOf(state.tuning?.screenPwm),
-        why = "Try the other if the screen whines or flickers.",
-    )
     QuickItem.SCREENSHOT -> RowLook(LumenIcon.SCREENSHOT, "Screenshot")
     QuickItem.GAME_PROFILE -> RowLook(LumenIcon.FAVOURITE, "This game only", switchOn = state.gameProfile == true, why = "Its performance mode, fan and refresh rate. Yours come back when it closes.")
     QuickItem.PERF_OVERLAY -> RowLook(LumenIcon.ACTIVITY, "Overlay", PERF_OVERLAYS.labelOf(state.perfOverlay))
@@ -1097,7 +1096,7 @@ private const val SPLIT_TEXT_INSET = 18f
 internal fun sectionOf(item: QuickItem): String = when (item) {
     QuickItem.VOLUME, QuickItem.MONO_AUDIO -> "SOUND"
     QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.NIGHT_LIGHT, QuickItem.KEEP_SCREEN_ON,
-    QuickItem.SCREEN_PWM, QuickItem.REFRESH_RATE, QuickItem.SCREEN_TIMEOUT,
+    QuickItem.REFRESH_RATE, QuickItem.SCREEN_TIMEOUT,
     -> "DISPLAY"
     QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
     QuickItem.PERFORMANCE_MODE, QuickItem.FAN -> "PERFORMANCE"

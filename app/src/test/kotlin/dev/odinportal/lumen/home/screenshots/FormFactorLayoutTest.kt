@@ -76,9 +76,9 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "theme-picker" to listOf("Choose your theme"),
             "pin-pad" to listOf("Cancel", "Delete", "Parental PIN"),
             // the Quick Settings tab; Brightness is on the Display tab (Steam Deck style panel)
-            "quick-panel" to listOf("Volume", "Do Not Disturb", "Screenshot", "Playing for 1h 12m · Today 2h 5m"),
-            // focus on its last row: the last rows whole above the hints
-            "quick-panel-end" to listOf("Do Not Disturb", "Screenshot", "Sleep"),
+            "quick-panel" to listOf("Return to game", "Close game", "Volume", "Playing for 1h 12m · Today 2h 5m"),
+            // focus on its last row: the last row whole above the hints
+            "quick-panel-end" to listOf("Sleep"),
         )
     }
 }

@@ -63,6 +63,8 @@ internal class OverlayQuickPanel(
     private val openGames: () -> List<dev.odinportal.lumen.home.shell.SwitchTarget> = { emptyList() },
     /** Switch to a kept game: the shell brings it back once Lumen is in front. */
     private val onSwitch: (String) -> Unit = {},
+    /** Closes the running game through Lumen's established flow. */
+    private val onCloseGame: () -> Unit = {},
     /** Lumen's interface sounds (the player's sound setting and volume). */
     private val sound: (dev.odinportal.lumen.home.sound.UiSound) -> Unit = {},
     /** Lumen's settings and the system actions on Appearance, External display, Notifications and Power. */
@@ -102,7 +104,7 @@ internal class OverlayQuickPanel(
     }
 
     /** Shows the panel over the game; false when it couldn't be added. */
-    fun show(title: String?, art: String? = null): Boolean {
+    fun show(title: String?, art: String? = null, hasRunningGame: Boolean = title != null): Boolean {
         removeNow()
         val settings = uiSettings.value
         val owner = OverlayOwner()
@@ -110,6 +112,11 @@ internal class OverlayQuickPanel(
         lateinit var current: Shown
         val actions = object : QuickActions {
             override fun close() = this@OverlayQuickPanel.close()
+
+            override fun closeGame() {
+                removeNow()
+                onCloseGame()
+            }
 
             override fun sleep() {
                 removeNow()
@@ -124,7 +131,7 @@ internal class OverlayQuickPanel(
                 onSwitch(gameId)
             }
         }
-        val state = QuickPanelState(controls, actions, title, lastFocus, art, lumen, sound = sound)
+        val state = QuickPanelState(controls, actions, title, lastFocus, art, lumen, hasRunningGame = hasRunningGame, sound = sound)
         router.sink = dev.odinportal.lumen.home.input.InputSink { action, isRepeat ->
             if (shown === current && !current.leaving) state.onAction(action, isRepeat)
         }

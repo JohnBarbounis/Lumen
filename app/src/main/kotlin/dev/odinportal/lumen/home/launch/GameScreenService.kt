@@ -15,7 +15,6 @@ import android.os.Looper
 import android.os.SystemClock
 import dev.odinportal.lumen.home.sound.UiSounds
 import android.provider.Settings
-import android.view.Display
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -114,7 +113,11 @@ class GameScreenService : AccessibilityService() {
         override fun openPanel(): Boolean {
             // a loading screen or closing screen is up: it has the keys
             if (keyHandler != null || GameScreenWatch.current != null) return false
-            return quickPanel.show(gamePause.game?.title, runCatching { gamePause.runningArt() }.getOrNull())
+            return quickPanel.show(
+                title = gamePause.game?.title,
+                art = runCatching { gamePause.runningArt() }.getOrNull(),
+                hasRunningGame = gamePause.game != null,
+            )
                 .also { perfOverlay.refreshVisibility() }
         }
 
@@ -152,6 +155,7 @@ class GameScreenService : AccessibilityService() {
             playFigures = ::playFigures,
             openGames = { gamePause.openGames() },
             onSwitch = gamePause::requestSwitch,
+            onCloseGame = gamePause::requestClose,
             sound = panelSounds::play,
             lumen = AndroidQuickLumen(
                 this,
@@ -182,44 +186,6 @@ class GameScreenService : AccessibilityService() {
     private val toast: OverlayToast by lazy { OverlayToast(this, LumenApp.graph(this).uiSettings) }
     private var volumeHud: OverlayVolumeHud? = null
     private var volumeKeyRepeater: VolumeKeyRepeater? = null
-
-    private val quickScreenshot: QuickScreenshot by lazy {
-        val graph = LumenApp.graph(this)
-        val saver = MediaStoreScreenshots(contentResolver)
-        QuickScreenshot(
-            clock = SystemClock::uptimeMillis,
-            post = { delay, run -> main.postDelayed(run, delay) },
-            capture = ::captureScreen,
-            save = { bitmap, name -> saver.save(bitmap, name, System.currentTimeMillis()) },
-            background = { run -> graph.backgroundScope.launch { run.run() } },
-            main = { run -> main.post(run) },
-            name = { QuickScreenshot.fileName(gamePause.game?.title, System.currentTimeMillis(), ZoneId.systemDefault()) },
-            feedback = { ok, message -> toast.show(message, ok) },
-        )
-    }
-
-    /** The whole screen as a software bitmap (the panel already off it), or null when Android refused. */
-    private fun captureScreen(onShot: (Bitmap?) -> Unit) {
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    val bitmap = result.hardwareBuffer.use { buffer ->
-                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { hardware ->
-                            hardware.copy(Bitmap.Config.ARGB_8888, false).also { hardware.recycle() }
-                        }
-                    }
-                    onShot(bitmap)
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    android.util.Log.w("LumenScreenshot", "screenshot refused: $errorCode")
-                    onShot(null)
-                }
-            },
-        )
-    }
 
     /** The quick panel's play time: this session's and today's, and a kids' profile's time left (ADR-0020). */
     private suspend fun playFigures(now: Long): PlayFigures? {

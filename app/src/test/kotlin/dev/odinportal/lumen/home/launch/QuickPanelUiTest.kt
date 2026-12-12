@@ -50,7 +50,7 @@ class QuickPanelUiTest {
     private lateinit var router: InputRouter
 
     /** The panel as it opens on [initial]'s page; [onRail] false goes into the page first (as a tap on its icon). */
-    private fun start(battery: BatteryInfo? = BatteryInfo(53, charging = false), initial: QuickItem? = null, onRail: Boolean = false, motion: Boolean = false) {
+    private fun start(battery: BatteryInfo? = BatteryInfo(53, charging = false), initial: QuickItem? = QuickItem.VOLUME, onRail: Boolean = false, motion: Boolean = false) {
         state = QuickPanelState(controls, actions, "Hades", initial)
         if (!onRail) state.tapTab(state.tab)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -126,8 +126,10 @@ class QuickPanelUiTest {
         compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH)).assertDoesNotExist()
         compose.onNodeWithText("CONNECTIONS").assertDoesNotExist()
         compose.onNodeWithTag(tabTagOf(QuickTab.PERFORMANCE)).assertDoesNotExist()
-        // Screenshot only with root
-        for (gone in listOf("Home", "Screenshot", "Close game", "Notifications")) compose.onNodeWithText(gone).assertDoesNotExist()
+        // Screenshot only with root; game actions stay directly below the banner.
+        for (gone in listOf("Home", "Screenshot", "Notifications")) compose.onNodeWithText(gone).assertDoesNotExist()
+        compose.onNodeWithText("Return to game").assertExists()
+        compose.onNodeWithText("Close game").assertExists()
         assertShows(QuickTab.SETTINGS)
         compose.onNodeWithTag(tabTagOf(QuickTab.BATTERY)).assertExists()
         assertFocused(QuickItem.VOLUME)
@@ -537,11 +539,8 @@ class QuickPanelUiTest {
         compose.onNodeWithText("Mono audio").assertExists()
         compose.onNodeWithText("Screenshot").assertExists()
         compose.onNodeWithText("Keep screen on").assertExists()
-        compose.onNodeWithText("Screen PWM").performScrollTo().assertExists()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.SCREEN_PWM, 1)).assertIsSelected()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.SCREEN_PWM, 0)).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("choice SCREEN_PWM 0"), controls.calls)
+        compose.onNodeWithText("Screen PWM").assertDoesNotExist()
+        assertTrue(controls.calls.isEmpty())
         compose.onNodeWithTag(tabTagOf(QuickTab.BATTERY)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Charging speed").assertExists()
