@@ -429,16 +429,21 @@ class GamePauseTest {
     }
 
     @Test
-    fun theNextPressGoesBackOnlyWhilePaused() = runTest {
+    fun returnIsRequestedOnlyWhileAGameIsWatched() = runTest {
         val pause = pause()
         var requests = 0
         pause.onResumeRequested = { requests++ }
-        pause.watch("com.game", GameSource.EMULATION)
         pause.requestResume()
         assertEquals(0, requests)
-        pause.pause()
+        pause.watch("com.game", GameSource.EMULATION)
         pause.requestResume()
         assertEquals(1, requests)
+        pause.pause()
+        pause.requestResume()
+        assertEquals(2, requests)
+        pause.end()
+        pause.requestResume()
+        assertEquals(2, requests)
     }
 
     private inner class FakeFreezeGateway : PrivilegedGateway {

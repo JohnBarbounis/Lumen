@@ -1,6 +1,7 @@
 package dev.odinportal.lumen.home.launch
 
 import android.app.Application
+import android.app.Activity
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotSelected
@@ -16,12 +17,17 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.BatteryInfo
 import dev.odinportal.lumen.home.shell.SwitchTarget
+import dev.odinportal.lumen.core.metadata.DiscordAuthTokens
 import dev.odinportal.lumen.home.theme.LumenTheme
+import dev.odinportal.lumen.home.fakes.FakeIme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The in-game quick panel driven like the device drives it: controller keys through Lumen's [InputRouter]. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,9 +56,26 @@ class QuickPanelUiTest {
     private lateinit var state: QuickPanelState
     private lateinit var router: InputRouter
 
+    @Test
+    fun quickToastShowsAvatarWhenAvailable() {
+        compose.setContent {
+            LumenTheme(settings = UiSettings(), reducedMotion = true) {
+                QuickToast("Friend: Hello", ok = true, avatarUrl = "file:///missing-avatar.png")
+            }
+        }
+        compose.onNodeWithTag(TOAST_AVATAR_TAG).assertExists()
+        compose.onNodeWithText("Friend: Hello").assertExists()
+    }
+
     /** The panel as it opens on [initial]'s page; [onRail] false goes into the page first (as a tap on its icon). */
-    private fun start(battery: BatteryInfo? = BatteryInfo(53, charging = false), initial: QuickItem? = QuickItem.VOLUME, onRail: Boolean = false, motion: Boolean = false) {
-        state = QuickPanelState(controls, actions, "Hades", initial)
+    private fun start(
+        battery: BatteryInfo? = BatteryInfo(53, charging = false),
+        initial: QuickItem? = QuickItem.VOLUME,
+        onRail: Boolean = false,
+        motion: Boolean = false,
+        discordPresence: DiscordPresenceController? = null,
+    ) {
+        state = QuickPanelState(controls, actions, "Hades", initial, discordPresence = discordPresence)
         if (!onRail) state.tapTab(state.tab)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = dev.odinportal.lumen.home.input.InputSink { action, repeat -> state.onAction(action, repeat) }
@@ -77,6 +101,33 @@ class QuickPanelUiTest {
             }
             compose.waitForIdle()
         }
+    }
+
+    private class FakeDiscordTokenStore : DiscordTokenStore {
+        override suspend fun read(): DiscordAuthTokens? = null
+        override suspend fun write(tokens: DiscordAuthTokens?) = Unit
+    }
+
+    private class FakeDiscordPresencePlatform : DiscordPresencePlatform {
+        var events: DiscordPresenceEvents? = null
+        override fun attachActivity(activity: Activity) = Unit
+        override fun start(applicationId: String, events: DiscordPresenceEvents): Boolean {
+            this.events = events
+            return true
+        }
+        override fun runCallbacks() = Unit
+        override fun authorize() = Unit
+        override fun authorizeForMessages() = Unit
+        override fun connect(accessToken: String, refreshToken: String) = Unit
+        override fun refresh(refreshToken: String) = Unit
+        override fun loadMessageSummaries() = Unit
+        override fun openConversation(recipientId: String) = Unit
+        override fun sendMessage(recipientId: String, content: String) = Unit
+        override fun setChatVisible(visible: Boolean) = Unit
+        override fun update(title: String, artworkUrl: String?) = Unit
+        override fun clear() = Unit
+        override fun disconnect() = Unit
+        override fun signOut() = Unit
     }
 
     private fun assertFocused(item: QuickItem) {
@@ -161,6 +212,87 @@ class QuickPanelUiTest {
         assertShows(QuickTab.DISCORD)
         compose.onNodeWithTag(DISCORD_CARD_TAG, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Sign in to Discord in Settings.").assertExists()
+    }
+
+    @Test
+    fun discordFriendsHideTheYouLabelAndMissingValues() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer_presence")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        platform.events?.onFriendsUpdated(
+            listOf(
+                DiscordFriend(
+                    displayName = "Friend",
+                    status = "Online",
+                    id = "456",
+                    username = "null",
+                    activityName = null,
+                    activityDetails = "null",
+                    activityState = null,
+                ),
+            ),
+        )
+        start(onRail = true, discordPresence = discord)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+
+        compose.onNodeWithText("Player").assertExists()
+        compose.onNodeWithText("Friend").assertExists()
+        compose.onNodeWithText("Online").assertExists()
+        compose.onNodeWithText("YOU").assertDoesNotExist()
+        compose.onNodeWithText("null").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun discordConversationFillsOverlayAndKeepsLongMessagesAndDraftAboveKeyboard() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        val ime = FakeIme().apply { heightPx = 300 }
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        platform.events?.onFriendsUpdated(listOf(DiscordFriend("Friend", "Online", id = "456")))
+        state = QuickPanelState(controls, actions, "Hades", discordPresence = discord)
+        state.tapTab(QuickTab.DISCORD)
+        compose.setContent {
+            ime.Provide {
+                LumenTheme(settings = UiSettings(), reducedMotion = true) { QuickPanel(state, battery = null) }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnUiThread { state.openDiscordFriend(0) }
+        compose.waitForIdle()
+        val text = "This is a longer Discord message that should wrap and remain fully readable. ".repeat(20)
+        compose.runOnUiThread {
+            platform.events?.onMessagesLoaded("456", listOf(DiscordMessage("100", "456", text, 1)))
+        }
+        compose.waitForIdle()
+        val root = compose.onRoot().fetchSemanticsNode()
+        val chat = compose.onNodeWithTag(DISCORD_CONVERSATION_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        val input = compose.onNodeWithTag(DISCORD_MESSAGE_INPUT_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(root.size.width, chat.size.width)
+        assertTrue(input.positionInRoot.y + input.size.height <= root.size.height - ime.heightPx)
+        val layouts = mutableListOf<TextLayoutResult>()
+        val message = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(message.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+        assertTrue(layouts.single().lineCount > 1)
+        assertFalse(layouts.single().hasVisualOverflow)
+        compose.onNodeWithTag(DISCORD_MESSAGE_INPUT_TAG).performTextInput("A message")
+        assertEquals("A message", state.discordDraft)
+        compose.runOnUiThread { ime.dismiss() }
+        compose.waitForIdle()
+        val before = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        compose.runOnUiThread { state.onAction(dev.odinportal.lumen.home.input.InputAction.UP, false) }
+        compose.waitForIdle()
+        val after = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        assertTrue("D-pad scrolls toward older messages", after > before)
+        compose.runOnUiThread { state.onAction(dev.odinportal.lumen.home.input.InputAction.BACK, false) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(DISCORD_CONVERSATION_TAG).assertDoesNotExist()
+        assertEquals(null, discord.conversationFriendId.value)
     }
 
     @Test

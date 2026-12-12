@@ -142,6 +142,19 @@ class RunningGameTest {
         assertTrue(shell.sessionTracker.calls.none { it.startsWith("ended") })
     }
 
+    @Test
+    fun returnRequestBringsTheUnpausedGameBackWithoutANewSession() {
+        shell.processes.running["pkg.one"] = true
+        launchThenBack()
+
+        shell.gamePause.onResumeRequested()
+        idle()
+
+        assertEquals(listOf(game1), shell.launcher.resumed)
+        assertEquals(listOf(game1), shell.launcher.launched)
+        assertTrue(shell.sessionTracker.calls.none { it.startsWith("ended") })
+    }
+
     /** GameNative restarts its launch on a new LAUNCH_GAME intent (device 2026-12-05): its open task is moved instead. */
     @Test
     fun aPausedGameNativeGameComesBackByItsTaskWithoutANewIntent() {

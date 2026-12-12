@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,8 +23,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +49,6 @@ import dev.odinportal.lumen.home.ui.lerpColor
 import coil3.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,6 +62,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -91,7 +102,14 @@ fun QuickPanel(
     // display's width, not the window's: the panel's window is only as wide as the panel
     val screenSu = androidx.compose.ui.platform.LocalContext.current.resources.displayMetrics.widthPixels / Lumen.scale.pxPerSu
     val factor = (screenSu * MAX_SCREEN_SHARE / PANEL_WIDTH).coerceIn(1f, PANEL_SCALE)
-    LumenScaled(factor) { PanelBody(state, battery, modifier.onSizeChanged { onWidthPx(it.width) }) }
+    val conversationId = state.discordPresence?.conversationFriendId?.collectAsState()?.value
+    LumenScaled(factor) {
+        if (conversationId != null && state.discordPresence != null) {
+            DiscordConversationScreen(state.discordPresence, state, conversationId, modifier)
+        } else {
+            PanelBody(state, battery, modifier.onSizeChanged { onWidthPx(it.width) })
+        }
+    }
 }
 
 @Composable
@@ -272,19 +290,30 @@ private fun DiscordOverview(state: QuickPanelState, modifier: Modifier) {
                 if (profile != null && profile.username != account.username) {
                     LText("@${profile.username}", Lumen.typography.body, color = Deck.dim)
                 }
-                if (account.status == DiscordLoginStatus.SIGNED_IN) {
-                    LText("YOU", Lumen.typography.bodyStrong, color = Deck.dim)
-                }
             }
         }
         if (account.status == DiscordLoginStatus.SIGNED_IN) {
+            if (!account.communicationEnabled) {
+                LText(
+                    "Discord messaging needs permission. Continue to sign in again.",
+                    Lumen.typography.body,
+                    color = Deck.dim,
+                )
+                DiscordActionButton("Enable messages", onClick = { controller?.enableMessaging() })
+            }
             SectionHeader("FRIENDS · ${friends.size}")
             if (friends.isEmpty()) {
                 LText("No Discord friends.", Lumen.typography.body, color = Deck.dim)
             } else {
-                friends.forEach { friend ->
+                friends.forEachIndexed { index, friend ->
+                    val selected = state.discordFriendIndex == index
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 5.su),
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.su))
+                            .background(if (selected && !state.railFocused) Deck.rail else Color.Transparent)
+                            .clickable(enabled = account.communicationEnabled) { state.openDiscordFriend(index) }
+                            .padding(horizontal = 8.su, vertical = 7.su),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.su),
                     ) {
@@ -292,24 +321,143 @@ private fun DiscordOverview(state: QuickPanelState, modifier: Modifier) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.su)) {
                             LText(friend.displayName, Lumen.typography.bodyStrong, color = Deck.text)
                             val accountLine = buildList {
-                                if (friend.username.isNotBlank()) add("@${friend.username}")
-                                add(friend.status)
+                                friend.username.takeIf { it.isNotBlank() && it != "null" }?.let { add("@$it") }
+                                friend.status.takeIf { it.isNotBlank() && it != "null" }?.let(::add)
                             }.joinToString(" · ")
-                            LText(accountLine, Lumen.typography.body, color = Deck.dim)
+                            if (accountLine.isNotBlank()) LText(accountLine, Lumen.typography.body, color = Deck.dim)
                             val activityLine = listOfNotNull(
-                                friend.activityName,
+                                friend.activityName?.takeIf(String::isNotBlank)?.let { "Playing $it" },
                                 friend.activityDetails,
                                 friend.activityState,
-                            ).filter(String::isNotBlank).distinct().joinToString(" · ")
+                            ).map(String::trim).filter { it.isNotBlank() && it != "null" }.distinct().joinToString(" · ")
                             if (activityLine.isNotBlank()) {
-                                LText(activityLine, Lumen.typography.body, color = Deck.text)
+                                LText(activityLine, Lumen.typography.body, color = Deck.text, maxLines = 2)
                             }
                         }
                     }
                 }
             }
+        } else if (account.status == DiscordLoginStatus.SIGNED_OUT || account.status == DiscordLoginStatus.ERROR) {
+            DiscordActionButton("Sign in", onClick = { controller?.enableMessaging() })
         }
     }
+}
+
+@Composable
+private fun DiscordConversationScreen(
+    controller: DiscordPresenceController,
+    state: QuickPanelState,
+    friendId: String,
+    modifier: Modifier,
+) {
+    val friends by controller.friends.collectAsState()
+    val account by controller.state.collectAsState()
+    val messages by controller.messages.collectAsState()
+    val error by controller.messageError.collectAsState()
+    val friendName = friends.firstOrNull { it.id == friendId }?.displayName ?: "Discord friend"
+    val ownUserId = account.profile?.id
+    val scroll = remember(friendId) { androidx.compose.foundation.ScrollState(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val imeBottom = with(LocalDensity.current) { dev.odinportal.lumen.home.ui.imeHeightPx().toDp() }
+    DisposableEffect(controller) {
+        onDispose { controller.closeConversation() }
+    }
+    DisposableEffect(state, scroll) {
+        state.onDiscordScroll = { direction -> scope.launch { scroll.scrollBy(direction * scroll.viewportSize * 0.7f) } }
+        onDispose { state.onDiscordScroll = null }
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    DisposableEffect(state, focusRequester, keyboard) {
+        state.onDiscordEdit = {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+        onDispose { state.onDiscordEdit = null }
+    }
+    LaunchedEffect(friendId) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    LaunchedEffect(friendId, messages.lastOrNull()?.id) {
+        withFrameNanos { }
+        scroll.scrollTo(scroll.maxValue)
+    }
+    Column(
+        modifier.fillMaxSize().testTag(DISCORD_CONVERSATION_TAG).background(Deck.panel).padding(bottom = imeBottom)
+            .padding(horizontal = 24.su, vertical = 16.su),
+        verticalArrangement = Arrangement.spacedBy(8.su),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DiscordActionButton("Back") { state.closeDiscordConversation() }
+            LText(friendName, Lumen.typography.bodyStrong, Modifier.padding(start = 16.su), color = Deck.text)
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag(DISCORD_MESSAGES_TAG),
+            verticalArrangement = Arrangement.spacedBy(6.su),
+        ) {
+            if (messages.isEmpty()) LText("No recent messages.", Lumen.typography.body, color = Deck.dim)
+            messages.forEach { message ->
+                val isMine = ownUserId != null && message.authorId == ownUserId
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start) {
+                    LText(
+                        message.content.ifBlank { "Shared content (open Discord to view)." },
+                        Lumen.typography.body,
+                        Modifier
+                            .widthIn(max = 800.su)
+                            .background(if (isMine) Deck.blue.copy(alpha = 0.22f) else Deck.rail, RoundedCornerShape(8.su))
+                            .padding(horizontal = 10.su, vertical = 7.su),
+                        color = Deck.text,
+                        maxLines = Int.MAX_VALUE,
+                    )
+                }
+            }
+        }
+        error?.let { LText(it, Lumen.typography.body, color = Deck.dim, maxLines = 3) }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.su),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.su),
+        ) {
+            BasicTextField(
+                value = state.discordDraft,
+                onValueChange = { state.updateDiscordDraft(it.take(DISCORD_MESSAGE_LIMIT)) },
+                modifier = Modifier
+                    .weight(1f)
+                    .background(Deck.rail, RoundedCornerShape(6.su))
+                    .padding(horizontal = 10.su, vertical = 9.su)
+                    .focusRequester(focusRequester)
+                    .testTag(DISCORD_MESSAGE_INPUT_TAG),
+                textStyle = Lumen.typography.body.copy(color = Deck.text),
+                singleLine = false,
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { state.sendDiscordDraft() }),
+                decorationBox = { inner ->
+                    if (state.discordDraft.isEmpty()) LText("Message", Lumen.typography.body, color = Deck.dim)
+                    inner()
+                },
+            )
+            DiscordActionButton("Send", enabled = state.discordDraft.isNotBlank()) {
+                state.sendDiscordDraft()
+                keyboard?.show()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscordActionButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    LText(
+        label,
+        Lumen.typography.bodyStrong,
+        Modifier
+            .clip(RoundedCornerShape(6.su))
+            .background(if (enabled) Deck.blue.copy(alpha = 0.25f) else Deck.rail)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.su, vertical = 8.su),
+        color = if (enabled) Deck.text else Deck.dim,
+    )
 }
 
 @Composable
@@ -1176,6 +1324,10 @@ internal const val PLAY_TAG = "quick:play"
 internal const val DISPLAY_CARD_TAG = "quick:display"
 internal const val NOTICES_TAG = "quick:notices"
 internal const val DISCORD_CARD_TAG = "quick:discord"
+internal const val DISCORD_MESSAGE_INPUT_TAG = "quick:discord-message-input"
+internal const val DISCORD_CONVERSATION_TAG = "quick:discord-conversation"
+internal const val DISCORD_MESSAGES_TAG = "quick:discord-messages"
+private const val DISCORD_MESSAGE_LIMIT = 2_000
 private const val MAX_NOTICES = 8
 // three across: the nine figures make a square, and "1050 MHz" fits whole (four cut it to "1050 M…", user 2026-12-10)
 private const val PERF_COLUMNS = 3

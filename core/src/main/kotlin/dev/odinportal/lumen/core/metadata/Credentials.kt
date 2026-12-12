@@ -137,7 +137,11 @@ class DataStoreSealedStorage(private val context: Context) : SealedStorage {
 
 enum class CredentialState { ABSENT, PRESENT, NEEDS_REENTRY }
 
-data class DiscordAuthTokens(val accessToken: String?, val refreshToken: String)
+data class DiscordAuthTokens(
+    val accessToken: String?,
+    val refreshToken: String,
+    val scope: String = "",
+)
 
 /** What a RetroAchievements username and Web API key (retroachievements.org/settings) look like. */
 object RetroAchievementsKeys {
@@ -262,11 +266,7 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
             return
         }
         val access = tokens?.accessToken?.trim().orEmpty()
-        val encoded = if (access.isEmpty()) {
-            refresh
-        } else {
-            "$DISCORD_TOKEN_VERSION\n$access\n$refresh"
-        }
+        val encoded = "$DISCORD_TOKEN_VERSION\n$access\n$refresh\n${tokens?.scope.orEmpty()}"
         storage.write(DISCORD_REFRESH_TOKEN, cipher.encrypt(encoded.toByteArray(Charsets.UTF_8)))
     }
 
@@ -276,9 +276,13 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         if (!stored.startsWith("$DISCORD_TOKEN_VERSION\n")) {
             return DiscordAuthTokens(accessToken = null, refreshToken = stored)
         }
-        val parts = stored.split('\n', limit = 3)
-        if (parts.size != 3 || parts[2].isBlank()) return null
-        return DiscordAuthTokens(accessToken = parts[1].takeIf(String::isNotBlank), refreshToken = parts[2])
+        val parts = stored.split('\n', limit = 4)
+        if (parts.size < 3 || parts[2].isBlank()) return null
+        return DiscordAuthTokens(
+            accessToken = parts[1].takeIf(String::isNotBlank),
+            refreshToken = parts[2],
+            scope = parts.getOrElse(3) { "" },
+        )
     }
 
     /** Backward-compatible access to the refresh token. */
@@ -287,7 +291,8 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
             setDiscordAuthTokens(null)
             return
         }
-        setDiscordAuthTokens(DiscordAuthTokens(discordAuthTokens()?.accessToken, token))
+        val existing = discordAuthTokens()
+        setDiscordAuthTokens(DiscordAuthTokens(existing?.accessToken, token, existing?.scope.orEmpty()))
     }
 
     /** Null when no Discord token is stored or the Keystore can no longer decrypt it. */

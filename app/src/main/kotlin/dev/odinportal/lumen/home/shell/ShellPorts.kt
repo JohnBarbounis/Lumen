@@ -330,7 +330,7 @@ interface GamePausePort {
     /** The game is paused behind Lumen. */
     val paused: StateFlow<Boolean>
 
-    /** Set by the shell: Home (or Guide) pressed again while paused goes back to the game. */
+    /** Set by the shell: return to the tracked game. */
     var onResumeRequested: () -> Unit
 
     /** Set by the shell: Close game confirmed in the in-game quick panel (ADR-0020). */

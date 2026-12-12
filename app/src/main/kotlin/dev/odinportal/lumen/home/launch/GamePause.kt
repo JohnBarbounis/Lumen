@@ -168,9 +168,9 @@ class GamePause(
         }
     }
 
-    /** Home or the Guide button again while paused: back to the game (the shell's Resume). */
+    /** Return to the watched game through the shell, whether or not Lumen paused it. */
     fun requestResume() {
-        if (mutablePaused.value) onResumeRequested()
+        if (game != null) onResumeRequested()
     }
 
     override var openGames: () -> List<dev.odinportal.lumen.home.shell.SwitchTarget> = { emptyList() }

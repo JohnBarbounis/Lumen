@@ -75,6 +75,7 @@ class GameKeysTest {
         val keysSeen = mutableListOf<String>()
         var closed = 0
         var systemKeys = 0
+        var keyboardVisible = false
 
         override fun onKey(keyCode: Int, action: Int, repeatCount: Int) {
             keysSeen += "$keyCode ${if (action == KeyEvent.ACTION_DOWN) "down" else "up"}${if (repeatCount > 0) " repeat" else ""}"
@@ -82,6 +83,7 @@ class GameKeysTest {
         override fun systemKeyPassed() {
             systemKeys++
         }
+        override fun passKeyToInput(keyCode: Int) = keyboardVisible && keyCode != KeyEvent.KEYCODE_HOME
         override fun close(immediately: Boolean) {
             closed++
             keys.panelClosed(this)
@@ -90,6 +92,19 @@ class GameKeysTest {
 
     private fun down(code: Int, repeat: Int = 0) = keys.onKey(code, KeyEvent.ACTION_DOWN, repeat)
     private fun up(code: Int) = keys.onKey(code, KeyEvent.ACTION_UP, 0)
+
+    @Test
+    fun keyboardReceivesControllerKeysWithoutLosingAnAlreadyTakenRelease() {
+        keys.panelOpened(host.panel)
+        assertTrue(down(KeyEvent.KEYCODE_BUTTON_A))
+        host.panel.keyboardVisible = true
+        assertTrue(up(KeyEvent.KEYCODE_BUTTON_A))
+        assertFalse(down(KeyEvent.KEYCODE_DPAD_DOWN))
+        assertFalse(up(KeyEvent.KEYCODE_DPAD_DOWN))
+        assertFalse(down(KeyEvent.KEYCODE_BACK))
+        assertFalse(up(KeyEvent.KEYCODE_BACK))
+        assertTrue(down(KeyEvent.KEYCODE_HOME))
+    }
 
     /** Moves the clock on, running the host's scheduled tick when it comes due. */
     private fun advance(millis: Long) {
@@ -267,6 +282,66 @@ class GameKeysTest {
     }
 
     @Test
+    fun homeTwiceFromLumenReturnsToTheRunningGame() {
+        host.front = GameKeys.Front.LUMEN
+        tap(KeyEvent.KEYCODE_HOME)
+        tap(KeyEvent.KEYCODE_HOME)
+        advance(1_000)
+        assertEquals(listOf("hint gone", "resume"), host.calls)
+    }
+
+    @Test
+    fun homeInLumenWithARunningGameStillSupportsSinglePressAndHold() {
+        host.front = GameKeys.Front.LUMEN
+        host.guarding = true
+        tap(KeyEvent.KEYCODE_HOME)
+        advance(DoubleHomeDetector.WINDOW_MILLIS)
+        assertEquals(listOf("lumen home"), host.calls)
+
+        host.calls.clear()
+        down(KeyEvent.KEYCODE_HOME)
+        advance(DoubleHomeDetector.HOLD_MILLIS)
+        assertEquals(listOf("panel over lumen"), host.calls)
+    }
+
+    @Test
+    fun aGameDisappearingDuringALumenHomePressDoesNotResumeIt() {
+        host.front = GameKeys.Front.LUMEN
+        tap(KeyEvent.KEYCODE_HOME)
+        host.game = false
+        keys.gameGone()
+        tap(KeyEvent.KEYCODE_HOME)
+        advance(1_000)
+        assertEquals(listOf("lumen home", "lumen home"), host.calls)
+    }
+
+    @Test
+    fun homePressesOnDifferentForegroundAppsDoNotFormADoublePress() {
+        tap(KeyEvent.KEYCODE_HOME)
+        host.front = GameKeys.Front.LUMEN
+        tap(KeyEvent.KEYCODE_HOME)
+        advance(DoubleHomeDetector.WINDOW_MILLIS)
+        assertEquals(listOf("home", "lumen home"), host.calls)
+    }
+
+    @Test
+    fun aHomeHoldDoesNotOpenThePanelOnAnotherForegroundApp() {
+        down(KeyEvent.KEYCODE_HOME)
+        host.front = GameKeys.Front.LUMEN
+        advance(DoubleHomeDetector.HOLD_MILLIS)
+        assertEquals(listOf("home"), host.calls)
+        assertFalse(keys.panelOpen)
+    }
+
+    @Test
+    fun guideInLumenDoesNotResumeAnUnpausedGame() {
+        host.front = GameKeys.Front.LUMEN
+        assertFalse(down(KeyEvent.KEYCODE_BUTTON_MODE))
+        assertFalse(up(KeyEvent.KEYCODE_BUTTON_MODE))
+        assertTrue(host.calls.isEmpty())
+    }
+
+    @Test
     fun aSingleHomeFromLumenDoesNotResumeThePausedGame() {
         host.paused = true
         host.front = GameKeys.Front.LUMEN
@@ -274,7 +349,7 @@ class GameKeysTest {
         assertEquals(emptyList<String>(), host.calls)
 
         advance(DoubleHomeDetector.WINDOW_MILLIS)
-        assertEquals(listOf("home"), host.calls)
+        assertEquals(listOf("lumen home"), host.calls)
     }
 
     @Test

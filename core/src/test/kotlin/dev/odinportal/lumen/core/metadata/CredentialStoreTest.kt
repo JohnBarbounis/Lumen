@@ -153,7 +153,11 @@ class CredentialStoreTest {
     fun discordAccessAndRefreshTokensRoundTripTogether() = runBlocking {
         val storage = MemoryStorage()
         val store = CredentialStore(XorCipher(), storage)
-        val tokens = DiscordAuthTokens("discord-access-token", "discord-refresh-token")
+        val tokens = DiscordAuthTokens(
+            "discord-access-token",
+            "discord-refresh-token",
+            "openid sdk.social_layer",
+        )
 
         store.setDiscordAuthTokens(tokens)
 

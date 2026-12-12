@@ -184,8 +184,13 @@ class AccountAndStoreSettingsTest {
         override fun authorize() {
             authorizations++
         }
+        override fun authorizeForMessages() = Unit
         override fun connect(accessToken: String, refreshToken: String) = Unit
         override fun refresh(refreshToken: String) = Unit
+        override fun loadMessageSummaries() = Unit
+        override fun openConversation(recipientId: String) = Unit
+        override fun sendMessage(recipientId: String, content: String) = Unit
+        override fun setChatVisible(visible: Boolean) = Unit
         override fun update(title: String, artworkUrl: String?) = Unit
         override fun clear() = Unit
         override fun disconnect() = Unit

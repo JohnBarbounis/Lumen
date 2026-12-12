@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
@@ -33,6 +35,7 @@ import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenTheme
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
+import dev.odinportal.lumen.home.ui.ArtImage
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.LumenIconImage
 import kotlinx.coroutines.flow.StateFlow
@@ -49,11 +52,12 @@ internal class OverlayToast(private val service: AccessibilityService, private v
     private val removal = Runnable { removeNow() }
 
     /** [hint]: a plain line (no tick), e.g. how to go home. */
-    fun show(message: String, ok: Boolean, hint: Boolean = false) {
+    fun show(message: String, ok: Boolean, hint: Boolean = false, avatarUrl: String? = null, durationMillis: Long? = null) {
         removeNow()
-        // a hint stays as long as its second press is still taken (DoubleHomeDetector.GUARDED_WINDOW_MILLIS)
-        val showMs = if (hint) DoubleHomeDetector.GUARDED_WINDOW_MILLIS else SHOW_MS
         val settings = uiSettings.value
+        // a hint stays as long as its second press is still taken (DoubleHomeDetector.GUARDED_WINDOW_MILLIS)
+        val showMs = if (hint) DoubleHomeDetector.GUARDED_WINDOW_MILLIS
+        else durationMillis?.let(settings.notifications.time::of) ?: SHOW_MS
         val owner = OverlayOwner()
         val topPx = service.resources.displayMetrics.heightPixels * TOP_SHARE
         val view = ComposeView(service).apply {
@@ -72,7 +76,7 @@ internal class OverlayToast(private val service: AccessibilityService, private v
                     // the window covers the screen and Compose places the pill: a wrap-size overlay window was laid out
                     // larger than the pill on the device, which left it off centre (user, 2026-12-10)
                     Box(Modifier.fillMaxSize().padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { topPx.toDp() }), contentAlignment = Alignment.TopCenter) {
-                        QuickToast(message, ok, hint = hint, modifier = Modifier.graphicsLayer { this.alpha = alpha.value })
+                        QuickToast(message, ok, hint = hint, avatarUrl = avatarUrl, modifier = Modifier.graphicsLayer { this.alpha = alpha.value })
                     }
                 }
             }
@@ -135,7 +139,7 @@ internal class OverlayToast(private val service: AccessibilityService, private v
 
 /** The toast's pill: a tick or an error sign and one short line, on Lumen's glass. */
 @Composable
-internal fun QuickToast(message: String, ok: Boolean, modifier: Modifier = Modifier, hint: Boolean = false) {
+internal fun QuickToast(message: String, ok: Boolean, modifier: Modifier = Modifier, hint: Boolean = false, avatarUrl: String? = null) {
     val colors = Lumen.colors
     Row(
         modifier
@@ -149,10 +153,16 @@ internal fun QuickToast(message: String, ok: Boolean, modifier: Modifier = Modif
         if (hint) {
             LText(message, Lumen.typography.bodyStrong, maxLines = 1)
         } else {
-            LumenIconImage(if (ok) LumenIcon.DONE else LumenIcon.ERROR, if (ok) colors.success else colors.warning, Modifier.size(28.su))
+            Box(Modifier.size(28.su), contentAlignment = Alignment.Center) {
+                LumenIconImage(if (ok) LumenIcon.DONE else LumenIcon.ERROR, if (ok) colors.success else colors.warning, Modifier.size(28.su))
+                if (avatarUrl != null) {
+                    ArtImage(avatarUrl, Modifier.size(28.su).clip(CircleShape).testTag(TOAST_AVATAR_TAG))
+                }
+            }
             LText(message, Lumen.typography.bodyStrong, Modifier.padding(start = 12.su), maxLines = 1)
         }
     }
 }
 
 internal const val TOAST_TAG = "quick:toast"
+internal const val TOAST_AVATAR_TAG = "quick:toast:avatar"

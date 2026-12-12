@@ -196,6 +196,7 @@ data class Notice(
     val key: String? = null,
     /** Where the View button takes the player while the notice is up (PS5's "press PS to open"), or nothing. */
     val open: Destination? = null,
+    val durationMillis: Long? = null,
 ) {
     /** The same notice again (any id): it is not shown twice in a row. */
     fun sameAs(other: Notice): Boolean = copy(id = 0) == other.copy(id = 0)
@@ -389,6 +390,16 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     init {
         if (startWithOnboarding) navigator.navigate(Destination.Onboarding)
+        deps.discordPresence?.let { discord ->
+            deps.scope.launch {
+                discord.notices.collect { notice ->
+                    if (lumenInFront && !asleep) showNotice(
+                        notice.title, notice.body, NoticeKind.INFO, art = notice.avatarUrl,
+                        durationMillis = if (notice.isMessage) dev.odinportal.lumen.home.launch.DISCORD_MESSAGE_NOTICE_MILLIS else null,
+                    )
+                }
+            }
+        }
         deps.gamePause.onResumeRequested = ::resumeRunningGame
         // the in-game quick panel's Close game: the same Close game, once a restored session is known
         deps.gamePause.onCloseRequested = { deps.scope.launch { restore.join(); closeRunningGame() } }
@@ -1469,7 +1480,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
-    /** Home (or Guide) again while the game is paused behind Lumen: Selene's next press goes back to the game. */
+    /** Return to the tracked game, whether it is running or paused behind Lumen. */
     private fun resumeRunningGame() {
         val game = runningGameId?.let { deps.library.game(it) }
         if (game != null) resume(game) else deps.scope.launch { deps.gamePause.resume() }
@@ -2361,8 +2372,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         packageName: String? = null,
         key: String? = null,
         open: Destination? = null,
+        durationMillis: Long? = null,
     ) {
-        val next = Notice(nextNoticeId++, title, body, kind, art, packageName, key, open)
+        val next = Notice(nextNoticeId++, title, body, kind, art, packageName, key, open, durationMillis)
         val current = notice
         if (key != null && current?.key == key) {
             // in place: same id, so the card updates without sliding out and in again
@@ -2400,7 +2412,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         noticeMinReached = false
         // never under [NOTICE_MIN_MILLIS] on screen, even with Notifications > Short or when its news is withdrawn
         // (user, 2026-12-07: some went too fast to read)
-        val total = notifications.time.of(if (shown.kind == NoticeKind.ALERT) NOTICE_ALERT_MILLIS else NOTICE_MILLIS)
+        val total = notifications.time.of(shown.durationMillis ?: if (shown.kind == NoticeKind.ALERT) NOTICE_ALERT_MILLIS else NOTICE_MILLIS)
             .coerceAtLeast(NOTICE_MIN_MILLIS)
         noticeJob = deps.scope.launch {
             delay(NOTICE_MIN_MILLIS)

@@ -98,6 +98,10 @@ a hand-added game, never confirmed), a game in front, a game paused with double 
 2. In the game press Guide (`qa guide --raw`, the controller's BTN_MODE; or the real button).
 - **Pass:** Guide behaves as the design says (pause overlay / back to Lumen, the same as double Home), never passes
   through to the game as a stray input, and the game is not killed. Force-stop the game afterwards.
+3. With the accessibility service enabled, launch a game, press Home once to return to Lumen, then press Home twice.
+   Repeat after returning to Lumen with Guide, and check that holding Home in Lumen still opens Quick Controls.
+- **Pass:** double Home returns to the same running or paused game without restarting it; single Home and the hold retain
+  their normal behavior.
 
 ## 11. Moonlight
 1. `pm list packages | grep limelight` (installed?). 2. In Moonlight, check whether a host is listed and online.

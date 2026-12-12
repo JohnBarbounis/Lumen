@@ -20,6 +20,7 @@ import android.widget.FrameLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -164,6 +165,28 @@ internal class OverlayQuickPanel(
             }
             LumenTheme(settings = settings, reducedMotion = settings.reducedMotion) {
                 val battery by rememberBatteryInfo()
+                val conversationId = discordPresence?.conversationFriendId?.collectAsState()?.value
+                var wasChat by androidx.compose.runtime.remember { mutableStateOf(false) }
+                LaunchedEffect(conversationId) {
+                    if (conversationId == null && !wasChat) return@LaunchedEffect
+                    wasChat = conversationId != null
+                    main.post {
+                        val p = params
+                        if (p != null && shown === current && discordPresence?.conversationFriendId?.value == conversationId) {
+                            if (conversationId != null) {
+                                p.width = WindowManager.LayoutParams.MATCH_PARENT
+                                p.flags = p.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+                                p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                            } else {
+                                p.width = (service.resources.displayMetrics.widthPixels * MAX_SCREEN_SHARE).toInt()
+                                p.flags = p.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                                p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED
+                            }
+                            runCatching { windowManager.updateViewLayout(root, p) }
+                                .onFailure { LumenLog.w(TAG, "quick panel: resize failed", error = it) }
+                        }
+                    }
+                }
                 val slide = if (settings.reducedMotion) 0f else SLIDE_PX_FRACTION
                 QuickPanel(
                     state = state,
@@ -173,7 +196,7 @@ internal class OverlayQuickPanel(
                         // (320 dp), which cut the panel to that width whatever its size (user, 2026-12-10: "bigger")
                         main.post {
                             val p = params
-                            if (p != null && p.width != width && shown === current) {
+                            if (p != null && discordPresence?.conversationFriendId?.value == null && p.width != width && shown === current) {
                                 p.width = width
                                 runCatching { windowManager.updateViewLayout(root, p) }
                             }
@@ -260,6 +283,14 @@ internal class OverlayQuickPanel(
         val current = shown ?: return
         if (current.leaving) return
         if (action == KeyEvent.ACTION_DOWN) current.router.onKeyDown(keyCode, repeatCount) else current.router.onKeyUp(keyCode)
+    }
+
+    override fun passKeyToInput(keyCode: Int): Boolean {
+        val current = shown ?: return false
+        if (current.state.discordPresence?.conversationFriendId?.value == null ||
+            current.root.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) != true
+        ) return false
+        return keyCode != KeyEvent.KEYCODE_HOME && keyCode != KeyEvent.KEYCODE_BUTTON_MODE
     }
 
     override fun systemKeyPassed() {
@@ -369,7 +400,7 @@ internal class OverlayQuickPanel(
         }
 
         /** Controller keys are the panel's; the rest (volume) goes on to the system's fallback handling. */
-        override fun dispatchKeyEvent(event: KeyEvent): Boolean = router.onKeyEvent(event)
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean = router.onKeyEvent(event) || super.dispatchKeyEvent(event)
 
         override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
             router.onGenericMotionEvent(event)

@@ -26,6 +26,7 @@ import dev.odinportal.lumen.home.LumenApp
 import dev.odinportal.lumen.home.shell.SharedPrefsProfileStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import java.time.ZoneId
 
 /**
@@ -189,6 +190,7 @@ class GameScreenService : AccessibilityService() {
     }
 
     private val toast: OverlayToast by lazy { OverlayToast(this, LumenApp.graph(this).uiSettings) }
+    private var discordNoticeJob: Job? = null
     private var volumeHud: OverlayVolumeHud? = null
     private var volumeKeyRepeater: VolumeKeyRepeater? = null
 
@@ -217,6 +219,18 @@ class GameScreenService : AccessibilityService() {
         connectedState.value = true
         gamePause.serviceWatching = true
         ServiceMemory(this).seenOn()
+        discordNoticeJob?.cancel()
+        discordNoticeJob = LumenApp.graph(this).mainScope.launch {
+            LumenApp.graph(this@GameScreenService).discordPresence.notices.collect { notice ->
+                val game = gamePause.game
+                if (game != null && currentTop() == game.packageName) {
+                    toast.show(
+                        "${notice.title}: ${notice.body}", ok = true, avatarUrl = notice.avatarUrl,
+                        durationMillis = if (notice.isMessage) DISCORD_MESSAGE_NOTICE_MILLIS else null,
+                    )
+                }
+            }
+        }
         gamePause.onChanged = { main.post { connected?.updatePauseKeys() } }
         gamePause.isGameInFront = { connected?.let { service -> service.currentTop() == gamePause.game?.packageName } == true }
         updatePauseKeys()
@@ -237,6 +251,8 @@ class GameScreenService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        discordNoticeJob?.cancel()
+        discordNoticeJob = null
         main.removeCallbacks(look)
         eyes?.stop()
         main.removeCallbacks(keyTick)
@@ -391,6 +407,7 @@ class GameScreenService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (keys.panelOpen && dev.odinportal.lumen.home.input.ControllerMap.isFromSoftKeyboard(event.flags)) return false
         val code = event.keyCode
         if (gameKeysEnabled && keys.onKey(code, event.action, event.repeatCount)) return true
         CoverVolume.actionFor(code)?.let { action -> return handleVolumeKey(action, event.action, event.repeatCount) }

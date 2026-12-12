@@ -349,6 +349,18 @@ class QuickPanelState(
         private set
     var chargeMinutesLeft: Int? by mutableStateOf(null)
         private set
+    private var discordFocusedFriendId: String? by mutableStateOf(null)
+    private var discordFallbackIndex: Int by mutableIntStateOf(0)
+    val discordFriendIndex: Int
+        get() {
+            val friends = discordPresence?.friends?.value.orEmpty()
+            val focusedIndex = friends.indexOfFirst { it.id.isNotBlank() && it.id == discordFocusedFriendId }
+            return if (focusedIndex >= 0) focusedIndex else discordFallbackIndex.coerceIn(0, maxOf(0, friends.lastIndex))
+        }
+    var discordDraft: String by mutableStateOf("")
+        private set
+    internal var onDiscordScroll: ((Int) -> Unit)? = null
+    internal var onDiscordEdit: (() -> Unit)? = null
     var batteryMilliwatts: Int? by mutableStateOf(null)
         private set
     var homeLayout: dev.odinportal.lumen.home.shell.HomeMode? by mutableStateOf(null)
@@ -601,15 +613,28 @@ class QuickPanelState(
     private fun items(): List<QuickItem> = rows.flatten()
 
     fun onAction(action: InputAction, isRepeat: Boolean) {
+        if (discordPresence?.conversationFriendId?.value != null) {
+            when (action) {
+                InputAction.UP -> onDiscordScroll?.invoke(-1)
+                InputAction.DOWN -> onDiscordScroll?.invoke(1)
+                InputAction.CONFIRM -> if (!isRepeat) {
+                    if (discordDraft.isBlank()) onDiscordEdit?.invoke() else sendDiscordDraft()
+                }
+                InputAction.BACK -> if (!isRepeat && closeDiscordConversation()) sound(UiSound.BACK)
+                else -> Unit
+            }
+            return
+        }
         when (action) {
-            InputAction.UP -> if (railFocused) moveTab(-1) else moveRow(-1)
-            InputAction.DOWN -> if (railFocused) moveTab(1) else moveRow(1)
+            InputAction.UP -> if (railFocused) moveTab(-1) else if (isDiscordFriendList()) moveDiscordFriend(-1) else moveRow(-1)
+            InputAction.DOWN -> if (railFocused) moveTab(1) else if (isDiscordFriendList()) moveDiscordFriend(1) else moveRow(1)
             InputAction.LEFT -> if (railFocused) leaveRail() else sideways(-1)
             InputAction.RIGHT -> if (!railFocused) sideways(1)
             InputAction.PREV_TAB -> if (!isRepeat) moveTab(-1)
             InputAction.NEXT_TAB -> if (!isRepeat) moveTab(1)
             InputAction.CONFIRM -> if (!isRepeat) {
-                if (railFocused) leaveRail() else activate(focused)
+                if (railFocused) leaveRail()
+                else activate(focused)
             }
             // as Steam: B in a page goes back to the icons, B there closes
             InputAction.BACK -> if (!isRepeat) {
@@ -627,11 +652,66 @@ class QuickPanelState(
         activate(item)
     }
 
+    fun openDiscordFriend(index: Int) {
+        val controller = discordPresence ?: return
+        val friends = controller.friends.value
+        val friend = friends.getOrNull(index) ?: return
+        discordFallbackIndex = index
+        discordFocusedFriendId = friend.id.takeIf(String::isNotBlank)
+        discordDraft = ""
+        controller.openConversation(friend.id)
+    }
+
+    fun closeDiscordConversation(): Boolean {
+        if (discordPresence?.closeConversation() != true) return false
+        discordDraft = ""
+        return true
+    }
+
+    fun updateDiscordDraft(value: String) {
+        discordDraft = value
+    }
+
+    fun sendDiscordDraft() {
+        val draft = discordDraft
+        if (draft.isBlank()) return
+        discordPresence?.sendMessage(draft)
+        discordDraft = ""
+    }
+
+    private fun isDiscordFriendList(): Boolean =
+        discordPresence?.let { controller ->
+            tab == QuickTab.DISCORD && controller.conversationFriendId.value == null &&
+                controller.state.value.status == DiscordLoginStatus.SIGNED_IN &&
+                controller.state.value.communicationEnabled
+        } == true
+
+    private fun moveDiscordFriend(step: Int) {
+        val friends = discordPresence?.friends?.value.orEmpty()
+        if (friends.isEmpty()) return
+        discordFallbackIndex = Math.floorMod(discordFriendIndex + step, friends.size)
+        discordFocusedFriendId = friends[discordFallbackIndex].id.takeIf(String::isNotBlank)
+        sound(UiSound.MOVE)
+    }
+
+    private fun activateDiscord() {
+        val controller = discordPresence ?: return
+        if (controller.conversationFriendId.value != null) return
+        if (controller.state.value.status != DiscordLoginStatus.SIGNED_IN ||
+            !controller.state.value.communicationEnabled
+        ) {
+            controller.enableMessaging()
+            return
+        }
+        openDiscordFriend(discordFriendIndex)
+    }
+
     /** A tap on a page's icon. */
     fun tapTab(page: QuickTab) {
         if (page !in tabs) return
         showTab(page)
         railFocused = false
+        rememberDiscordFocus()
     }
 
     private fun back() {
@@ -694,7 +774,14 @@ class QuickPanelState(
     private fun leaveRail() {
         if (items().isEmpty()) return
         railFocused = false
+        rememberDiscordFocus()
         sound(UiSound.MOVE)
+    }
+
+    private fun rememberDiscordFocus() {
+        if (tab != QuickTab.DISCORD) return
+        val friends = discordPresence?.friends?.value.orEmpty()
+        discordFocusedFriendId = friends.getOrNull(discordFriendIndex)?.id?.takeIf(String::isNotBlank)
     }
 
     private fun sideways(step: Int) {
@@ -787,7 +874,7 @@ class QuickPanelState(
         when (item) {
             QuickItem.RETURN_TO_GAME -> actions.returnToGame()
             QuickItem.CLOSE_GAME -> actions.closeGame()
-            QuickItem.DISCORD_OVERVIEW -> Unit
+            QuickItem.DISCORD_OVERVIEW -> activateDiscord()
             QuickItem.SWITCH_GAME -> switchTargets.getOrNull(switchIndex)?.let { actions.switchTo(it.gameId) }
             QuickItem.BRIGHTNESS -> if (!canSetBrightness && controls.openBrightnessAccess()) actions.close()
             QuickItem.AUTO_BRIGHTNESS -> if (canSetBrightness) {
