@@ -56,8 +56,7 @@ data class StoredFolders(
 /**
  * Everything the Game sources screen and its Settings row show. [gameNative] / [droidDeck] are null when that app isn't
  * installed. Folder access is [accessNeeded] when DroidDeck is installed, a GameNative folder is set, or GameNative has
- * no games without Steam (DroidDeck says which games are installed only through its folder; Lumen finds GameNative's
- * itself from the owned Steam games); ROMs are always optional.
+ * no discovered games. ROMs are always optional.
  */
 data class GameSourcesStatus(
     val accessAllowed: Boolean,
@@ -120,9 +119,8 @@ fun systemsLabel(count: Int): String = if (count == 1) "1 system" else "$count s
 /**
  * Works out [GameSourcesStatus] from the stored [folders], whether Lumen still holds access to a folder ([hasAccess]),
  * the library's games (visible and hidden: an export app's installed games are the files it wrote, a ROM is a game in a
- * system folder), an ES-DE ROMs folder found on storage ([romsFound]), whether Lumen is signed in to Steam
- * ([steamSignedIn]: GameNative's games without sync files come from the owned list) and what the last DroidDeck scan said
- * about its folder ([droidDeckProblem]).
+ * system folder), an ES-DE ROMs folder found on storage ([romsFound]) and what the last DroidDeck scan said about its
+ * folder ([droidDeckProblem]).
  */
 fun gameSourcesStatus(
     installed: Set<GameSource>,
@@ -130,16 +128,13 @@ fun gameSourcesStatus(
     hasAccess: (String) -> Boolean,
     games: List<GameEntry>,
     romsFound: String?,
-    steamSignedIn: Boolean,
     droidDeckProblem: String? = null,
 ): GameSourcesStatus {
     fun readable(folder: String?) = folder != null && hasAccess(folder)
     fun export(source: GameSource, folder: String?): ExportState? {
         if (source !in installed) return null
         val count = games.count { it.source == source && it.installState == InstallState.INSTALLED }
-        // signed out of Steam, GameNative's games come only from its Frontend Sync files (Reddit, 2026-12-08: "Automatic"
-        // with nothing found hid the sync folder)
-        val needsSync = source == GameSource.GAMENATIVE && !steamSignedIn && count == 0
+        val needsSync = source == GameSource.GAMENATIVE && count == 0
         if (folder == null) {
             return if (source == GameSource.GAMENATIVE && !needsSync) ExportState.Automatic(count) else ExportState.NeedsAccess
         }

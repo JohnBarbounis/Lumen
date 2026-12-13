@@ -2,6 +2,7 @@ package dev.odinportal.lumen.home.screens
 
 import android.app.Application
 import android.view.KeyEvent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,7 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The empty Moonlight tab sets up PC streaming itself; the empty GameNative tab's Steam code stays compact. */
+/** Empty tabs offer the setup relevant to their source. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
 class EmptyTabHeroTest {
@@ -113,53 +114,25 @@ class EmptyTabHeroTest {
     }
 
     @Test
-    fun aPcWithoutGamesOffersToAddTheSteamGamesAndNothingIsSearched() {
+    fun aPcWithoutGamesOffersSyncAndNothingIsSearched() {
         hosts.stateFlow.value = PcHostState(loaded = true, host = PcHostSummary("tonky", "192.168.1.20", "uuid", autoAddSteam = false), reachable = true, games = 0)
         openMoonlightTab()
-        compose.runOnUiThread { shell.steam.state.value = dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("player", "7656", gameCount = 3) }
-        compose.waitForIdle()
         assertFalse("nothing searched once a PC is set up", hosts.discovering)
         compose.onNodeWithText("No games on tonky yet").assertExists()
-        assertTrue(compose.onAllNodesWithText("Add installed games").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithText("Sync now").fetchSemanticsNodes().isNotEmpty())
         press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf(true), hosts.steamSwitches)
+        assertEquals(1, hosts.syncs)
         assertEquals(Destination.Home, current)
     }
 
-    /** The PC's Steam client wasn't found: the reason is the body and A tries again. */
     @Test
-    fun steamClosedOnThePcSaysSoAndATriesAgain() {
+    fun anEmptyPcWithAutoAddOffersSync() {
         hosts.stateFlow.value = PcHostState(
             loaded = true, host = PcHostSummary("tonky", "192.168.1.20", "uuid", autoAddSteam = true), reachable = true, games = 0,
-            steam = dev.odinportal.lumen.core.pchost.SteamAddState(0, 0, 0, running = false, error = "Open Steam on tonky to add its games."),
         )
         openMoonlightTab()
-        compose.runOnUiThread { shell.steam.state.value = dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("player", "7656", gameCount = 3) }
-        compose.waitForIdle()
-        compose.onNodeWithText("Open Steam on tonky to add its games.").assertExists()
-        assertTrue(compose.onAllNodesWithText("Add installed games").fetchSemanticsNodes().isNotEmpty())
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf(true), hosts.steamSwitches)
-    }
-
-    @Test
-    fun addingTheSteamGamesShowsHowFarItGot() {
-        hosts.stateFlow.value = PcHostState(
-            loaded = true, host = PcHostSummary("tonky", "192.168.1.20", "uuid", autoAddSteam = true), reachable = true, games = 0,
-            steam = dev.odinportal.lumen.core.pchost.SteamAddState(3, 12, 3, running = true),
-        )
-        openMoonlightTab()
-        compose.onNodeWithText("Adding installed games to tonky").assertExists()
-        compose.onNodeWithText("3 of 12").assertExists()
-    }
-
-    @Test
-    fun afterTheSteamGamesWereTriedSyncNowIsOffered() {
-        hosts.stateFlow.value = PcHostState(
-            loaded = true, host = PcHostSummary("tonky", "192.168.1.20", "uuid", autoAddSteam = true), reachable = true, games = 0,
-            steam = dev.odinportal.lumen.core.pchost.SteamAddState(0, 0, 0, running = false),
-        )
-        openMoonlightTab()
+        compose.onNodeWithText("Open Steam on tonky to add its games.").assertDoesNotExist()
+        assertTrue(compose.onAllNodesWithText("Sync now").fetchSemanticsNodes().isNotEmpty())
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(1, hosts.syncs)
     }
@@ -173,37 +146,31 @@ class EmptyTabHeroTest {
         assertEquals(1, hosts.syncs)
     }
 
-    /** The empty GameNative tab's code: at most a third of the screen's height (360 px on the device's 1080). */
     @Test
-    fun theSteamCodeOnAnEmptyTabIsCompact() {
+    fun theEmptyGameNativeTabOffersFolderSetupInsteadOfSteamSignIn() {
         start(setOf(GameSource.GAMENATIVE))
-        // tabs: GameNative, All, Android
         press(KeyEvent.KEYCODE_BUTTON_L1)
-        compose.onNodeWithText("Add your Steam games").assertExists()
-        val code = compose.onNodeWithTag(SteamSignInKeys.QR).fetchSemanticsNode()
-        val screen = compose.onRoot().fetchSemanticsNode().size
-        assertTrue("code ${code.size.width} px on a ${screen.height} px screen", code.size.width <= screen.height / 3)
-        assertEquals(code.size.width, code.size.height)
-        compose.onNodeWithText("Steam Guard > Scan a QR code").assertExists()
+        compose.onNodeWithText("No GameNative games yet").assertExists()
+        compose.onAllNodesWithText("Sign in with Steam").assertCountEquals(0)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.GameSources, current)
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onRoot() = onNode(androidx.compose.ui.test.isRoot())
 
-    /** Lumen signed out of Steam: A goes to the Steam sign-in (and turns the adding on) instead of doing nothing. */
     @Test
-    fun signedOutOfSteamTheButtonGoesToTheSignIn() {
+    fun emptyPcOffersSyncWithoutSteamSignIn() {
         openMoonlightTab()
         val action = moonlightSetup(
             controller,
             PcHostState(loaded = true, host = PcHostSummary("tonky", "192.168.1.20", "uuid", autoAddSteam = false), reachable = true, games = 0),
             emptyList(),
-            steamSignedIn = false,
         )
-        assertEquals("Sign in to Steam", action.label)
+        assertEquals("Sync now", action.label)
         compose.runOnUiThread { action.run?.invoke() }
         compose.waitForIdle()
-        assertEquals(listOf(true), hosts.steamSwitches)
-        assertEquals(Destination.SteamSignIn, current)
+        assertEquals(1, hosts.syncs)
+        assertTrue(hosts.steamSwitches.isEmpty())
     }
 
     /** One action: shown once, in the bottom bar, not again as a pill in the middle; A still does it. */

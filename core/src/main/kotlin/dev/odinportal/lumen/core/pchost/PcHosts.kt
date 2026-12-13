@@ -1,7 +1,6 @@
 package dev.odinportal.lumen.core.pchost
 
 import dev.odinportal.lumen.core.library.DiscoveredGame
-import dev.odinportal.lumen.core.steam.PcSteamApps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +22,6 @@ data class FoundHost(val name: String, val address: HostAddress)
 
 data class PcHostSummary(val name: String, val address: String, val uuid: String, val autoAddSteam: Boolean)
 
-/** Adding Steam games to the host: [done] of [total] tried, [added] of them added. */
-data class SteamAddState(val done: Int, val total: Int, val added: Int, val running: Boolean, val error: String? = null)
-
 data class PcHostState(
     /** False until the stored host was read. */
     val loaded: Boolean = false,
@@ -37,7 +33,6 @@ data class PcHostState(
     val syncing: Boolean = false,
     val error: String? = null,
     val certificateChanged: Boolean = false,
-    val steam: SteamAddState? = null,
 )
 
 /** PC streaming (Sunshine, Apollo): the host's games in the library, launched through Moonlight. */
@@ -114,8 +109,6 @@ class PcHostManager(
     private val store: PcHostConfigStore,
     private val http: HostHttp,
     private val library: HostLibrary,
-    /** What is installed on the PC's own Steam client, by the host's name ([dev.odinportal.lumen.core.steam.SteamAccountManager.installedGamesOn]). */
-    private val installedSteamGames: suspend (hostName: String) -> PcSteamApps,
     private val scope: CoroutineScope,
     private val discovery: HostDiscovery? = null,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -219,7 +212,7 @@ class PcHostManager(
         scope.launch {
             val cfg = current() ?: return@launch
             saveConfig(cfg.copy(autoAddSteam = on))
-            if (on) startSteamAdd() else mutable.update { it.copy(steam = null) }
+            if (on) startSteamAdd()
         }
     }
 
@@ -329,87 +322,28 @@ class PcHostManager(
         mutable.update { it.copy(games = games.count { game -> game.id !in utility }) }
     }
 
-    /**
-     * Steam has sent the owned games (a sign-in, or Lumen starting signed in): adds them to the host now when that is on
-     * and the last try failed (signed out then) or never ran, instead of waiting for the next daily try.
-     */
-    fun onSteamGamesReady() {
-        scope.launch {
-            val cfg = current() ?: return@launch
-            if (cfg.autoAddSteam && (mutable.value.steam?.error != null || cfg.lastSteamAddAtMillis == 0L)) startSteamAdd()
-        }
-    }
-
     private fun startSteamAdd() {
         if (steamJob?.isActive == true) return
         steamJob = scope.launch {
-            addSteamGames()
-            // the PC's games no store knows: its Playnite library and its folders (user, 2026-12-07)
+            val hostId = current()?.hostUuid
             addFolderGames()
+            if (hostId != null) {
+                configLock.withLock {
+                    val cfg = config
+                    if (cfg != null && cfg.hostUuid == hostId) {
+                        val updated = cfg.copy(lastSteamAddAtMillis = clock())
+                        store.save(updated)
+                        config = updated
+                        publish()
+                    }
+                }
+            }
         }
     }
 
     /** The run [connect] or [setAutoAddSteam] started, waited for (tests). */
     internal suspend fun awaitSteamAdd() {
         steamJob?.join()
-    }
-
-    /**
-     * Brings the host's Steam games in line with what is installed on the PC's own Steam client: Lumen's apps whose game
-     * was uninstalled are removed, missing installed games added, one write at a time with a pause between, then the host
-     * is imported again. Without the PC's Steam client (PC off, Steam closed, Steam refusing) nothing is touched.
-     */
-    internal suspend fun addSteamGames() {
-        val cfg = current() ?: return
-        val installed = when (val found = installedSteamGames(cfg.hostName)) {
-            PcSteamApps.SignedOut -> return steamFailed("Sign in to Steam in Settings first.")
-            is PcSteamApps.Unavailable -> return steamFailed(found.reason ?: "Open Steam on ${cfg.hostName} to add its games.")
-            is PcSteamApps.Found -> found.apps
-        }
-        val client = HostClient(http, cfg.address, cfg.username, cfg.password, CertPin(cfg.certFingerprint))
-        val added = mutableSetOf<Int>()
-        val removed = mutableSetOf<Int>()
-        var error: String? = null
-        var total = 0
-        var writes = 0
-        suspend fun pauseBeforeWrite() {
-            if (writes++ > 0) sleep(ADD_PAUSE_MS)
-        }
-        try {
-            val apps = client.apps().apps
-            for (app in SteamToHost.stale(installed, apps)) {
-                if (config?.autoAddSteam != true) break
-                pauseBeforeWrite()
-                try {
-                    client.deleteApp(app.uuid ?: continue)
-                } catch (e: PcHostException) {
-                    // a host without Apollo's delete (upstream Sunshine): its apps stay, the adding goes on
-                    if (e.kind != PcHostException.Kind.BAD_ANSWER) throw e
-                    break
-                }
-                app.lumenSteamAppId?.let(removed::add)
-            }
-            val plan = SteamToHost.plan(installed, apps, cfg.addedSteamIds - removed)
-            total = plan.size
-            mutable.update { it.copy(steam = SteamAddState(0, total, 0, running = total > 0)) }
-            for ((i, game) in plan.withIndex()) {
-                if (config?.autoAddSteam != true) break
-                pauseBeforeWrite()
-                client.addApp(SteamToHost.body(game))
-                added += game.appId
-                mutable.update { it.copy(steam = SteamAddState(i + 1, total, added.size, running = i + 1 < total)) }
-            }
-        } catch (e: PcHostException) {
-            error = e.message
-        } finally {
-            val latest = current()
-            if (latest != null && latest.hostUuid == cfg.hostUuid) {
-                // a removed game added again later (installed again) is Lumen's to add
-                saveConfig(latest.copy(addedSteamIds = latest.addedSteamIds - removed + added, lastSteamAddAtMillis = if (error == null) clock() else latest.lastSteamAddAtMillis))
-            }
-            mutable.update { it.copy(steam = SteamAddState(it.steam?.done ?: 0, total, added.size, running = false, error = error)) }
-        }
-        if (added.isNotEmpty() || removed.isNotEmpty()) library.locked { syncLocked(force = true) }
     }
 
     /**
@@ -476,10 +410,6 @@ class PcHostManager(
         // the folder gone too: gone when its own folder still lists (the PC answered), kept when nothing could be read
         val listed = client.browse(folder) ?: return client.browse(folder.substringBeforeLast('\\', "")) == null
         return listed.any { it.path.equals(path, ignoreCase = true) }
-    }
-
-    private fun steamFailed(error: String) {
-        mutable.update { it.copy(steam = SteamAddState(0, 0, 0, running = false, error = error)) }
     }
 
     companion object {

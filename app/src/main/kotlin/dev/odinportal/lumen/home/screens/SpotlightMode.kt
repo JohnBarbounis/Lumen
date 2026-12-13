@@ -1101,8 +1101,7 @@ private fun GameBlock(
                         )
                     },
                 )
-                // Selene's SeleneAchBtn, after the heart: a game with achievements (Steam ones, as in Game options)
-                if (achievementAppIdOf(shown.id) != null) {
+                if (dev.odinportal.lumen.core.retro.RomRef.of(shown.entry) != null) {
                     ActionPill(
                         "",
                         focus,

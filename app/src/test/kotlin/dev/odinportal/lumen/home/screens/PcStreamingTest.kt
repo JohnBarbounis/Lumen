@@ -18,7 +18,6 @@ import dev.odinportal.lumen.core.pchost.FoundHost
 import dev.odinportal.lumen.core.pchost.HostAddress
 import dev.odinportal.lumen.core.pchost.PcHostState
 import dev.odinportal.lumen.core.pchost.PcHostSummary
-import dev.odinportal.lumen.core.pchost.SteamAddState
 import dev.odinportal.lumen.home.fakes.FakePcHosts
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -173,20 +172,19 @@ class PcStreamingTest {
     }
 
     @Test
-    fun aSetUpPcShowsItsStateAndTheSteamSwitch() {
+    fun aSetUpPcShowsItsStateAndThePcGamesSwitch() {
         hosts.stateFlow.value = PcHostState(
             loaded = true,
             host = PcHostSummary("gaming-pc", "192.168.1.20", "uuid", autoAddSteam = false),
             reachable = true,
             games = 12,
-            steam = SteamAddState(3, 40, 3, running = true),
         )
         start(Destination.PcStreaming)
         assertEquals("nothing searched once set up", false, hosts.discovering)
         compose.onNodeWithText("Online").assertExists()
         compose.onNodeWithText("12 games").assertExists()
-        compose.onNodeWithText("Add installed games to gaming-pc").assertExists()
-        compose.onNodeWithText("Adding 4 of 40…").assertExists()
+        compose.onNodeWithText("Add games from gaming-pc").assertExists()
+        compose.onNodeWithText("Find games in PC folders and Playnite.").assertExists()
 
         compose.onNodeWithTag(PcStreamingKeys.HOST).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -201,14 +199,6 @@ class PcStreamingTest {
         compose.onNodeWithTag(PcStreamingKeys.FORGET).performClick()
         compose.waitForIdle()
         assertEquals(1, hosts.forgets)
-    }
-
-    @Test
-    fun theSteamLineSaysWhatHappened() {
-        assertEquals(STEAM_TO_PC_ABOUT, steamAddLine(null))
-        assertEquals("Added 38 of 40.", steamAddLine(SteamAddState(40, 40, 38, running = false)))
-        assertEquals("Every installed Steam game is on the PC.", steamAddLine(SteamAddState(0, 0, 0, running = false)))
-        assertEquals("Sign in to Steam in Settings first.", steamAddLine(SteamAddState(0, 0, 0, running = false, error = "Sign in to Steam in Settings first.")))
     }
 
     @Test

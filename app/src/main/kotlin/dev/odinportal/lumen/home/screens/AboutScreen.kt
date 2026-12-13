@@ -88,7 +88,7 @@ fun AboutScreen(controller: ShellController, entry: BackStackEntry) {
         add(
             SettingsItem.Text(
                 "about:zxing",
-                "The Steam sign-in QR code is drawn with ZXing core 3.5.4, copyright ZXing authors, " +
+                "QR codes are drawn with ZXing core 3.5.4, copyright ZXing authors, " +
                     "bundled unmodified under the Apache License 2.0. Full text below.",
             ),
         )

@@ -49,7 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.odinportal.lumen.core.steam.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievement
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.retro.RetroAchievements
 import dev.odinportal.lumen.core.retro.RomRef

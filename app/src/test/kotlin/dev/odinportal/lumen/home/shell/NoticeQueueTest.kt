@@ -145,19 +145,17 @@ class NoticeQueueTest {
         assertTrue(controller.queuedNotices.isEmpty())
     }
 
-    /** User, 2026-12-07: "too much text". The start-up reminders are a subject and a few words, no paths. */
+    /** User, 2026-12-07: "too much text". The remaining start-up reminders are short and have no paths. */
     @Test
-    fun noticesAreShort() {
+    fun remainingNoticesAreShort() {
         val notices = listOf(
             "SteamGridDB" to "Square art needs a key",
-            "Steam" to steamSignInByNotice(java.time.Instant.parse("2027-06-03T12:00:00Z").toEpochMilli(), java.time.ZoneOffset.UTC),
         )
         notices.forEach { (title, body) ->
             assertTrue("\"$body\" is at most 5 words", body.split(' ').size <= 5)
             assertTrue("no Settings path in \"$body\"", !body.contains('>'))
             assertTrue(title.split(' ').size <= 3)
         }
-        assertEquals("Sign in by 3 Jun", notices[1].second)
         assertEquals("GameNative closed it", GameExit.closedEarlyHint(dev.odinportal.lumen.core.library.GameSource.GAMENATIVE, "app.gamenative"))
     }
 }

@@ -101,12 +101,6 @@ interface SealedStorage {
     suspend fun write(name: String, sealed: Sealed?)
 }
 
-/** [storage] with every name under [prefix]: one profile's secrets beside the device's own. */
-class PrefixedSealedStorage(private val storage: SealedStorage, private val prefix: String) : SealedStorage {
-    override suspend fun read(name: String): Sealed? = storage.read(prefix + name)
-    override suspend fun write(name: String, sealed: Sealed?) = storage.write(prefix + name, sealed)
-}
-
 private val Context.credentialStore: DataStore<Preferences> by preferencesDataStore(
     name = "credentials",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -153,13 +147,6 @@ object RetroAchievementsKeys {
     fun isValidKey(key: String): Boolean = KEY.matches(key.trim())
 }
 
-/** What a Steam Web API key (steamcommunity.com/dev/apikey) looks like: 32 hexadecimal characters. */
-object SteamWebApiKeys {
-    private val KEY = Regex("[0-9A-Fa-f]{32}")
-
-    fun isValid(key: String): Boolean = KEY.matches(key.trim())
-}
-
 /** User-supplied provider keys (ADR-0015). Keys are validated, encrypted at rest and never logged. */
 class CredentialStore(private val cipher: SecretCipher, private val storage: SealedStorage) {
     suspend fun setSteamGridDbKey(key: String?) {
@@ -186,25 +173,6 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
     suspend fun steamGridDbState(): CredentialState = when {
         storage.read(STEAMGRIDDB) == null -> CredentialState.ABSENT
         steamGridDbKey() == null -> CredentialState.NEEDS_REENTRY
-        else -> CredentialState.PRESENT
-    }
-
-    /** The player's own Steam Web API key, or removed with null/blank. Throws [IllegalArgumentException] when malformed. */
-    suspend fun setSteamWebApiKey(key: String?) {
-        if (key.isNullOrBlank()) {
-            storage.write(STEAM_WEB_API, null)
-            return
-        }
-        require(SteamWebApiKeys.isValid(key)) { "A Steam Web API key is 32 hexadecimal characters" }
-        storage.write(STEAM_WEB_API, cipher.encrypt(key.trim().toByteArray(Charsets.UTF_8)))
-    }
-
-    /** Null when no key is stored or it can no longer be decrypted (see [steamWebApiKeyState]). */
-    suspend fun steamWebApiKey(): String? = open(STEAM_WEB_API)?.takeIf(SteamWebApiKeys::isValid)
-
-    suspend fun steamWebApiKeyState(): CredentialState = when {
-        storage.read(STEAM_WEB_API) == null -> CredentialState.ABSENT
-        steamWebApiKey() == null -> CredentialState.NEEDS_REENTRY
         else -> CredentialState.PRESENT
     }
 
@@ -314,7 +282,6 @@ class CredentialStore(private val cipher: SecretCipher, private val storage: Sea
         const val ART_SERVER = "art_server"
         const val RA_USER = "retroachievements.user"
         const val RA_KEY = "retroachievements.key"
-        const val STEAM_WEB_API = "steam.webapi"
         const val DISCORD_REFRESH_TOKEN = "discord.refresh_token"
         const val DISCORD_TOKEN_VERSION = "discord-tokens-v2"
     }

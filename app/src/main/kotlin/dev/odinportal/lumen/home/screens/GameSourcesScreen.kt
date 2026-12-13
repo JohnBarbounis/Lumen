@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.pchost.PcHostState
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
@@ -85,8 +84,8 @@ internal const val FOLDER_ACCESS_STEP = "Choose Use this folder, then Allow."
 /** GameNative's card with no folder: Lumen finds its installed games itself; the folder only makes it exact. */
 internal const val GAMENATIVE_SYNC_OPTIONAL = "Lumen finds the games you install in GameNative by itself."
 
-/** GameNative signed out of Steam with no games: its Frontend Sync folder is the way in. */
-internal const val GAMENATIVE_NEEDS_SYNC = "Sign in to Steam, or allow folder access to use GameNative's Frontend Sync."
+/** GameNative without discovered games needs its Frontend Sync folder. */
+internal const val GAMENATIVE_NEEDS_SYNC = "Allow folder access to use GameNative's Frontend Sync."
 
 internal const val ROMS_LAYOUT = "One folder per system inside (nes, snes, gba, psx…), or Bannerlator's exported .desktop shortcuts."
 
@@ -125,7 +124,6 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
     val games by deps.library.games.collectAsStateWithLifecycle()
     val hidden by actions.hiddenGames.collectAsStateWithLifecycle()
     val pc by deps.pcHosts.state.collectAsStateWithLifecycle()
-    val steam by deps.steam.state.collectAsStateWithLifecycle()
     val lastRefresh by actions.lastRefresh.collectAsStateWithLifecycle()
     var lumenIsHome by remember { mutableStateOf(deps.homeAlias.isHome()) }
     val romsFound by produceState<String?>(null, romsFolder, checks) {
@@ -139,10 +137,9 @@ fun GameSourcesScreen(controller: ShellController, entry: BackStackEntry) {
         controller.refreshLibrary()
     }
     val folders = StoredFolders(library, gameNativeFolder, droidDeckFolder, romsFolder, extraRomsFolders)
-    val steamSignedIn = steam is SteamAccountState.SignedIn
     val droidDeckProblem = droidDeckFolderProblem(lastRefresh)
-    val status = remember(installed, folders, games, hidden, romsFound, checks, steamSignedIn, droidDeckProblem) {
-        gameSourcesStatus(installed, folders, actions::hasAccess, games + hidden, romsFound, steamSignedIn, droidDeckProblem)
+    val status = remember(installed, folders, games, hidden, romsFound, checks, droidDeckProblem) {
+        gameSourcesStatus(installed, folders, actions::hasAccess, games + hidden, romsFound, droidDeckProblem)
     }
     val shortcuts = remember(lumenIsHome, games, hidden) { shortcutsState(lumenIsHome, games + hidden) }
 
@@ -450,7 +447,6 @@ internal fun pcFacts(pc: PcHostState, moonlight: Boolean): List<Pair<String, Str
         "Status" to status,
         "Games" to (pc.games?.toString() ?: "Not synced"),
         "Streams with" to if (moonlight) "Moonlight" else "Not installed",
-        "Steam games" to if (host.autoAddSteam) "Added automatically" else "Off",
     )
 }
 
@@ -528,7 +524,7 @@ private fun exportCard(
     val openApp = {
         if (pkg != null) controller.openApp(pkg, name)
     }
-    // GameNative's folder is optional while Lumen works out its installed games without it (signed in to Steam)
+    // The folder is optional when GameNative's games are already discovered.
     val optionalFolder = source == GameSource.GAMENATIVE && state is ExportState.Automatic
     fun item(about: String, ready: Boolean, status: String, action: String, run: () -> Unit) = SetupItem(
         key = key,

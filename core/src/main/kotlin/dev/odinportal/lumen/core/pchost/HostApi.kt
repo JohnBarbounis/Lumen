@@ -4,7 +4,6 @@ import dev.odinportal.lumen.core.library.DiscoveredGame
 import dev.odinportal.lumen.core.library.GameIds
 import dev.odinportal.lumen.core.library.Integrations
 import dev.odinportal.lumen.core.library.MoonlightSource
-import dev.odinportal.lumen.core.steam.SteamClientApp
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -180,88 +179,4 @@ object FolderToHost {
         val before = addedBefore.map { it.lowercase() }.toSet()
         return found.filter { it.path.lowercase() !in onHost && it.path.lowercase() !in before }
     }
-}
-
-/** One Steam game to add to the host. */
-data class SteamAppToAdd(val appId: Int, val name: String)
-
-/**
- * Adding the Steam games installed on the PC to the host (user, 2026-12-06: not every owned game is installed): installed
- * games ([SteamClientApp], from the PC's own Steam client) the host doesn't have yet. A game counts as there when an app
- * starts it (`steam://rungameid/<id>`), carries Lumen's marker for it, or has its name. Games Lumen added before are never
- * added again, even after the player deleted them on the host, unless Lumen itself removed them as uninstalled.
- */
-object SteamToHost {
-    const val MAX_PER_RUN = 200
-    private val RUN_GAME_ID = Regex("""steam://rungameid/(\d+)""", RegexOption.IGNORE_CASE)
-
-    /** Steamworks Common Redistributables, Steam Linux Runtimes, Proton versions, SteamVR and the Steamworks SDK redist. */
-    private val NOT_GAMES = setOf(
-        228980, 1070560, 1391110, 1628350, 250820, 1007, 1826330, 1161040,
-        858280, 930400, 961940, 996510, 1054830, 1113280, 1245040, 1420170, 1493710, 1580130, 1887720, 2180100, 2348590, 2805730,
-    )
-    private val NOT_GAME_NAME = Regex("""^(proton\b|steam linux runtime|steamworks\b|steamvr\b)|redistributable""", RegexOption.IGNORE_CASE)
-
-    fun plan(installed: List<SteamClientApp>, apps: List<HostApp>, addedBefore: Set<Int>): List<SteamAppToAdd> {
-        val onHost = buildSet {
-            apps.forEach { app ->
-                app.lumenSteamAppId?.let(::add)
-                (listOfNotNull(app.cmd) + app.detached).forEach { command ->
-                    RUN_GAME_ID.findAll(command).forEach { match -> match.groupValues[1].toIntOrNull()?.let(::add) }
-                }
-            }
-        }
-        val names = apps.map { normalize(it.name) }.toSet()
-        return installed
-            .asSequence()
-            .filter(::isGame)
-            .filter { it.appId !in onHost && it.appId !in addedBefore && normalize(it.name.orEmpty()) !in names }
-            .distinctBy { it.appId }
-            .map { SteamAppToAdd(it.appId, cleanName(it.name.orEmpty())) }
-            .sortedBy { it.name.lowercase() }
-            .take(MAX_PER_RUN)
-            .toList()
-    }
-
-    /**
-     * A game, not a tool: Steam's type when it sends one ("game"), never a known runtime or redistributable, never a name
-     * the host rules treat as a utility (Steam, Playnite…), and it must have a name to show.
-     */
-    fun isGame(app: SteamClientApp): Boolean {
-        val name = app.name?.let(::cleanName).orEmpty()
-        if (name.isEmpty() || normalize(name).isEmpty()) return false
-        if (app.appType != null && app.appType != "game") return false
-        if (app.appId in NOT_GAMES || NOT_GAME_NAME.containsMatchIn(name)) return false
-        return !HostAppRules.isUtility(HostApp(name, null, null, null, emptyList(), remoteSession = false, lumenSteamAppId = null))
-    }
-
-    /**
-     * Lumen's apps on the host whose game is no longer installed on the PC: only apps with Lumen's marker, only with a
-     * uuid no other app shares (Apollo deletes by uuid), and nothing when the PC's list is empty (more likely a bad
-     * answer than a PC with no games).
-     */
-    fun stale(installed: List<SteamClientApp>, apps: List<HostApp>): List<HostApp> {
-        if (installed.isEmpty()) return emptyList()
-        val installedIds = installed.map { it.appId }.toSet()
-        val uuids = apps.mapNotNull { it.uuid }.groupingBy { it }.eachCount()
-        return apps.filter { app ->
-            val id = app.lumenSteamAppId
-            id != null && id !in installedIds && app.uuid != null && uuids[app.uuid] == 1
-        }
-    }
-
-    /**
-     * The new app: a detached `steam://rungameid/<id>` (Sunshine's own Steam example for Windows; Steam starts the game
-     * and the stream stays until the player quits). `index` -1 and no uuid: always a new app, never one that exists.
-     */
-    fun body(game: SteamAppToAdd): String = JSONObject()
-        .put("name", game.name)
-        .put("detached", JSONArray().put("steam://rungameid/${game.appId}"))
-        .put("index", -1)
-        .put(PcHostApi.MARKER, game.appId.toString())
-        .toString()
-
-    private fun cleanName(name: String) = name.replace(Regex("[\\u0000-\\u001f]"), "").replace(Regex("[™®©]"), "").trim().take(120)
-
-    private fun normalize(name: String) = cleanName(name).lowercase().replace(Regex("[^a-z0-9]+"), "")
 }

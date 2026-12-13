@@ -3,9 +3,6 @@ package dev.odinportal.lumen.core.retro
 import dev.odinportal.lumen.core.metadata.HttpNotFoundException
 import dev.odinportal.lumen.core.metadata.HttpStatusException
 import dev.odinportal.lumen.core.metadata.MetadataHttp
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -121,7 +118,7 @@ class RetroAchievementsApi(private val http: MetadataHttp) {
                     val hardcore = date(a.optString("DateEarnedHardcore"))
                     val awarded = a.optInt("NumAwarded", 0)
                     GameAchievement(
-                        info = SteamAchievementInfo(
+                        info = AchievementInfo(
                             apiName = a.optInt("ID", 0).toString(),
                             name = a.optString("Title"),
                             description = a.optString("Description"),

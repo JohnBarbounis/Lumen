@@ -42,7 +42,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import dev.odinportal.lumen.core.metadata.SteamGridDb
-import dev.odinportal.lumen.core.metadata.SteamWebApiKeys
 import dev.odinportal.lumen.home.ui.focusGlow
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
@@ -67,20 +66,7 @@ object SteamGridDbKeyKeys {
     val PILLS = listOf(OPEN, PASTE, SAVE)
 }
 
-object SteamWebApiKeyKeys {
-    const val FIELD = "steamkey:field"
-    const val OPEN = "steamkey:open"
-    const val PASTE = "steamkey:paste"
-    const val SAVE = "steamkey:save"
-    const val QR = "steamkey:qr"
-}
-
 const val STEAMGRIDDB_ABOUT = "Square tile art, logos and missing covers."
-
-const val STEAM_WEB_API_KEY_ABOUT = "Keeps your achievements up to date. Your game details must be public on Steam."
-
-/** Steam's own page for registering a personal Web API key (sign-in with Steam). */
-const val STEAM_WEB_API_KEY_URL = "https://steamcommunity.com/dev/apikey"
 
 /** SteamGridDB's own page for making and copying a personal API key (sign-in with Steam). */
 const val STEAMGRIDDB_KEY_URL = "https://www.steamgriddb.com/profile/preferences/api"
@@ -151,39 +137,6 @@ fun SteamGridDbKeyScreen(controller: ShellController, entry: BackStackEntry) {
             saveTag = SteamGridDbKeyKeys.SAVE,
             qr = SteamGridDbKeyKeys.QR,
             save = controller::setSteamGridDbKey,
-        ),
-    )
-}
-
-/**
- * Entering the player's own Steam Web API key, from Settings > Games next to the Steam account: the same page as the
- * SteamGridDB key's, for Steam's key page. The key is kept only in memory here.
- */
-@Composable
-fun SteamWebApiKeyScreen(controller: ShellController, entry: BackStackEntry) {
-    KeyEntryScreen(
-        controller,
-        entry,
-        KeyEntrySpec(
-            title = "Steam Web API key",
-            about = STEAM_WEB_API_KEY_ABOUT,
-            url = STEAM_WEB_API_KEY_URL,
-            urlLabel = STEAM_WEB_API_KEY_URL.removePrefix("https://"),
-            qrDescription = "QR code for the Steam Web API key page",
-            steps = listOf(
-                "Choose Open page, or scan the code with your phone.",
-                "Sign in, type any domain name, then choose Register.",
-                "Copy the key and choose Paste, or type it below.",
-            ),
-            isValid = SteamWebApiKeys::isValid,
-            invalidMessage = "A Steam Web API key is $KEY_LENGTH characters: digits 0-9 and letters A-F.",
-            emptyClipboardMessage = "The clipboard is empty. Copy the key on steamcommunity.com first.",
-            field = SteamWebApiKeyKeys.FIELD,
-            open = SteamWebApiKeyKeys.OPEN,
-            paste = SteamWebApiKeyKeys.PASTE,
-            saveTag = SteamWebApiKeyKeys.SAVE,
-            qr = SteamWebApiKeyKeys.QR,
-            save = controller::setSteamWebApiKey,
         ),
     )
 }
@@ -388,7 +341,7 @@ private fun KeyEntryScreen(controller: ShellController, entry: BackStackEntry, s
     }
 }
 
-/** A web address as a QR code on a white card, to open it on a phone (the Steam sign-in's card, smaller). */
+/** A web address as a QR code on a white card, to open it on a phone. */
 @Composable
 internal fun LinkQrCard(
     url: String,

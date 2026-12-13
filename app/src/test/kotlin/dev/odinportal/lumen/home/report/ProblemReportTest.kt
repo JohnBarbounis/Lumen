@@ -6,7 +6,6 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.settings.UiSettings
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.ShellController
@@ -56,10 +55,8 @@ class ProblemReportTest {
             game("c", "Celeste Farewell", GameSource.EMULATION),
         ),
         hiddenGames = 1,
-        steam = SteamAccountState.SignedIn(accountName = "gaben_account", steamId = "76561198000000001", gameCount = 2),
         retro = RaAccountState.SignedIn("ra_player_99"),
         steamGridDbKey = CredentialState.PRESENT,
-        steamWebApiKey = CredentialState.PRESENT,
         customArtServer = true,
         downloadAlerts = false,
         shizuku = PrivilegedState.Failed("binder died for Matthew at 192.168.0.185"),
@@ -113,7 +110,7 @@ class ProblemReportTest {
             "Screen: 1920x1080, 320 dpi",
             "Changed settings: oled_black, swap_ab",
             "Games: Android 0, GameNative 2, Moonlight 0, DroidDeck 0, ROMs 1; hidden 1",
-            "Steam yes", "RetroAchievements yes", "Steam Web API key yes", "SteamGridDB key yes", "own art server yes", "GameNative alerts no",
+            "RetroAchievements yes", "SteamGridDB key yes", "own art server yes", "GameNative alerts no",
             "Shizuku failed", "loading screen service yes", "usage access no", "Lumen is home yes",
             "time=2024-12-05T12:00:00Z thread=main",
             "java.lang.IllegalStateException",

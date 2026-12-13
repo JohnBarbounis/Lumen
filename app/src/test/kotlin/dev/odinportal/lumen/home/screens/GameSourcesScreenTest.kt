@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -65,15 +64,12 @@ class GameSourcesScreenTest {
         scope.cancel()
     }
 
-    /** [steamSignedIn]: Lumen finds GameNative's installed games itself from the owned Steam games. */
     private fun start(
         installed: Set<GameSource> = setOf(GameSource.GAMENATIVE),
         destination: Destination = Destination.GameSources,
-        steamSignedIn: Boolean = true,
         prepare: FakeShell.() -> Unit = {},
     ) {
         shell = FakeShell(games = listOf(fakeGame(1)), scope = scope, sourceApps = FakeSourceApps(installed))
-        if (steamSignedIn) shell.steam.state.value = SteamAccountState.SignedIn("gaben", "76561198000000001", gameCount = 0)
         shell.prepare()
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
@@ -111,8 +107,7 @@ class GameSourcesScreenTest {
         compose.showSettingsRow(SettingsKeys.GAME_SOURCES)
         // the row, under the Game sources heading of the same name
         compose.onNode(hasText("Game sources") and hasAnyAncestor(hasTestTag(SettingsKeys.GAME_SOURCES))).assertExists()
-        // GameNative needs no folder: Lumen finds its installed games itself
-        compose.onNodeWithText(GameSourcesStatus.SET_UP).assertDoesNotExist()
+        compose.onNodeWithText(GameSourcesStatus.SET_UP).assertExists()
         compose.onNodeWithText("Library folder").assertDoesNotExist()
         compose.onNodeWithText("GameNative folder").assertDoesNotExist()
 
@@ -138,17 +133,16 @@ class GameSourcesScreenTest {
         card(GameSourcesKeys.ACCESS).assertIsSelected()
         shown("STORAGE")
         shown("APPS")
-        // GameNative alone needs no folder access
-        shown("OPTIONAL")
+        shown("NOT ALLOWED")
         compose.onNodeWithText(FOLDER_ACCESS_STEP).assertExists()
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         card(GameSourcesKeys.GAMENATIVE).assertIsSelected()
-        shown("AUTOMATIC")
-        compose.onNodeWithText(GAMENATIVE_SYNC_OPTIONAL).assertExists()
-        // A rescans GameNative; without Lumen's accessibility service it says why it can't
+        shown("NEEDS FOLDER ACCESS")
+        compose.onNodeWithText(GAMENATIVE_NEEDS_SYNC).assertExists()
+        shell.folderPicker.result = lumen
         press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals("GameNative", controller.notice?.title)
+        shown("NOT EXPORTING YET")
         // other apps' home screen shortcuts, then emulators: ROMs then the RomM server; streaming last
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         card(GameSourcesKeys.SHORTCUTS).assertIsSelected()
@@ -194,9 +188,8 @@ class GameSourcesScreenTest {
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         card(GameSourcesKeys.GAMENATIVE).assertIsSelected()
-        // no sync files: still automatic, nothing to set up in GameNative
-        shown("AUTOMATIC")
-        compose.onNodeWithText(GAMENATIVE_SYNC_OPTIONAL).assertExists()
+        shown("NOT EXPORTING YET")
+        compose.onNodeWithText(gameNativeExportStep(shell.library.folder.value!!)).assertExists()
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNodeWithText(droidDeckExportStep(shell.library.droidDeck.value!!)).assertExists()
@@ -228,7 +221,7 @@ class GameSourcesScreenTest {
         shell.library.lostAccess.clear()
         leaveAndComeBack()
         notShown("ACCESS LOST")
-        shown("AUTOMATIC")
+        shown("NOT EXPORTING YET")
     }
 
     @Test
@@ -292,7 +285,6 @@ class GameSourcesScreenTest {
     @Test
     fun thePanelChoosesOrClearsTheSourcesFolderByHand() {
         start(prepare = { library.library.value = lumen })
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
         card(GameSourcesKeys.GAMENATIVE).assertIsSelected()
         compose.onNodeWithText("Not set").assertExists()
         compose.onNodeWithTag(GameSourcesKeys.button(GameSourcesKeys.CLEAR)).assertDoesNotExist()
@@ -329,8 +321,8 @@ class GameSourcesScreenTest {
 
     /** Reddit, 2026-12-08: "Can't manage to connect GameNative. No front end sync option shows up." */
     @Test
-    fun gameNativeSignedOutOfSteamLeadsToItsFrontendSyncFolder() {
-        start(steamSignedIn = false)
+    fun gameNativeWithoutGamesLeadsToItsFrontendSyncFolder() {
+        start()
         shell.folderPicker.result = lumen
         card(GameSourcesKeys.ACCESS).assertIsSelected()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -375,7 +367,8 @@ class GameSourcesScreenTest {
     fun noPickerSaysSo() {
         start(prepare = { library.library.value = lumen })
         shell.folderPicker.available = false
-        // folder access is allowed: its A changes the folder, through the picker
+        // Folder access is already allowed, so the missing GameNative export is focused.
+        press(KeyEvent.KEYCODE_DPAD_UP)
         card(GameSourcesKeys.ACCESS).assertIsSelected()
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("No folder picker").assertExists()

@@ -111,6 +111,14 @@ class SettingsNavigationTest {
     }
 
     @Test
+    fun steamAccountSettingsAreAbsent() {
+        toGroup(SettingsGroup.ACCOUNTS)
+        compose.onNodeWithTag(SettingsKeys.STEAM_ACCOUNT).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsKeys.STEAM_WEB_API_KEY).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsKeys.RA_ACCOUNT).assertExists()
+    }
+
+    @Test
     fun systemUpdateCheckRunsWhenSelected() {
         toGroup(SettingsGroup.ADVANCED)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)

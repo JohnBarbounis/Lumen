@@ -29,7 +29,7 @@ data class SignedInSpan(val from: Long, val to: Long?) {
 
 /**
  * A kids' profile: only [allowedGames] show, the daily [limit] stops new launches once reached, and the Store, News,
- * Settings and the Steam sign-in are out of reach. [signedIn] is when the profile was in use, so the play sessions started
+ * Settings and account screens are out of reach. [signedIn] is when the profile was in use, so the play sessions started
  * then (Lumen's sessions are the device's) count towards its limit.
  */
 data class KidsSettings(
@@ -80,7 +80,7 @@ object KidsRules {
 
     /**
      * Whether a kids' profile may open [destination]: its games, Search, the play figures and captures, Who's playing?
-     * (leaving needs the PIN) and Settings (which shows only the way out). Not the Store, News, the Steam sign-in, the
+     * (leaving needs the PIN) and Settings (which shows only the way out). Not the Store, News, account screens, the
      * apps, game options or any setup screen.
      */
     fun allows(destination: Destination, kids: KidsSettings?): Boolean {

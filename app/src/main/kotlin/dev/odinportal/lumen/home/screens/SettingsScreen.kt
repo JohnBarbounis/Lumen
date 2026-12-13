@@ -35,9 +35,6 @@ import dev.odinportal.lumen.core.settings.ButtonGuide
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSize
-import dev.odinportal.lumen.core.steam.SteamAccountManager
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamPlayerErrors
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.home.display.RefreshPolicy
 import dev.odinportal.lumen.home.input.InputAction
@@ -166,40 +163,6 @@ internal fun volumeOptions(step: Int): List<String> = (0..100 step step).map { i
 
 /** The stop nearest [percent]. */
 internal fun volumeIndex(percent: Int, step: Int): Int = ((percent.coerceIn(0, 100) + step / 2) / step)
-
-const val STEAM_ABOUT = "Shows your Steam games, and your Steam Family's installed ones, in the GameNative tab."
-
-/** The Steam account row's explanation: what the sign-in gives, or the state and last error of the owned-games list. */
-fun steamAccountAbout(state: SteamAccountState): String? = when (state) {
-    SteamAccountState.Loading -> null
-    is SteamAccountState.SignedOut -> state.reason ?: STEAM_ABOUT
-    is SteamAccountState.SignedIn -> when {
-        state.signInAgain -> SteamPlayerErrors.SIGN_IN_AGAIN
-        state.syncing -> "Loading your games…"
-        state.syncError != null -> "${state.syncError} A tries again."
-        state.signInByMillis != null -> SteamPlayerErrors.signInBy(state.signInByMillis!!)
-        state.gameCount == null -> null
-        else -> "${state.gameCount} games. A reloads them."
-    }
-}
-
-/**
- * The signed-in profile's name when it can sign in to its own Steam account (#22): several profiles, not a kids' one, and
- * on the shared account now. Null hides the row.
- */
-internal fun steamProfileName(book: dev.odinportal.lumen.home.shell.ProfileBook, kids: Boolean, steam: SteamAccountState.SignedIn?): String? =
-    book.active?.name?.takeIf { book.profiles.size > 1 && !kids && steam != null && !steam.ownProfile }
-
-const val STEAM_PROFILE_SIGN_OUT_ABOUT = "This profile goes back to the account the others use."
-
-/** What the Steam Family row says: why its games couldn't be fetched, else where they show (only once installed). */
-internal fun steamFamilyAbout(state: SteamAccountState.SignedIn): String = state.familyError ?: STEAM_FAMILY_ABOUT
-
-/** The Steam Family row shows with a sign-in once the family shares games or they couldn't be fetched. */
-internal fun showsSteamFamily(state: SteamAccountState.SignedIn?): Boolean =
-    state != null && (state.familyGames != null || state.familyError != null)
-
-const val STEAM_FAMILY_ABOUT = "Shared games show once they're installed in GameNative or DroidDeck."
 
 /**
  * Readable name of a folder's URI: `…/tree/primary%3AGameNative%2FSync` becomes `GameNative/Sync`, and a folder inside a
@@ -371,8 +334,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val steamGridDbKey by deps.artworkKeys.steamGridDbKey.collectAsStateWithLifecycle()
     val artServer by deps.artworkKeys.artServer.collectAsStateWithLifecycle()
     val shizukuState by deps.privileged.state.collectAsStateWithLifecycle()
-    val steamAccount by deps.steam.state.collectAsStateWithLifecycle()
-    val steamWebApiKey by deps.steam.webApiKey.collectAsStateWithLifecycle()
     val raAccount by deps.retro.state.collectAsStateWithLifecycle()
     var homeAliasEnabled by remember { mutableStateOf(deps.homeAlias.isHome()) }
     var downloadAlertsOn by remember { mutableStateOf(deps.gameDownloads.hasAccess()) }
@@ -395,17 +356,14 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val storedFolders = StoredFolders(libraryFolder, folder, droidDeckFolder, romsFolder, extraRomsFolders)
     val lastRefresh by deps.libraryActions.lastRefresh.collectAsStateWithLifecycle()
-    val signedInToSteam = steamAccount is SteamAccountState.SignedIn
-    val sourcesStatus = remember(installedSources, storedFolders, libraryGames, hiddenGames, sourceChecks, signedInToSteam, lastRefresh) {
+    val sourcesStatus = remember(installedSources, storedFolders, libraryGames, hiddenGames, sourceChecks, lastRefresh) {
         gameSourcesStatus(
             installedSources, storedFolders, deps.libraryActions::hasAccess, libraryGames + hiddenGames, romsFound = null,
-            steamSignedIn = signedInToSteam, droidDeckProblem = droidDeckFolderProblem(lastRefresh),
+            droidDeckProblem = droidDeckFolderProblem(lastRefresh),
         )
     }
     val emulatorChoices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val installedEmulators = remember(sourceChecks) { Emulation.systems.associate { it.id to deps.libraryActions.installedEmulators(it.id) } }
-    val steamSignedIn = steamAccount as? SteamAccountState.SignedIn
-    val openSteamSignIn = { controller.navigate(Destination.SteamSignIn) }
     val changed = changedSettings(
         settings, downloads, swap, interfaceSounds, soundVolume, musicVolume, spotlightOrder, batterySaver, refreshPolicy, homeMode,
         askAtStart = controller.profiles.book.askAtStart,
@@ -610,105 +568,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 key = "store_currency",
                 label = "Store currency",
                 onActivate = { controller.navigate(Destination.StoreCurrency) },
-            )
-        } else {
-            null
-        },
-        SettingsItem.Action(
-            key = SettingsKeys.STEAM_ACCOUNT,
-            label = if (steamSignedIn != null) "Steam account" else "Sign in with Steam",
-            about = steamAccountAbout(steamAccount),
-            // a sign-in Steam no longer renews (or one running out) opens the QR code again
-            onActivate = if (steamSignedIn != null && !steamSignedIn.signInAgain && steamSignedIn.signInByMillis == null) {
-                controller::reloadSteamGames
-            } else {
-                openSteamSignIn
-            },
-            trailingText = when {
-                steamSignedIn?.signInAgain == true -> "Sign in again"
-                steamSignedIn != null -> steamSignedIn.displayName
-                steamAccount is SteamAccountState.SignedOut -> "Not signed in"
-                else -> null
-            },
-            trailingColor = when {
-                steamSignedIn?.syncError != null || steamSignedIn?.signInAgain == true || steamSignedIn?.signInByMillis != null -> Lumen.colors.warning
-                steamSignedIn != null -> Lumen.colors.ink
-                else -> Lumen.colors.ink60
-            },
-            trailingCheck = steamSignedIn != null && steamSignedIn.syncError == null && !steamSignedIn.signInAgain && steamSignedIn.signInByMillis == null,
-        ),
-        // #22: with several profiles, the signed-in one can use its own account instead of the shared one
-        steamProfileName(controller.profiles.book, controller.profiles.activeKids != null, steamSignedIn)?.let { name ->
-            SettingsItem.Action(
-                key = SettingsKeys.STEAM_PROFILE_ACCOUNT,
-                label = "Steam account for $name",
-                about = "Sign in to an account only $name uses. The other profiles keep this one.",
-                onActivate = { controller.navigate(Destination.SteamProfileSignIn) },
-            )
-        },
-        // GitHub #7: family games come only with the QR sign-in's token, and only once installed; the row says which
-        if (steamSignedIn != null && showsSteamFamily(steamSignedIn)) {
-            SettingsItem.Action(
-                key = SettingsKeys.STEAM_FAMILY,
-                label = "Steam Family",
-                about = steamFamilyAbout(steamSignedIn),
-                onActivate = if (steamSignedIn.familyError == SteamAccountManager.FAMILY_SIGN_IN_AGAIN) openSteamSignIn else controller::reloadSteamGames,
-                trailingText = steamSignedIn.familyGames?.let(::gamesLabel) ?: "Not loaded",
-                trailingColor = if (steamSignedIn.familyError != null) Lumen.colors.warning else Lumen.colors.ink,
-            )
-        } else {
-            null
-        },
-        // the key reads the signed-in account's data, so it has a row only with a sign-in
-        if (steamSignedIn != null) {
-            SettingsItem.Action(
-                key = SettingsKeys.STEAM_WEB_API_KEY,
-                label = "Steam Web API key",
-                about = STEAM_WEB_API_KEY_ABOUT,
-                onActivate = { controller.navigate(Destination.SteamWebApiKey) },
-                trailingText = when (steamWebApiKey) {
-                    CredentialState.PRESENT -> "Set"
-                    CredentialState.NEEDS_REENTRY -> "Enter again"
-                    CredentialState.ABSENT -> "Not set"
-                    null -> null
-                },
-                trailingColor = when (steamWebApiKey) {
-                    CredentialState.PRESENT -> Lumen.colors.success
-                    CredentialState.NEEDS_REENTRY -> Lumen.colors.warning
-                    else -> Lumen.colors.ink60
-                },
-            )
-        } else {
-            null
-        },
-        if (steamSignedIn != null && steamWebApiKey != null && steamWebApiKey != CredentialState.ABSENT) {
-            SettingsItem.Action(
-                key = SettingsKeys.STEAM_WEB_API_KEY_REMOVE,
-                label = "Remove Web API key",
-                onActivate = { controller.setSteamWebApiKey(null) },
-                chevron = false,
-            )
-        } else {
-            null
-        },
-        if (steamSignedIn != null) {
-            SettingsItem.Toggle(
-                key = SettingsKeys.STEAM_AUTO_SYNC,
-                label = "Update games automatically",
-                about = "Off: reload them from Steam account.",
-                checked = settings.steamAutoSync,
-                onToggle = { on -> controller.updateSettings { it.copy(steamAutoSync = on) } },
-            )
-        } else {
-            null
-        },
-        if (steamSignedIn != null) {
-            SettingsItem.Action(
-                key = SettingsKeys.STEAM_SIGN_OUT,
-                label = "Sign out",
-                about = if (steamSignedIn.ownProfile) STEAM_PROFILE_SIGN_OUT_ABOUT else "Steam games you haven't installed leave the library.",
-                onActivate = controller::signOutOfSteam,
-                chevron = false,
             )
         } else {
             null
@@ -1208,7 +1067,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         focus.focus(key)
     }
 
-    InitialFocus(focus, folder == null, droidDeckFolder == null, steamGridDbKey, steamSignedIn == null, rowKeys) {
+    InitialFocus(focus, folder == null, droidDeckFolder == null, steamGridDbKey, rowKeys) {
         focusCandidates(entry.focusKey?.takeIf { SettingsGroup.fromKey(it) == null } ?: startRow, inRows)
     }
 

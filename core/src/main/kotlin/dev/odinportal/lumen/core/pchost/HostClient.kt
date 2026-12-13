@@ -34,7 +34,7 @@ class HostClient(
         }
     }
 
-    /** Adds one app ([SteamToHost.body]). Throws [PcHostException] when the host refuses it. */
+    /** Adds one app. Throws [PcHostException] when the host refuses it. */
     suspend fun addApp(body: String) {
         val response = call("POST", "/api/apps", body)
         val refused = runCatching { JSONObject(response.body).optBoolean("status", true) == false }.getOrDefault(false)

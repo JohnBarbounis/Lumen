@@ -112,20 +112,16 @@ class BackRestoresPlaceTest {
         assertEquals("the D-pad moves on from it", false, focusedTag() == SettingsKeys.HIDDEN_GAMES || focusedTag() == null)
     }
 
-    /** The Steam avatar arriving after the player has moved in the grid doesn't take the focus from their picture. */
     @Test
-    fun aLateSteamAvatarLeavesTheFocusWhereThePlayerMovedIt() {
-        val steamAvatar = kotlinx.coroutines.CompletableDeferred<String?>()
+    fun avatarSelectionUsesThePictureThePlayerFocused() {
         val avatars = object : dev.odinportal.lumen.home.shell.AvatarPictures by dev.odinportal.lumen.home.shell.NoAvatarPictures {
             override fun builtIn() = listOf("avatars/a.png", "avatars/b.png", "avatars/c.png")
-            override suspend fun steam(steamId: String) = steamAvatar.await()
         }
         scope.cancel()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(
             games = (1..3).map { fakeGame(it) },
             scope = scope,
-            steam = dev.odinportal.lumen.home.fakes.FakeSteamAccount(dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("p", "1", 1)),
             avatars = avatars,
         )
         controller = ShellController(shell.deps, startWithOnboarding = false)
@@ -137,8 +133,6 @@ class BackRestoresPlaceTest {
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
         compose.waitForIdle()
         press(KeyEvent.KEYCODE_DPAD_RIGHT) // a.png -> b.png
-        compose.runOnUiThread { steamAvatar.complete("/data/steam.png") }
-        compose.waitForIdle()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("avatars/b.png", controller.profiles.profile(profile.id)?.avatar)
     }

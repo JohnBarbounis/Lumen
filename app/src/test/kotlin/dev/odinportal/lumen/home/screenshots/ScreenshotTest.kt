@@ -445,10 +445,10 @@ open class ScreenshotTest {
     fun activity() = shoot("activity", activity = sampleActivity()) { navigate(Destination.Activity) }
 
     @Test
-    fun achievementsHub() = shoot("achievements-hub", steam = true) { navigate(Destination.AchievementsHub) }
+    fun achievementsHub() = shoot("achievements-hub", retroAchievements = true) { navigate(Destination.AchievementsHub) }
 
     @Test
-    fun achievements() = shoot("achievements", steam = true) { navigate(Destination.Achievements(PERSONA)) }
+    fun achievements() = shoot("achievements", retroAchievements = true) { navigate(Destination.Achievements(PERSONA)) }
 
     @Test
     fun notice() = shoot("notice", afterSettleRun = { showNotice("Couldn't start Elden Ring", "GameNative isn't installed.") })
@@ -486,9 +486,6 @@ open class ScreenshotTest {
         installed = setOf(GameSource.GAMENATIVE, GameSource.DROIDDECK),
         afterSettle = listOf(InputAction.DOWN, InputAction.CONFIRM, InputAction.DOWN),
     ) { navigate(Destination.GameSources) }
-
-    @Test
-    fun steamSignIn() = shoot("steam-sign-in") { navigate(Destination.SteamSignIn) }
 
     /** Game sources with GameNative, DroidDeck and Moonlight installed: each card shows the app's own icon. */
     @Test
@@ -622,7 +619,7 @@ open class ScreenshotTest {
         downloads: MediaDownloads = MediaDownloads(consent = MediaConsent.ALLOWED),
         ingest: IngestState = IngestState.Idle,
         store: Boolean = false,
-        steam: Boolean = false,
+        retroAchievements: Boolean = false,
         activity: dev.odinportal.lumen.core.session.PlayActivity = dev.odinportal.lumen.core.session.PlayActivity.EMPTY,
         afterSettleRun: ShellController.() -> Unit = {},
         settings: UiSettings = UiSettings(),
@@ -640,10 +637,10 @@ open class ScreenshotTest {
             IdleController(scope, clock = { 0L })
         }
         shell = FakeShell(
-            games = games ?: (sampleGames() + (if (steam) steamGames() else emptyList()) + (if (compat) listOf(compatGame()) else emptyList())),
+            games = games ?: (sampleGames() + (if (retroAchievements) listOf(achievementGame()) else emptyList()) + (if (compat) listOf(compatGame()) else emptyList())),
             scope = scope,
             pcHosts = pcHosts,
-            steam = if (steam) sampleSteam() else dev.odinportal.lumen.home.fakes.FakeSteamAccount(),
+            retro = if (retroAchievements) sampleRetro() else dev.odinportal.lumen.core.retro.NoRetroAchievements,
             store = if (store) sampleStore() else null,
             activity = activity,
             idle = idle,
@@ -726,27 +723,23 @@ open class ScreenshotTest {
         compose.waitForIdle()
     }
 
-    private fun steamGames(): List<GameEntry> = listOf(
-        game(PERSONA, "Persona 5 Royal", GameSource.GAMENATIVE, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(2), TimeUnit.HOURS.toMillis(80), GameArtwork()),
-        game("gamenative:STEAM:1222140", "Detroit: Become Human", GameSource.GAMENATIVE, null, TimeUnit.HOURS.toMillis(12), GameArtwork()),
-    )
+    private fun achievementGame() = dev.odinportal.lumen.home.fakes.fakeRom(1687950, "Persona 5 Royal").copy(id = PERSONA)
 
-    private fun sampleSteam(): dev.odinportal.lumen.home.fakes.FakeSteamAccount {
-        fun achievement(name: String, percent: Double, unlocked: Boolean) = dev.odinportal.lumen.core.steam.GameAchievement(
-            dev.odinportal.lumen.core.steam.SteamAchievementInfo(name, name, "Clear the $name palace without being spotted once", null, null, false, percent),
+    private fun sampleRetro(): dev.odinportal.lumen.home.fakes.FakeRetroAchievements {
+        fun achievement(name: String, percent: Double, unlocked: Boolean) = dev.odinportal.lumen.core.retro.GameAchievement(
+            dev.odinportal.lumen.core.retro.AchievementInfo(name, name, "Clear the $name palace without being spotted once", null, null, false, percent),
             unlocked,
             if (unlocked) 1_733_000_000L else 0L,
         )
-        val steam = dev.odinportal.lumen.home.fakes.FakeSteamAccount(dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = { appId ->
-            val names = listOf("Kamoshida", "Madarame", "Kaneshiro", "Futaba", "Okumura", "Niijima", "Shido", "Mementos")
-            dev.odinportal.lumen.core.steam.GameAchievements(
-                names.mapIndexed { i, n -> achievement(n, 70.0 - i * 9, unlocked = appId == 1687950 && i < 5) },
+        val names = listOf("Kamoshida", "Madarame", "Kaneshiro", "Futaba", "Okumura", "Niijima", "Shido", "Mementos")
+        return dev.odinportal.lumen.home.fakes.fakeRetroWith(
+            achievementGame(),
+            dev.odinportal.lumen.core.retro.GameAchievements(
+                names.mapIndexed { i, n -> achievement(n, 70.0 - i * 9, unlocked = i < 5) },
                 playerKnown = false,
                 playerError = null,
-            )
-        }
-        return steam
+            ),
+        )
     }
 
     private fun sampleStore(): dev.odinportal.lumen.core.store.StoreCatalog {

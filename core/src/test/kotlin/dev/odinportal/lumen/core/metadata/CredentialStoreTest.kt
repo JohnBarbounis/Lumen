@@ -101,40 +101,6 @@ class CredentialStoreTest {
     }
 
     @Test
-    fun steamWebApiKeyIsValidatedSealedAndRemovable() = runBlocking {
-        val storage = MemoryStorage()
-        val store = CredentialStore(XorCipher(), storage)
-        assertEquals(CredentialState.ABSENT, store.steamWebApiKeyState())
-
-        store.setSteamWebApiKey(" $key\n")
-
-        assertEquals(key, store.steamWebApiKey())
-        assertEquals(CredentialState.PRESENT, store.steamWebApiKeyState())
-        assertFalse(String(storage.values.getValue("steam.webapi").ciphertext, Charsets.UTF_8).contains(key))
-        assertNull("separate from the SteamGridDB key", store.steamGridDbKey())
-
-        val refused = assertThrows(IllegalArgumentException::class.java) { runBlocking { store.setSteamWebApiKey(key.dropLast(1) + "g") } }
-        assertFalse("the message never echoes the key", refused.message!!.contains(key.dropLast(1)))
-        assertEquals("a refused key leaves the old one", key, store.steamWebApiKey())
-
-        store.setSteamWebApiKey(null)
-        assertNull(store.steamWebApiKey())
-        assertEquals(CredentialState.ABSENT, store.steamWebApiKeyState())
-    }
-
-    @Test
-    fun undecryptableSteamWebApiKeyNeedsReentry() = runBlocking {
-        val cipher = XorCipher()
-        val store = CredentialStore(cipher, MemoryStorage())
-        store.setSteamWebApiKey(key)
-
-        cipher.broken = true
-
-        assertNull(store.steamWebApiKey())
-        assertEquals(CredentialState.NEEDS_REENTRY, store.steamWebApiKeyState())
-    }
-
-    @Test
     fun discordRefreshTokenIsEncryptedAndRemovable() = runBlocking {
         val storage = MemoryStorage()
         val store = CredentialStore(XorCipher(), storage)
@@ -186,12 +152,4 @@ class CredentialStoreTest {
         assertNull(store.discordRefreshToken())
     }
 
-    @Test
-    fun steamWebApiKeyFormat() {
-        assertTrue(SteamWebApiKeys.isValid(key))
-        assertTrue(SteamWebApiKeys.isValid(" $key "))
-        assertFalse(SteamWebApiKeys.isValid(key.dropLast(1)))
-        assertFalse(SteamWebApiKeys.isValid(key + "0"))
-        assertFalse(SteamWebApiKeys.isValid(key.dropLast(1) + "z"))
-    }
 }

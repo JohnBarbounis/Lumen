@@ -12,12 +12,10 @@ import androidx.compose.ui.test.onRoot
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.UiSize
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeShell
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -112,11 +110,11 @@ class AchievementsHubScreenTest {
     private lateinit var router: InputRouter
     private lateinit var controller: ShellController
 
-    private val persona = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:1687950", title = "Persona 5 Royal")
-    private val detroit = fakeGame(2, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:1222140", title = "Detroit: Become Human")
+    private val persona = dev.odinportal.lumen.home.fakes.fakeRom(1, "Persona 5 Royal")
+    private val detroit = dev.odinportal.lumen.home.fakes.fakeRom(2, "Detroit: Become Human")
 
     private fun achievement(name: String, percent: Double, unlocked: Boolean) =
-        GameAchievement(SteamAchievementInfo(name, name, "Words about $name", null, null, false, percent), unlocked, 0L)
+        GameAchievement(AchievementInfo(name, name, "Words about $name", null, null, false, percent), unlocked, 0L)
 
     @After
     fun tearDown() {
@@ -126,9 +124,14 @@ class AchievementsHubScreenTest {
 
     private fun start(achievements: (Int) -> GameAchievements, large: Boolean, destination: Destination) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = { achievements(it) }
-        val shell = FakeShell(games = listOf(persona, detroit), scope = scope, steam = steam)
+        val retro = dev.odinportal.lumen.home.fakes.FakeRetroAchievements(dev.odinportal.lumen.core.retro.RaAccountState.SignedIn("p"))
+        retro.progressFor = { rom, _ ->
+            val id = if (rom.libraryId == persona.id) 1687950 else 1222140
+            val set = achievements(id)
+            if (set.playerError != null) throw java.io.IOException(set.playerError)
+            dev.odinportal.lumen.core.retro.RaResult(id, rom.title, dev.odinportal.lumen.core.retro.RaMatch.HASH, set)
+        }
+        val shell = FakeShell(games = listOf(persona, detroit), scope = scope, retro = retro)
         if (large) shell.settings.state.value = shell.settings.state.value.copy(uiSize = UiSize.LARGE, textSize = TextSize.P150)
         shell.preferences.setHomeMode(HomeMode.SHELF)
         controller = ShellController(shell.deps, startWithOnboarding = false)
@@ -194,22 +197,20 @@ class AchievementsHubScreenTest {
     fun atTheLargestSizesTheHubHeaderStillShowsThem() = assertTheHubHeader(large = true)
 
     @Test
-    fun unlocksSteamWouldNotGiveAreExplainedInsteadOfShownAtZero() {
-        // device 2026-12-06: Steam refused to renew the sign-in, and every game read 0% with 0 earned
-        val expired = "Your Steam sign-in expired. Sign out, then sign in again. (Steam didn't renew the sign-in: HTTP 200 (eresult 15))"
+    fun unavailableAchievementsAreExplainedInsteadOfShownAtZero() {
+        val expired = "Connection failed"
         start(
             { GameAchievements(listOf(achievement("a", 50.0, false), achievement("b", 5.0, false)), playerKnown = false, playerError = expired) },
             large = false,
             Destination.AchievementsHub,
         )
-        waitFor("Your unlocks couldn't be read: Your Steam sign-in expired", substring = true)
+        waitFor("RetroAchievements couldn't be reached.")
         val status = compose.onAllNodesWithTag(HUB_STATUS_TAG).fetchSemanticsNodes().single()
         assertTrue("the whole reason fits on screen", status.positionInRoot.x + status.size.width <= compose.onRoot().fetchSemanticsNode().size.width)
         listOf(persona, detroit).forEach {
             assertTrue("no 0% row for ${it.title}", compose.onAllNodesWithTag("$HUB_ROW_TAG${it.id}").fetchSemanticsNodes().isEmpty())
         }
         assertTrue("no totals", compose.onAllNodesWithText("EARNED").fetchSemanticsNodes().isEmpty())
-        assertTrue("not called empty", compose.onAllNodesWithText("None of your Steam games", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     private fun assertTheWholeSentenceFits(message: String, large: Boolean) {
@@ -218,7 +219,7 @@ class AchievementsHubScreenTest {
             large = large,
             Destination.AchievementsHub,
         )
-        waitFor(message)
+        waitFor("RetroAchievements couldn't be reached.")
         compose.onAllNodesWithText("Your unlocks couldn't be read", substring = true).fetchSemanticsNodes().let { assertTrue("no lead-in", it.isEmpty()) }
         val status = compose.onAllNodesWithTag(HUB_STATUS_TAG).fetchSemanticsNodes().single()
         val root = compose.onRoot().fetchSemanticsNode().size
@@ -228,12 +229,12 @@ class AchievementsHubScreenTest {
     }
 
     @Test
-    fun aRefusedRenewalAsksToSignInAgain() =
-        assertTheWholeSentenceFits(dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN, large = false)
+    fun anUnavailableServiceFitsAtNormalSize() =
+        assertTheWholeSentenceFits("Connection failed", large = false)
 
     @Test
-    fun aRefusedRenewalStillFitsAtTheLargestSizes() =
-        assertTheWholeSentenceFits(dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN, large = true)
+    fun anUnavailableServiceFitsAtTheLargestSizes() =
+        assertTheWholeSentenceFits("Connection failed", large = true)
 
     @Test
     fun aRefusalIsNotKeptAsReadSoTheNextVisitAsksAgain() {
@@ -242,7 +243,7 @@ class AchievementsHubScreenTest {
         start(
             { appId ->
                 if (refused) {
-                    GameAchievements(listOf(achievement("a", 50.0, false)), playerKnown = false, playerError = dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN)
+                    GameAchievements(listOf(achievement("a", 50.0, false)), playerKnown = false, playerError = "Connection failed")
                 } else {
                     sets(appId)
                 }
@@ -250,19 +251,15 @@ class AchievementsHubScreenTest {
             large = false,
             Destination.AchievementsHub,
         )
-        waitFor(dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN)
+        waitFor("RetroAchievements couldn't be reached.")
         compose.waitUntil(5_000) { !controller.achievementsHub.state.value.running }
         assertEquals(0L, controller.achievementsHub.state.value.loadedAt)
 
         refused = false
         compose.runOnUiThread { controller.achievementsHub.load() }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("$HUB_ROW_TAG${persona.id}").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(compose.onAllNodesWithText(dev.odinportal.lumen.core.steam.SteamPlayerErrors.SIGN_IN_AGAIN).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("RetroAchievements couldn't be reached.").fetchSemanticsNodes().isEmpty())
     }
-
-    @Test
-    fun aPrivateProfileSaysHowToFixIt() =
-        assertTheWholeSentenceFits(dev.odinportal.lumen.core.steam.SteamPlayerErrors.PRIVATE_PROFILE, large = false)
 
     @Test
     fun aGameWhoseUnlocksWereRefusedIsLeftOutWhileTheOthersShow() {
@@ -277,7 +274,7 @@ class AchievementsHubScreenTest {
             large = false,
             Destination.AchievementsHub,
         )
-        waitFor("Your unlocks couldn't be read: HTTP 500")
+        waitFor("RetroAchievements couldn't be reached.")
         assertEquals(1, compose.onAllNodesWithTag("$HUB_ROW_TAG${persona.id}").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithTag("$HUB_ROW_TAG${detroit.id}").fetchSemanticsNodes().isEmpty())
     }

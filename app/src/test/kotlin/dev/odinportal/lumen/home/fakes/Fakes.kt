@@ -18,9 +18,6 @@ import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSettingsRepository
-import dev.odinportal.lumen.core.steam.SteamAccount
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamQrState
 import dev.odinportal.lumen.home.shell.ArtworkKeys
 import dev.odinportal.lumen.home.shell.FolderPicker
 import dev.odinportal.lumen.home.shell.HomeAliasControl
@@ -52,6 +49,15 @@ fun fakeGame(index: Int, source: GameSource = GameSource.ANDROID_NATIVE) = GameE
     source = source,
     lastPlayedAtMillis = null,
     totalPlayMillis = 0L,
+)
+
+fun fakeRom(index: Int, title: String = "Game $index") = fakeGame(index, GameSource.EMULATION).copy(
+    title = title,
+    launchExtras = mapOf(
+        dev.odinportal.lumen.core.library.Emulation.EXTRA_SYSTEM to "snes",
+        dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_ID to "primary:ROMs/snes/$index.sfc",
+        dev.odinportal.lumen.core.library.Emulation.EXTRA_DOCUMENT_URI to "content://docs/rom/$index",
+    ),
 )
 
 class FakeLibraryRepository(initial: List<GameEntry>) : LibraryRepository, LibraryActions {
@@ -618,70 +624,6 @@ class FakeSystemActions : SystemActions {
     }
 }
 
-class FakeSteamAccount(initial: SteamAccountState = SteamAccountState.SignedOut()) : SteamAccount {
-    var achievementsFor: suspend (Int) -> dev.odinportal.lumen.core.steam.GameAchievements = {
-        dev.odinportal.lumen.core.steam.GameAchievements(emptyList(), playerKnown = false, playerError = null)
-    }
-    override suspend fun achievements(appId: Int) = achievementsFor(appId)
-    override val state = MutableStateFlow(initial)
-    override val qrState = MutableStateFlow<SteamQrState>(SteamQrState.Idle)
-    var qrStarts = 0
-        private set
-    var qrCancels = 0
-        private set
-    val syncs = mutableListOf<Boolean>()
-    var signOuts = 0
-        private set
-
-    override fun startQrSignIn() {
-        qrStarts++
-        qrState.value = SteamQrState.ShowingQr("https://s.team/q/1/1234567890")
-    }
-
-    var profileQrStarts = 0
-    val profilesUsed = mutableListOf<String?>()
-    val profilesForgotten = mutableListOf<String>()
-
-    override fun startQrSignIn(forProfile: Boolean) {
-        if (forProfile) profileQrStarts++
-        startQrSignIn()
-    }
-
-    override fun useProfile(id: String?) {
-        profilesUsed += id
-    }
-
-    override suspend fun forgetProfile(id: String) {
-        profilesForgotten += id
-    }
-
-    override fun cancelQrSignIn() {
-        qrCancels++
-        qrState.value = SteamQrState.Idle
-    }
-
-    override fun syncOwnedGames(force: Boolean) {
-        syncs += force
-    }
-
-    override suspend fun signOut() {
-        signOuts++
-        state.value = SteamAccountState.SignedOut()
-        webApiKey.value = dev.odinportal.lumen.core.metadata.CredentialState.ABSENT
-        storedWebApiKey = null
-    }
-
-    override val webApiKey = MutableStateFlow<dev.odinportal.lumen.core.metadata.CredentialState?>(dev.odinportal.lumen.core.metadata.CredentialState.ABSENT)
-    var storedWebApiKey: String? = null
-        private set
-
-    override suspend fun setWebApiKey(key: String?) {
-        require(key.isNullOrBlank() || dev.odinportal.lumen.core.metadata.SteamWebApiKeys.isValid(key)) { "A Steam Web API key is 32 hexadecimal characters" }
-        storedWebApiKey = key?.trim()?.takeIf { it.isNotEmpty() }
-        webApiKey.value = if (storedWebApiKey != null) dev.odinportal.lumen.core.metadata.CredentialState.PRESENT else dev.odinportal.lumen.core.metadata.CredentialState.ABSENT
-    }
-}
-
 class FakeShell(
     games: List<GameEntry>,
     scope: CoroutineScope,
@@ -691,7 +633,6 @@ class FakeShell(
     val artworkKeys: FakeArtworkKeys = FakeArtworkKeys(),
     val mediaStorage: FakeMediaStorage = FakeMediaStorage(),
     val sourceApps: FakeSourceApps = FakeSourceApps(),
-    val steam: FakeSteamAccount = FakeSteamAccount(),
     val deviceControls: FakeDeviceControls = FakeDeviceControls(),
     captureStore: dev.odinportal.lumen.home.media.CaptureStore = dev.odinportal.lumen.home.media.NoCaptures,
     avatars: dev.odinportal.lumen.home.shell.AvatarPictures = dev.odinportal.lumen.home.shell.NoAvatarPictures,
@@ -731,7 +672,6 @@ class FakeShell(
         libraryActions = library,
         metadata = metadata,
         artworkKeys = artworkKeys,
-        steam = steam,
         mediaStorage = mediaStorage,
         folderPicker = folderPicker,
         launcher = launcher,
@@ -924,6 +864,8 @@ class FakeRetroAchievements(
     val mutableState = MutableStateFlow(initial)
     override val state: StateFlow<dev.odinportal.lumen.core.retro.RaAccountState> = mutableState
     val results = mutableMapOf<String, dev.odinportal.lumen.core.retro.RaResult>()
+    var progressFor: suspend (dev.odinportal.lumen.core.retro.RomRef, Boolean) -> dev.odinportal.lumen.core.retro.RaResult? =
+        { rom, _ -> results[rom.libraryId] }
     val signIns = mutableListOf<Pair<String, String>>()
     var signInError: String? = null
     var signInThrows: Throwable? = null
@@ -953,8 +895,15 @@ class FakeRetroAchievements(
     override fun cached(libraryId: String): dev.odinportal.lumen.core.retro.RaResult? = null
 
     override suspend fun progress(rom: dev.odinportal.lumen.core.retro.RomRef, force: Boolean): dev.odinportal.lumen.core.retro.RaResult? =
-        if (mutableState.value is dev.odinportal.lumen.core.retro.RaAccountState.SignedIn) results[rom.libraryId] else null
+        if (mutableState.value is dev.odinportal.lumen.core.retro.RaAccountState.SignedIn) progressFor(rom, force) else null
 }
+
+fun fakeRetroWith(game: GameEntry, achievements: dev.odinportal.lumen.core.retro.GameAchievements) =
+    FakeRetroAchievements(dev.odinportal.lumen.core.retro.RaAccountState.SignedIn("player")).apply {
+        results[game.id] = dev.odinportal.lumen.core.retro.RaResult(
+            1, game.title, dev.odinportal.lumen.core.retro.RaMatch.HASH, achievements,
+        )
+    }
 
 /** PC streaming without a network: state and found PCs set by the test, calls counted. */
 class FakePcHosts : dev.odinportal.lumen.core.pchost.PcHosts {

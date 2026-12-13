@@ -16,13 +16,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.store.StoreItem
 import dev.odinportal.lumen.core.store.StoreState
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.core.retro.RaAccountState
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -48,7 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Settings > Users and Accounts' Steam update switch and profile rows, and the Store's Hide games you own (user, 2026-12-07). */
+/** Account settings and the Store's Hide games you own option. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
 class AccountAndStoreSettingsTest {
@@ -59,7 +57,6 @@ class AccountAndStoreSettingsTest {
     private lateinit var shell: FakeShell
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
-    private val steam = FakeSteamAccount(SteamAccountState.SignedIn("Player", "1", 3))
 
     private fun start(
         settings: Boolean = true,
@@ -69,7 +66,7 @@ class AccountAndStoreSettingsTest {
         retro: FakeRetroAchievements = FakeRetroAchievements(),
     ) {
         if (!reuseScope || !::scope.isInitialized) scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, steam = steam, discordPresence = discordPresence, retro = retro)
+        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, discordPresence = discordPresence, retro = retro)
         controller = ShellController(shell.deps, startWithOnboarding = firstRun)
         if (settings) controller.navigate(Destination.Settings)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
@@ -106,22 +103,10 @@ class AccountAndStoreSettingsTest {
     }
 
     @Test
-    fun turningOffAutomaticUpdatesStopsTheLibraryRefreshFetchingSteamGames() {
+    fun steamAutoSyncSettingIsAbsent() {
         start()
-        openAccounts()
-        downTo(SettingsKeys.STEAM_AUTO_SYNC)
         compose.runOnUiThread { controller.refreshLibrary() }
-        assertEquals(listOf(false), steam.syncs)
-
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(shell.settings.state.value.steamAutoSync)
-        compose.runOnUiThread { controller.refreshLibrary() }
-        assertEquals("no automatic fetch", listOf(false), steam.syncs)
-        assertTrue(SettingsKeys.STEAM_AUTO_SYNC in changedSpotlightAndNotifications(shell.settings.state.value))
-
-        // A on the account still reloads them
-        compose.runOnUiThread { controller.reloadSteamGames() }
-        assertEquals(listOf(false, true), steam.syncs)
+        assertFalse(SettingsKeys.STEAM_AUTO_SYNC in changedSpotlightAndNotifications(shell.settings.state.value))
     }
 
     @Test

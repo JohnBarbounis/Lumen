@@ -261,6 +261,7 @@ class SteamMetadataRepositoryTest {
         now += 24L * 60 * 60 * 1000
         repo.requestIngest(listOf(GENSHIN), force = true)
         awaitFetchedAfter(repo, GENSHIN, now - 1)
+        Unit
     }
 
     @Test

@@ -20,18 +20,15 @@ and Downloads.
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
 | News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
 | Check for updates (when selected in Settings > System) | GitHub (`api.github.com`, `github.com` and GitHub's download hosts) | Your IP address; downloads occur only when you choose to update |
-| Achievements (only if you sign in) | Steam (`api.steampowered.com`, `steamcommunity.com`) | Your Steam sign-in, to read your achievements |
-| Games installed on your PC (only with PC streaming and a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the computers signed in to your Steam account and the games installed on your PC, so only those are added to it |
-| Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |
 | ROM achievements (only if you sign in during setup or in Settings) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and matched game IDs. The achievements hub and Activity screen can check library ROMs; Lumen hashes ROMs on the device, without uploading them |
 | Discord account, friends, game activity, and direct messages (only after you sign in during setup or in Settings; game activity sharing only when enabled in Settings > Users and Accounts > Discord) | Discord, through its Social SDK and OAuth sign-in; avatar images from `cdn.discordapp.com` | Discord receives the account-link request and friend-list requests. When sharing is enabled, it also receives the title and public HTTPS cover URL of the game Lumen launched while it is open. If you grant the separate messaging permission, Lumen can load recent DM history and receive new messages while connected; messages are sent to Discord only when you choose Send. Lumen loads friend avatars from Discord's CDN |
 
 ## On your device only
 
-- **Steam sign-in:** optional, by QR code. The sign-in is stored encrypted with a key held by Android's Keystore.
-  A profile can have its own Steam sign-in and Web API key (encrypted the same way) and its own owned-games list;
-  removing the profile or signing it out of Steam deletes them.
-- **Your SteamGridDB key**, if you add one: stored encrypted the same way.
+- **Previous Steam sign-ins:** older versions may have stored encrypted Steam credentials and cached owned-game lists.
+  Lumen no longer uses the credentials; a cached list can still identify games offline. These remain on the device and
+  are removed if you uninstall Lumen or clear its app data.
+- **Your SteamGridDB key**, if you add one: encrypted using Android's Keystore.
 - **Your PC's web-page login** (PC streaming), if you set it up: stored encrypted the same way, sent only to that PC on
   your network, and left out of backups and problem reports.
 - **Your RetroAchievements username and Web API key**, if you sign in: stored encrypted the same way. Backups hold

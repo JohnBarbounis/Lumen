@@ -16,13 +16,12 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.retro.RaMatch
 import dev.odinportal.lumen.core.retro.RaResult
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeIme
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.home.fakes.FakeShell
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -66,7 +65,7 @@ class RetroAchievementsUiTest {
     )
 
     private fun achievement(id: Int, name: String, points: Int, unlocked: Boolean, hardcore: Boolean = false) = GameAchievement(
-        SteamAchievementInfo(id.toString(), name, "Do $name", "https://media.retroachievements.org/Badge/$id.png", null, false, 40.0, points),
+        AchievementInfo(id.toString(), name, "Do $name", "https://media.retroachievements.org/Badge/$id.png", null, false, 40.0, points),
         unlocked,
         if (unlocked) 1_700_000_000L else 0L,
         hardcore,
@@ -83,10 +82,10 @@ class RetroAchievementsUiTest {
         ),
     )
 
-    private fun start(retro: FakeRetroAchievements, destination: Destination, ime: FakeIme? = null, steam: FakeSteamAccount = FakeSteamAccount()) {
+    private fun start(retro: FakeRetroAchievements, destination: Destination, ime: FakeIme? = null) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val steamGame = fakeGame(2, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620")
-        val shell = FakeShell(games = listOf(rom, steamGame), scope = scope, retro = retro, steam = steam)
+        val shell = FakeShell(games = listOf(rom, steamGame), scope = scope, retro = retro)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -232,29 +231,37 @@ class RetroAchievementsUiTest {
 
     @Test
     fun achievementsHubDoesNotLoadSteamGames() {
-        val steam = FakeSteamAccount(dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("p", "1", 1))
-        val requests = mutableListOf<Int>()
-        steam.achievementsFor = { id ->
-            requests += id
-            GameAchievements(emptyList(), playerKnown = true, playerError = null)
-        }
-        start(signedIn(), Destination.AchievementsHub, steam = steam)
+        start(signedIn(), Destination.AchievementsHub)
         compose.runOnUiThread {
-            requests.clear()
             controller.achievementsHub.load(force = true)
         }
         compose.waitForIdle()
-        assertTrue("Hub must not request Steam achievements", requests.isEmpty())
         compose.onNodeWithTag(HUB_ROW_TAG + rom.id).assertExists()
         compose.onNodeWithTag(HUB_ROW_TAG + "gamenative:STEAM:620").assertDoesNotExist()
     }
 
     @Test
-    fun steamAchievementsRequireARealSteamGameId() {
-        assertEquals(123, achievementAppIdOf("gamenative:STEAM:123"))
-        assertEquals(456, achievementAppIdOf("droiddeck:STEAM:456"))
-        assertEquals(null, achievementAppIdOf(rom.id))
-        assertEquals(null, achievementAppIdOf("android:com.example.game"))
+    fun steamGameDetailsDoNotShowAchievements() {
+        start(signedIn(), Destination.Details("gamenative:STEAM:620"))
+        compose.onNodeWithTag(DetailsKeys.ACHIEVEMENTS_STAT).assertDoesNotExist()
+    }
+
+    @Test
+    fun steamGameOptionsDoNotOfferAchievements() {
+        start(signedIn(), Destination.GameOptions("gamenative:STEAM:620"))
+        compose.onNodeWithText("Achievements").assertDoesNotExist()
+    }
+
+    @Test
+    fun romGameOptionsStillOfferAchievements() {
+        start(signedIn(), Destination.GameOptions(rom.id))
+        compose.onNodeWithText("Achievements").assertExists()
+    }
+
+    @Test
+    fun unsupportedGameAchievementPageExplainsRomSupport() {
+        start(signedIn(), Destination.Achievements("gamenative:STEAM:620"))
+        compose.onNodeWithText("Achievements are available for supported ROMs.").assertExists()
     }
 
     @Test
@@ -322,10 +329,9 @@ class RetroAchievementsUiTest {
     }
 
     @Test
-    fun theAccountRowsLiveUnderUsersAndAccountsNextToSteam() {
+    fun retroAccountRowsLiveUnderUsersAndAccounts() {
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.RA_ACCOUNT))
         assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.RA_SIGN_OUT))
-        assertEquals(settingsGroupOf(SettingsKeys.STEAM_ACCOUNT), settingsGroupOf(SettingsKeys.RA_ACCOUNT))
         assertEquals("RetroAchievements", settingsSectionOf(SettingsKeys.RA_ACCOUNT))
     }
 }

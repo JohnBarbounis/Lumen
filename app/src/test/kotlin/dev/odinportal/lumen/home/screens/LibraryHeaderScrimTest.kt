@@ -19,13 +19,11 @@ import coil3.SingletonImageLoader
 import coil3.request.allowHardware
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.GameMetadata
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
@@ -81,7 +79,7 @@ class LibraryHeaderScrimTest {
     }
 
     private fun achievement(name: String, unlocked: Boolean) =
-        GameAchievement(SteamAchievementInfo(name, name, "", null, null, false, 50.0), unlocked, 0L)
+        GameAchievement(AchievementInfo(name, name, "", null, null, false, 50.0), unlocked, 0L)
 
     private fun settle() {
         repeat(6) {
@@ -114,11 +112,11 @@ class LibraryHeaderScrimTest {
     @Test
     fun theAchievementsAndTheStatsHaveNoShadeOfTheirOwn() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val game = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620", title = "Bright")
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = { GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null) }
+        val game = dev.odinportal.lumen.home.fakes.fakeRom(1, "Bright")
+        val set = GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null)
+        val retro = dev.odinportal.lumen.home.fakes.fakeRetroWith(game, set)
         val metadata = mapOf(game.id to GameMetadata(game.id, heroUri = whiteHero(), releaseDate = "2019-11-08", genres = listOf("Survival", "Simulation")))
-        val shell = FakeShell(games = listOf(game, fakeGame(2)), scope = scope, steam = steam, metadata = FakeMetadataRepository(metadata))
+        val shell = FakeShell(games = listOf(game, fakeGame(2)), scope = scope, retro = retro, metadata = FakeMetadataRepository(metadata))
         shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         compose.setContent {

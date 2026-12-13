@@ -62,7 +62,7 @@ class ParentalControlsTest {
             assertTrue("$it", KidsRules.allows(it, kids))
         }
         listOf(
-            Destination.Store, Destination.StoreGame("steam", "1"), Destination.News, Destination.NewsFeeds, Destination.SteamSignIn,
+            Destination.Store, Destination.StoreGame("steam", "1"), Destination.News, Destination.NewsFeeds,
             Destination.Apps, Destination.GameOptions("g1"), Destination.Details("g2"), Destination.ProfileEdit("p"),
             Destination.GameSources, Destination.HiddenGames, Destination.Onboarding,
         ).forEach { assertFalse("$it", KidsRules.allows(it, kids)) }

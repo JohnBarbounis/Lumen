@@ -4,8 +4,6 @@ import dev.odinportal.lumen.core.library.DiscoveredGame
 import dev.odinportal.lumen.core.metadata.Sealed
 import dev.odinportal.lumen.core.metadata.SealedStorage
 import dev.odinportal.lumen.core.metadata.SecretCipher
-import dev.odinportal.lumen.core.steam.PcSteamApps
-import dev.odinportal.lumen.core.steam.SteamClientApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -127,6 +125,17 @@ class PcHostManagerTest {
     }
 
     @Test
+    fun connectingWithoutSteamAccountStillImportsHostApps() = runBlocking {
+        val library = FakeLibrary()
+        val store = MemoryConfigStore()
+        val manager = PcHostManager(store, FakeHttp(), library, scope, clock = { now }, sleep = {})
+        assertNull(manager.connect(address, "player", "s3cret"))
+        manager.awaitSteamAdd()
+        assertTrue(library.applied.isNotEmpty())
+        assertEquals(now, store.config?.lastSteamAddAtMillis)
+    }
+
+    @Test
     fun aWrongLoginIsReportedAndNothingStored() = runBlocking {
         val (manager, library, store) = manager(FakeHttp(password = "right"))
         assertEquals("Wrong username or password.", manager.connect(address, "player", "wrong"))
@@ -209,141 +218,14 @@ class PcHostManagerTest {
         assertEquals(listOf(PcHostApiTest.HOST_UUID), library.forgotten)
     }
 
-    // --- Steam games to the host ---
-
-    @Test
-    fun onlyMissingInstalledGamesAreAddedOneAtATime() = runBlocking {
-        val http = FakeHttp()
-        val installed = listOf(
-            SteamClientApp(1145350, "Hades II", "game", true),
-            SteamClientApp(400, "Portal", "game", true),
-            SteamClientApp(220, "Half-Life 2", "game", true),
-            SteamClientApp(228980, "Steamworks Common Redistributables", "tool", true),
-            SteamClientApp(620, "Portal 2", "game", true), // Lumen's app in the fixture, still installed
-        )
-        val (manager, _, store) = manager(http, steam = PcSteamApps.Found("GAMING-PC", installed))
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-
-        assertEquals(listOf("gaming-pc"), steamAsked.toList())
-        val posts = http.calls.filter { it.method == "POST" && it.path == "/api/apps" }
-        assertEquals(listOf("Half-Life 2", "Portal"), posts.map { JSONObject(it.body!!).getString("name") })
-        posts.forEach { assertEquals(-1, JSONObject(it.body!!).getInt("index")) }
-        assertEquals(listOf(PcHostManager.ADD_PAUSE_MS), sleeps.toList())
-        assertEquals(setOf(220, 400), store.config!!.addedSteamIds)
-        assertEquals(SteamAddState(2, 2, 2, running = false), manager.state.value.steam)
-        // nothing is deleted while everything Lumen added is installed
-        assertTrue(http.calls.none { it.path.startsWith("/api/apps/") || it.method == "DELETE" })
-
-        // the next run adds nothing again, even once the player deleted them on the host
-        http.deleteAdded()
-        http.calls.clear()
-        manager.addSteamGames()
-        assertTrue(http.calls.none { it.method == "POST" && it.path.startsWith("/api/apps") })
-        assertEquals(0, manager.state.value.steam?.total)
-    }
-
-    @Test
-    fun lumensAppsOfUninstalledGamesAreRemovedAndNothingElse() = runBlocking {
-        val http = FakeHttp()
-        // an earlier run (the old played-games rule) added Half-Life, since uninstalled
-        http.added += JSONObject().put("name", "Half-Life").put("detached", org.json.JSONArray().put("steam://rungameid/70"))
-            .put(PcHostApi.MARKER, "70").put("uuid", "OLD-70")
-        val installed = listOf(SteamClientApp(1145350, "Hades II", "game", true), SteamClientApp(400, "Portal", "game", true))
-        val (manager, _, store) = manager(http, steam = PcSteamApps.Found("gaming-pc", installed))
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-
-        val writes = http.calls.filter { it.method == "POST" && it.path.startsWith("/api/apps") }
-        // Portal 2 (Lumen's, uninstalled) and Half-Life go by their uuids; the player's own apps stay; Portal is added
-        assertEquals(listOf("/api/apps/delete", "/api/apps/delete", "/api/apps"), writes.map { it.path })
-        assertEquals(listOf("AAAAAAAA-0000-4000-8000-000000000008", "OLD-70"), writes.take(2).map { JSONObject(it.body!!).getString("uuid") })
-        assertEquals("Portal", JSONObject(writes[2].body!!).getString("name"))
-        assertEquals("a pause between every two writes", List(2) { PcHostManager.ADD_PAUSE_MS }, sleeps.toList())
-        assertEquals(setOf(400), store.config!!.addedSteamIds)
-    }
-
-    @Test
-    fun aHostWithoutApollosDeleteKeepsItsAppsAndStillGetsTheNewOnes() = runBlocking {
-        val http = FakeHttp(deleteWorks = false)
-        val installed = listOf(SteamClientApp(400, "Portal", "game", true))
-        val (manager, _, store) = manager(http, steam = PcSteamApps.Found("gaming-pc", installed))
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-        assertEquals(1, http.calls.count { it.path == "/api/apps/delete" })
-        assertEquals(setOf(400), store.config!!.addedSteamIds)
-        assertNull(manager.state.value.steam?.error)
-    }
-
-    @Test
-    fun withoutThePcsSteamClientNothingIsAddedOrRemoved() = runBlocking {
-        val http = FakeHttp()
-        val (manager, _, store) = manager(http, steam = PcSteamApps.Unavailable())
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-        assertEquals("Open Steam on gaming-pc to add its games.", manager.state.value.steam?.error)
-        assertTrue(http.calls.none { it.method == "POST" && it.path.startsWith("/api/apps") })
-        assertEquals(0L, store.config!!.lastSteamAddAtMillis)
-
-        steam = PcSteamApps.Unavailable("Can't reach Steam.")
-        manager.addSteamGames()
-        assertEquals("Can't reach Steam.", manager.state.value.steam?.error)
-    }
-
-    @Test
-    fun withoutASteamAccountNothingIsAdded() = runBlocking {
-        val http = FakeHttp()
-        val (manager, _, _) = manager(http, steam = PcSteamApps.SignedOut)
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-        assertEquals("Sign in to Steam in Settings first.", manager.state.value.steam?.error)
-        assertTrue(http.calls.none { it.method == "POST" && it.path == "/api/apps" })
-    }
-
-    @Test
-    fun aRefusedAddStopsAndKeepsWhatWasAdded() = runBlocking {
-        val http = FakeHttp(refuseAddAfter = 1)
-        val installed = listOf(
-            SteamClientApp(400, "Portal", "game", true),
-            SteamClientApp(220, "Half-Life 2", "game", true),
-            SteamClientApp(620, "Portal 2", "game", true),
-        )
-        val (manager, _, store) = manager(http, steam = PcSteamApps.Found("gaming-pc", installed))
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-        assertEquals(setOf(220), store.config!!.addedSteamIds)
-        assertNotNull(manager.state.value.steam?.error)
-        assertEquals(0L, store.config!!.lastSteamAddAtMillis)
-    }
-
-    /** Steam opened on the PC after a failed try: the button (the switch turned on again) runs it once more. */
-    @Test
-    fun turningTheSwitchOnTriesAgain() = runBlocking {
-        val http = FakeHttp()
-        val (manager, _, _) = manager(http, steam = PcSteamApps.Unavailable())
-        manager.connect(address, "player", "s3cret")
-        manager.awaitSteamAdd()
-        assertNotNull(manager.state.value.steam?.error)
-
-        steam = PcSteamApps.Found("gaming-pc", listOf(SteamClientApp(400, "Portal", "game", true), SteamClientApp(620, "Portal 2", "game", true)))
-        manager.setAutoAddSteam(true)
-        withTimeout(5_000) { manager.state.first { it.steam?.error == null } }
-        manager.awaitSteamAdd()
-        assertEquals(listOf("Portal"), http.calls.filter { it.method == "POST" && it.path == "/api/apps" }.map { JSONObject(it.body!!).getString("name") })
-    }
-
     // --- fakes ---
-
-    @Volatile private var steam: PcSteamApps = PcSteamApps.Found("gaming-pc", emptyList())
-    private val steamAsked = CopyOnWriteArrayList<String>()
 
     private data class Built(val manager: PcHostManager, val library: FakeLibrary, val store: MemoryConfigStore)
 
-    private fun manager(http: FakeHttp = FakeHttp(), steam: PcSteamApps = PcSteamApps.Found("gaming-pc", emptyList())): Built {
-        this.steam = steam
+    private fun manager(http: FakeHttp = FakeHttp()): Built {
         val library = FakeLibrary()
         val store = MemoryConfigStore()
-        val manager = PcHostManager(store, http, library, { name -> steamAsked += name; this.steam }, scope, clock = { now }, sleep = { sleeps += it })
+        val manager = PcHostManager(store, http, library, scope, clock = { now }, sleep = { sleeps += it })
         return Built(manager, library, store)
     }
 

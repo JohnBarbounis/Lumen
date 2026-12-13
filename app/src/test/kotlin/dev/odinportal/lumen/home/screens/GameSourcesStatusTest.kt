@@ -22,17 +22,15 @@ class GameSourcesStatusTest {
         lost: Set<String> = emptySet(),
         games: List<dev.odinportal.lumen.core.library.GameEntry> = emptyList(),
         romsFound: String? = null,
-        steamSignedIn: Boolean = true,
         droidDeckProblem: String? = null,
-    ) = gameSourcesStatus(installed, folders, { it !in lost }, games, romsFound, steamSignedIn, droidDeckProblem)
+    ) = gameSourcesStatus(installed, folders, { it !in lost }, games, romsFound, droidDeckProblem)
 
     @Test
-    fun nothingSetNeedsFolderAccessForDroidDeckOnly() {
+    fun nothingSetNeedsFolderAccessForBothSources() {
         val s = status()
         assertFalse(s.accessAllowed)
         assertTrue(s.accessNeeded)
-        // Lumen finds GameNative's installed games itself: its folder is optional
-        assertEquals(ExportState.Automatic(0), s.gameNative)
+        assertEquals(ExportState.NeedsAccess, s.gameNative)
         assertEquals(ExportState.NeedsAccess, s.droidDeck)
         assertEquals(RomsState.NotSet, s.roms)
         assertEquals("Set up", s.summary)
@@ -52,7 +50,7 @@ class GameSourcesStatusTest {
     fun gameNativeIsAutomaticWithOrWithoutASyncFolder() {
         val folders = StoredFolders(lib, gn, null, null)
         val installed = setOf(GameSource.GAMENATIVE)
-        assertEquals(ExportState.Automatic(0), status(installed, folders).gameNative)
+        assertEquals(ExportState.NotExporting(gn), status(installed, folders).gameNative)
         assertTrue(status(installed, folders).accessAllowed)
 
         val games = (1..21).map { fakeGame(it, GameSource.GAMENATIVE) } +
@@ -141,8 +139,7 @@ class GameSourcesStatusTest {
     @Test
     fun notWorkingUntilASourceConnectsOrWhenAccessIsLost() {
         assertFalse("nothing set", status().working)
-        // GameNative works without its export (Lumen finds its installed games itself); DroidDeck doesn't
-        assertTrue("GameNative not exporting", status(folders = StoredFolders(lib, gn, dd, null)).working)
+        assertFalse("GameNative not exporting", status(folders = StoredFolders(lib, gn, dd, null)).working)
         assertFalse("DroidDeck alone, nothing exported yet", status(setOf(GameSource.DROIDDECK), StoredFolders(lib, null, dd, null)).working)
         assertFalse(
             "a lost ROMs folder",
@@ -152,14 +149,14 @@ class GameSourcesStatusTest {
     }
 
     @Test
-    fun gameNativeWithoutAFolderIsAutomaticAndNeedsNoFolderAccess() {
+    fun gameNativeWithoutGamesNeedsFolderAccess() {
         val installed = setOf(GameSource.GAMENATIVE)
         val none = status(installed)
-        assertEquals(ExportState.Automatic(0), none.gameNative)
-        assertFalse(none.accessNeeded)
-        assertFalse(none.needsAttention)
-        assertEquals("GameNative", none.summary)
-        assertTrue(none.working)
+        assertEquals(ExportState.NeedsAccess, none.gameNative)
+        assertTrue(none.accessNeeded)
+        assertTrue(none.needsAttention)
+        assertEquals("Set up", none.summary)
+        assertFalse(none.working)
 
         val games = listOf(
             fakeGame(1, GameSource.GAMENATIVE),
@@ -171,21 +168,20 @@ class GameSourcesStatusTest {
         assertEquals("GameNative · 2 games", found.summary)
     }
 
-    /** Reddit, 2026-12-08: "No front end sync option shows up". Signed out of Steam, Frontend Sync is GameNative's only way in. */
     @Test
-    fun gameNativeSignedOutOfSteamWithNoGamesAsksForItsFrontendSyncFolder() {
+    fun gameNativeWithNoGamesAsksForItsFrontendSyncFolder() {
         val installed = setOf(GameSource.GAMENATIVE)
-        val none = status(installed, steamSignedIn = false)
+        val none = status(installed)
         assertEquals(ExportState.NeedsAccess, none.gameNative)
         assertTrue(none.accessNeeded)
         assertTrue(none.needsAttention)
         assertEquals("Set up", none.summary)
 
-        val empty = status(installed, StoredFolders(lib, gn, null, null), steamSignedIn = false)
+        val empty = status(installed, StoredFolders(lib, gn, null, null))
         assertEquals(ExportState.NotExporting(gn), empty.gameNative)
         assertEquals("an empty sync folder isn't a connected source", "Set up", empty.summary)
 
-        val synced = status(installed, StoredFolders(lib, gn, null, null), steamSignedIn = false, games = listOf(fakeGame(1, GameSource.GAMENATIVE)))
+        val synced = status(installed, StoredFolders(lib, gn, null, null), games = listOf(fakeGame(1, GameSource.GAMENATIVE)))
         assertEquals(ExportState.Automatic(1), synced.gameNative)
         assertEquals("GameNative · 1 game", synced.summary)
     }
