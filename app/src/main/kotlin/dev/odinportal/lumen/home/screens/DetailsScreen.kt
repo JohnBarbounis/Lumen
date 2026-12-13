@@ -383,35 +383,14 @@ private fun Modifier.bandVeil(below: Boolean): Modifier {
 }
 
 /**
- * This game's unlocked and total achievements (Steam's, as on its achievements screen), or null while unknown: not a
- * Steam game, signed out, Steam unreachable, the player's unlocks private, or a game without any. From the hub when it
- * has read them already.
+ * This ROM's RetroAchievements progress, or null when unavailable.
  */
 @Composable
 internal fun detailsAchievements(controller: ShellController, gameId: String): State<Pair<Int, Int>?> {
     val library by controller.deps.library.games.collectAsStateWithLifecycle()
     val rom = remember(library, gameId) { library.firstOrNull { it.id == gameId }?.let(dev.odinportal.lumen.core.retro.RomRef::of) }
     if (rom != null) return romAchievements(controller, rom)
-    val appId = achievementAppIdOf(gameId)
-    val account by controller.deps.steam.state.collectAsStateWithLifecycle()
-    val signedIn = account is dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn
-    return produceState<Pair<Int, Int>?>(null, appId, signedIn) {
-        if (appId == null || !signedIn) {
-            value = null
-            return@produceState
-        }
-        val known = controller.achievementsHub.state.value.sets.firstOrNull { it.gameId == gameId }
-        value = if (known != null) {
-            known.unlocked to known.total
-        } else {
-            try {
-                val fetched = controller.deps.steam.achievements(appId)
-                if (fetched.playerKnown && fetched.items.isNotEmpty()) fetched.items.count { it.unlocked } to fetched.items.size else null
-            } catch (e: java.io.IOException) {
-                null
-            }
-        }
-    }
+    return remember(gameId) { mutableStateOf(null) }
 }
 
 /**

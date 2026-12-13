@@ -5,7 +5,6 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.settings.UiSettings
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.privileged.PrivilegedState
 
 /** Where Settings > Report a problem sends people, shown and opened without the scheme's noise. */
@@ -53,10 +52,8 @@ data class ProblemReportState(
     val changedSettings: Set<String>,
     val games: List<GameEntry>,
     val hiddenGames: Int,
-    val steam: SteamAccountState,
     val retro: RaAccountState,
     val steamGridDbKey: CredentialState?,
-    val steamWebApiKey: CredentialState? = null,
     val customArtServer: Boolean,
     val downloadAlerts: Boolean,
     val shizuku: PrivilegedState,
@@ -84,9 +81,7 @@ object ProblemReport {
             appendLine("Changed settings: ${state.changedSettings.sorted().joinToString(", ").ifEmpty { "none" }}")
             appendLine("Games: ${gameCounts(state.games)}; hidden ${state.hiddenGames}")
             appendLine(
-                "Connected: Steam ${yesNo(state.steam is SteamAccountState.SignedIn)}, " +
-                    "RetroAchievements ${yesNo(state.retro is RaAccountState.SignedIn)}, " +
-                    "Steam Web API key ${yesNo(state.steamWebApiKey == CredentialState.PRESENT)}, " +
+                "Connected: RetroAchievements ${yesNo(state.retro is RaAccountState.SignedIn)}, " +
                     "SteamGridDB key ${yesNo(state.steamGridDbKey == CredentialState.PRESENT)}, " +
                     "own art server ${yesNo(state.customArtServer)}, " +
                     "GameNative alerts ${yesNo(state.downloadAlerts)}",
@@ -145,7 +140,6 @@ object ProblemReport {
     }
 
     private fun accountValues(state: ProblemReportState): List<String> = buildList {
-        (state.steam as? SteamAccountState.SignedIn)?.let { add(it.steamId); it.accountName?.let(::add) }
         (state.retro as? RaAccountState.SignedIn)?.let { add(it.username) }
         (state.retro as? RaAccountState.SignedOut)?.username?.let(::add)
     }
@@ -163,6 +157,7 @@ object ProblemReport {
     }
 
     private val PATTERNS = listOf(
+        Regex("""(?i)\bLumenSteam:.*"""),
         Regex("""(?i)\bpin\W{0,3}\d+"""),
         // a labelled secret or network name, whatever its value looks like: "key=…", "token: …", "Bearer …", "SSID …"
         Regex("""(?i)\b(api[_ -]?key|key|token|access_token|refresh_token|webapi_token|steamLoginSecure|steamRefresh_steam|cookie|nonce|sessionid|secret|password|passwd|bearer|authorization|ssid|bssid)\b\s*[:=]?\s*\S+"""),

@@ -13,12 +13,10 @@ import androidx.compose.ui.test.onRoot
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.UiSize
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeShell
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -72,11 +70,11 @@ class AchievementsPageScreenTest {
     private lateinit var router: InputRouter
     private lateinit var controller: ShellController
 
-    private val persona = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:1687950", title = "Persona 5 Royal")
-    private val detroit = fakeGame(2, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:1222140", title = "Detroit: Become Human")
+    private val persona = dev.odinportal.lumen.home.fakes.fakeRom(1, "Persona 5 Royal")
+    private val detroit = dev.odinportal.lumen.home.fakes.fakeRom(2, "Detroit: Become Human")
 
     private fun achievement(name: String, percent: Double, unlocked: Boolean) =
-        GameAchievement(SteamAchievementInfo(name, name, "Words about $name", null, null, false, percent), unlocked, 0L)
+        GameAchievement(AchievementInfo(name, name, "Words about $name", null, null, false, percent), unlocked, 0L)
 
     @After
     fun tearDown() {
@@ -86,9 +84,12 @@ class AchievementsPageScreenTest {
 
     private fun start(achievements: suspend (Int) -> GameAchievements, large: Boolean, destination: Destination) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = achievements
-        val shell = FakeShell(games = listOf(persona, detroit), scope = scope, steam = steam)
+        val retro = dev.odinportal.lumen.home.fakes.FakeRetroAchievements(dev.odinportal.lumen.core.retro.RaAccountState.SignedIn("p"))
+        retro.progressFor = { rom, _ ->
+            val id = if (rom.libraryId == persona.id) 1687950 else 1222140
+            dev.odinportal.lumen.core.retro.RaResult(id, rom.title, dev.odinportal.lumen.core.retro.RaMatch.HASH, achievements(id))
+        }
+        val shell = FakeShell(games = listOf(persona, detroit), scope = scope, retro = retro)
         if (large) shell.settings.state.value = shell.settings.state.value.copy(uiSize = UiSize.LARGE, textSize = TextSize.P150)
         shell.preferences.setHomeMode(HomeMode.SHELF)
         controller = ShellController(shell.deps, startWithOnboarding = false)

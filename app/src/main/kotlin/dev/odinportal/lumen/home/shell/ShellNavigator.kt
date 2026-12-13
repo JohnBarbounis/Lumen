@@ -18,20 +18,11 @@ sealed interface Destination {
     /** Entering the optional SteamGridDB key, from Settings > Artwork. */
     data object SteamGridDbKey : Destination
 
-    /** Entering the player's own Steam Web API key, from Settings > Games under the Steam account. */
-    data object SteamWebApiKey : Destination
-
     /** Entering the artwork server (SteamGridDB proxy) address, from Settings > Look > Art. */
     data object ArtworkServer : Destination
 
     /** The RetroAchievements username and Web API key, from Settings > Games. */
     data object RetroAchievementsSignIn : Destination
-
-    /** The Steam QR sign-in, from Settings > Library or the GameNative tab. */
-    data object SteamSignIn : Destination
-
-    /** The Steam QR sign-in for the signed-in profile only; the others keep the shared account (#22). */
-    data object SteamProfileSignIn : Destination
 
     /** PC streaming (Settings > Game sources): the Sunshine or Apollo host, its sync and adding Steam games to it. */
     data object PcStreaming : Destination

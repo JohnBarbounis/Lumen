@@ -42,7 +42,6 @@ import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.steamCopyKey
 import dev.odinportal.lumen.core.library.InstallState
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.media.SongGame
@@ -419,7 +418,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val romsFolder by deps.libraryActions.romsFolder.collectAsStateWithLifecycle()
     // an ES-DE ROMs folder on storage, offered when the ROMs have no folder yet
     val romsFound by produceState<String?>(null, romsFolder) { value = if (romsFolder == null) deps.libraryActions.suggestedRomsFolder() else null }
-    val steamAccount by deps.steam.state.collectAsStateWithLifecycle()
     val downloads by deps.mediaStorage.downloads.collectAsStateWithLifecycle()
     var installed by remember { mutableStateOf(deps.sourceApps.installedSources()) }
     OnResume { installed = deps.sourceApps.installedSources() }
@@ -533,7 +531,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val heldMoves = remember { ArrayList<InputAction>() }
     var contentFocusPending by remember { mutableStateOf(false) }
 
-    val steamSignedIn = steamAccount is SteamAccountState.SignedIn
     val pcState by deps.pcHosts.state.collectAsStateWithLifecycle()
     val pcFound by deps.pcHosts.found.collectAsStateWithLifecycle()
     // the empty Moonlight tab with no PC set up searches the network for one while it is the screen shown
@@ -546,7 +543,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         filterEmptyAction(filter)
     } else {
         when (tab) {
-            is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder, romsFolder, romsFound), steamSignedIn, pcState, pcFound)
+            is SourceTab -> emptySourceAction(tab, controller, installed, SourceFolders(gameNativeFolder, droidDeckFolder, romsFolder, romsFound), pcState, pcFound)
             is PlatformTab -> EmptyAction("No games in ${tab.label} yet", "", null, null)
         }
     }
@@ -1484,7 +1481,7 @@ class EmptyAction(
     val run: (() -> Unit)?,
     val secondaryLabel: String? = null,
     val secondaryRun: (() -> Unit)? = null,
-    /** Shown in place of the title and body: the live Steam sign-in, given the source's badge and the actions to place. */
+    /** Shown in place of the title and body when the source has a custom panel. */
     val panel: (@Composable (badge: @Composable () -> Unit, actions: @Composable () -> Unit) -> Unit)? = null,
     /** The Moonlight tab's PC card, when the panel shows one. */
     val pc: PcCardState? = null,
@@ -1509,34 +1506,18 @@ internal fun droidDeckExportStep(folder: String) =
     "In DroidDeck's Games page, press the sync icon at the top right, then Sync all game files to folder, and pick ${treeFolderLabel(folder)}."
 
 /**
- * A source that reads an export folder (GameNative, DroidDeck), empty. Signed out of Steam: the Steam code first, with the
- * folder as its action. No folder yet: the library folder in one action (GameNative needs none: its app to open). A folder: the step in the source app that fills
- * it, with the app to open, and another folder as the second action.
+ * A source that reads an export folder (GameNative, DroidDeck), empty.
  */
 private fun exportSourceSetup(
     controller: ShellController,
     source: GameSource,
     folder: String?,
-    steamSignedIn: Boolean,
     appInstalled: Boolean,
     exportStep: (String) -> String,
     pickAnother: () -> Unit,
 ): EmptyAction {
     val title = "No ${source.label()} games yet"
-    if (!steamSignedIn) {
-        return EmptyAction(
-            title,
-            "",
-            if (folder == null) "Set up" else "Choose another folder",
-            if (folder == null) openGameSources(controller) else pickAnother,
-            panel = steamQrPanel(controller),
-        )
-    }
     val pkg = controller.deps.sourceApps.packageName(source)?.takeIf { appInstalled }
-    if (folder == null && source == GameSource.GAMENATIVE) {
-        // Lumen finds GameNative's installed games itself (no folder needed): its owned Steam games are simply none yet
-        return if (pkg != null) EmptyAction(title, "", "Open ${source.label()}", { controller.openApp(pkg, source.label()) }) else EmptyAction(title, "", null, null)
-    }
     if (folder == null) return EmptyAction(title, "", "Set up", openGameSources(controller))
     return if (pkg != null) {
         EmptyAction(
@@ -1555,9 +1536,9 @@ private fun exportSourceSetup(
 /**
  * The empty Moonlight tab: Lumen adds the PC's games itself. No PC yet: the PC found on the network (A signs in to it)
  * or, none found yet, PC streaming (searching, or an address). A PC set up with no games yet: what it is doing (adding
- * games, offline, an error) and Sync now. The PC stands beside the words as the Steam code does on the GameNative tab.
+ * games, offline, an error) and Sync now.
  */
-internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found: List<FoundHost>, steamSignedIn: Boolean = true): EmptyAction {
+internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found: List<FoundHost>): EmptyAction {
     val openPcStreaming = { controller.navigate(Destination.PcStreaming) }
     val host = pc.host
     if (host == null) {
@@ -1577,7 +1558,6 @@ internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found:
         )
     }
     val syncNow = { controller.deps.pcHosts.syncNow() }
-    val steam = pc.steam
     return when {
         pc.syncing -> pcHeroAction(
             "Adding games from ${host.name}", "", "PC streaming", openPcStreaming,
@@ -1593,33 +1573,11 @@ internal fun moonlightSetup(controller: ShellController, pc: PcHostState, found:
             secondaryLabel = "PC streaming", secondaryRun = openPcStreaming,
             card = PcCardState(host.name, host.address, lit = true, warning = true),
         )
-        // the PC lists only utilities (Desktop, Sleep…): Lumen adds the player's Steam games to it itself (user,
-        // 2026-12-06: "Sync now" alone did nothing they could see)
-        steam?.running == true -> pcHeroAction(
-            "Adding installed games to ${host.name}", "${steam.done} of ${steam.total}", "PC streaming", openPcStreaming,
-            card = PcCardState(host.name, "Adding games…", lit = true, accent = true),
-        )
-        host.autoAddSteam && steam != null && steam.error == null -> pcHeroAction(
-            "No games on ${host.name} yet", "No installed Steam games to add. Add apps in Sunshine or Apollo, then sync.", "Sync now", syncNow,
-            secondaryLabel = "PC streaming", secondaryRun = openPcStreaming,
-            card = PcCardState(host.name, host.address, lit = true),
-        )
-        // Lumen not signed in to Steam (user, 2026-12-06: the button did nothing): A goes to the sign-in, and the games
-        // are added once Steam has sent them (AppGraph)
-        !steamSignedIn -> pcHeroAction(
-            "No games on ${host.name} yet", "Sign in to Steam and Lumen adds the games installed on ${host.name}.",
-            "Sign in to Steam", {
-                if (!host.autoAddSteam) controller.deps.pcHosts.setAutoAddSteam(true)
-                controller.navigate(Destination.SteamSignIn)
-            },
-            secondaryLabel = "Sync now", secondaryRun = syncNow,
-            card = PcCardState(host.name, host.address, lit = true),
-        )
         else -> pcHeroAction(
             "No games on ${host.name} yet",
-            steam?.error ?: "Lumen can add the Steam games installed on ${host.name}.",
-            "Add installed games", { controller.deps.pcHosts.setAutoAddSteam(true) },
-            secondaryLabel = "Sync now", secondaryRun = syncNow,
+            "Add apps in Sunshine or Apollo, then sync.",
+            "Sync now", syncNow,
+            secondaryLabel = "PC streaming", secondaryRun = openPcStreaming,
             card = PcCardState(host.name, host.address, lit = true),
         )
     }
@@ -1669,15 +1627,11 @@ private fun pcHeroAction(
 /** The one way to set up the library's folders: the Game sources screen. */
 private fun openGameSources(controller: ShellController): () -> Unit = { controller.navigate(Destination.GameSources) }
 
-private fun steamQrPanel(controller: ShellController): @Composable (@Composable () -> Unit, @Composable () -> Unit) -> Unit =
-    { _, actions -> SteamQrInline(controller, actions = actions, hasActions = false) }
-
 private fun emptySourceAction(
     tab: SourceTab,
     controller: ShellController,
     installed: Set<GameSource>,
     folders: SourceFolders,
-    steamSignedIn: Boolean,
     pc: PcHostState,
     pcFound: List<FoundHost>,
 ): EmptyAction? {
@@ -1685,14 +1639,14 @@ private fun emptySourceAction(
         SourceTab.ALL -> EmptyAction("No games yet", "", null, null)
         SourceTab.ANDROID -> EmptyAction("No Android games yet", "", null, null)
         SourceTab.GAMENATIVE -> exportSourceSetup(
-            controller, GameSource.GAMENATIVE, folders.gameNative, steamSignedIn, GameSource.GAMENATIVE in installed,
+            controller, GameSource.GAMENATIVE, folders.gameNative, GameSource.GAMENATIVE in installed,
             ::gameNativeExportStep, controller::pickGameNativeFolder,
         )
         SourceTab.DROIDDECK -> exportSourceSetup(
-            controller, GameSource.DROIDDECK, folders.droidDeck, steamSignedIn, GameSource.DROIDDECK in installed,
+            controller, GameSource.DROIDDECK, folders.droidDeck, GameSource.DROIDDECK in installed,
             ::droidDeckExportStep, controller::pickDroidDeckFolder,
         )
-        SourceTab.MOONLIGHT -> moonlightSetup(controller, pc, pcFound, steamSignedIn)
+        SourceTab.MOONLIGHT -> moonlightSetup(controller, pc, pcFound)
         SourceTab.EMULATION -> when {
             folders.roms != null -> EmptyAction(
                 "No emulator games yet",

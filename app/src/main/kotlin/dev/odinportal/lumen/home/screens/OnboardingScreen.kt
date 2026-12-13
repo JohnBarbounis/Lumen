@@ -53,7 +53,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.retro.RaAccountState
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.launch.DiscordLoginStatus
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
@@ -105,18 +104,15 @@ internal class SetupItem(
  * Selene's setup check (`SetupScreen`), "Let's get Lumen ready": a card per thing Lumen checks, rising in one after
  * another; the panel under them explains the focused card and what A does; a card's status pops to a check when it
  * becomes ready (checked again whenever the screen comes back). On first launch it ends on Continue; from Settings on
- * Done. The Steam card shows only when GameNative is installed, and first focus goes to the first card that needs
- * something.
+ * Done. First focus goes to the first card that needs something.
  */
 @Composable
 fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRun: Boolean = true) {
     val deps = controller.deps
-    val steam by deps.steam.state.collectAsStateWithLifecycle()
     val retro by deps.retro.state.collectAsStateWithLifecycle()
     val discord = deps.discordPresence
     val discordState = discord?.state?.collectAsStateWithLifecycle()?.value
     var installedSources by remember { mutableStateOf(deps.sourceApps.installedSources()) }
-    val gameNative = GameSource.GAMENATIVE in installedSources
     val droidDeck = GameSource.DROIDDECK in installedSources
     val libraryFolder by deps.libraryActions.libraryFolder.collectAsStateWithLifecycle()
     val gameNativeFolder by deps.libraryActions.gameNativeFolder.collectAsStateWithLifecycle()
@@ -141,31 +137,14 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
     LaunchedEffect(serviceChecks) { loadingScreenOn = deps.launchCover.isTurnedOn() }
     val folders = StoredFolders(libraryFolder, gameNativeFolder, droidDeckFolder, romsFolder)
     // hidden games count too, as on the Game sources screen and its Settings row
-    val steamSignedIn = steam is SteamAccountState.SignedIn
-    val sources = remember(installedSources, folders, games, hiddenGames, resumes, steamSignedIn, lastRefresh) {
+    val sources = remember(installedSources, folders, games, hiddenGames, resumes, lastRefresh) {
         gameSourcesStatus(
             installedSources, folders, deps.libraryActions::hasAccess, games + hiddenGames, romsFound = null,
-            steamSignedIn = steamSignedIn, droidDeckProblem = droidDeckFolderProblem(lastRefresh),
+            droidDeckProblem = droidDeckFolderProblem(lastRefresh),
         )
     }
 
     val items = buildList {
-        if (gameNative) {
-            add(
-                SetupItem(
-                    key = "steam",
-                    title = "Steam library",
-                    icon = SetupIcon.STEAM,
-                    about = "Every game you own on Steam shows in the GameNative tab, installed or not.",
-                    ready = steam is SteamAccountState.SignedIn,
-                    optional = false,
-                    readyWord = "Signed in",
-                    missingWord = "Not signed in",
-                    action = "Sign in",
-                    run = { controller.navigate(Destination.SteamSignIn) },
-                ),
-            )
-        }
         add(
             SetupItem(
                 key = "folders",
@@ -173,10 +152,9 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                 icon = SetupIcon.FOLDER,
                 about = "Reads the games GameNative, DroidDeck and your ROMs folder hold.",
                 ready = sources.working,
-                // DroidDeck says which games are installed only through its folder; Lumen finds GameNative's itself
-                optional = !droidDeck,
+                optional = !droidDeck && GameSource.GAMENATIVE !in installedSources,
                 readyWord = "Set",
-                missingWord = if (droidDeck) "Not set" else "Optional",
+                missingWord = if (droidDeck || GameSource.GAMENATIVE in installedSources) "Not set" else "Optional",
                 action = "Set up",
                 run = { controller.navigate(Destination.GameSources) },
             ),

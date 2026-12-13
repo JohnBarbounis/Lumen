@@ -56,7 +56,6 @@ import dev.odinportal.lumen.home.screens.SettingsScreen
 import dev.odinportal.lumen.home.screens.SteamGridDbKeyScreen
 import dev.odinportal.lumen.home.screens.GameSourcesScreen
 import dev.odinportal.lumen.home.screens.ArtworkServerScreen
-import dev.odinportal.lumen.home.screens.SteamSignInScreen
 import dev.odinportal.lumen.home.screens.ViewerScreen
 import dev.odinportal.lumen.home.sound.LocalUiSound
 import dev.odinportal.lumen.home.sound.UiSound
@@ -256,11 +255,8 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 is Destination.Viewer -> ViewerScreen(controller, entry, destination.gameId, destination.index)
                 Destination.Settings -> SettingsScreen(controller, entry)
                 Destination.SteamGridDbKey -> SteamGridDbKeyScreen(controller, entry)
-                Destination.SteamWebApiKey -> dev.odinportal.lumen.home.screens.SteamWebApiKeyScreen(controller, entry)
                 Destination.ArtworkServer -> ArtworkServerScreen(controller, entry)
                 Destination.RetroAchievementsSignIn -> dev.odinportal.lumen.home.screens.RetroAchievementsSignInScreen(controller, entry)
-                Destination.SteamSignIn -> SteamSignInScreen(controller, entry)
-                Destination.SteamProfileSignIn -> SteamSignInScreen(controller, entry, forProfile = true)
                 is Destination.NotInstalled -> NotInstalledScreen(controller, entry, destination.gameId)
                 is Destination.GameOptions -> GameOptionsScreen(controller, entry, destination.gameId, playWith = destination.playWith, playOn = destination.playOn)
                 is Destination.Achievements -> AchievementsScreen(controller, entry, destination.gameId)

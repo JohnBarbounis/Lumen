@@ -42,8 +42,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
@@ -65,11 +63,11 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** One tile of the avatar grid: null [avatar] is "use your own picture"; [kept] pictures can be removed with X. */
-private data class AvatarChoice(val avatar: String?, val kept: Boolean = false, val steam: Boolean = false)
+private data class AvatarChoice(val avatar: String?, val kept: Boolean = false)
 
 /**
- * Selene's avatar step (`ProfileSteps.AvatarStep`): "+" for your own picture first, then pictures added before, the Steam
- * avatar (the moving one when the account has it), then the built-in ones, ten to a row in a window that glides. A on a
+ * Selene's avatar step (`ProfileSteps.AvatarStep`): "+" for your own picture first, then pictures added before and
+ * the built-in ones, ten to a row in a window that glides. A on a
  * picture uses it and goes on to the look; A on "+" opens the picker: a GIF is kept whole (it keeps moving), a still is
  * framed first. X removes a picture someone added (asked first; not while a profile uses it).
  */
@@ -78,17 +76,12 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
     val avatars = controller.deps.avatars
     val manager = controller.profiles
     val profile = manager.profile(profileId)
-    val steamAccount by controller.deps.steam.state.collectAsStateWithLifecycle()
-    val steamId = (steamAccount as? SteamAccountState.SignedIn)?.steamId
     val choices = remember { mutableStateListOf<AvatarChoice>() }
     var index by remember { mutableIntStateOf(0) }
-    // the player has moved: a Steam avatar arriving late keeps the focus on their picture
-    var moved by remember { mutableStateOf(false) }
     var framing by remember { mutableStateOf<FramingPicture?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(steamId) {
-        // what's on the device first; the Steam avatar (read from the web) joins when it comes
+    LaunchedEffect(profileId) {
         val (kept, builtIn) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { avatars.kept() to avatars.builtIn() }
         val list = buildList {
             add(AvatarChoice(null))
@@ -99,17 +92,6 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
         choices.addAll(list)
         val current = list.indexOfFirst { it.avatar != null && it.avatar == profile?.avatar }
         index = if (current >= 0) current else minOf(1, list.lastIndex)
-        val steam = steamId?.let {
-            try {
-                avatars.steam(it)
-            } catch (e: java.io.IOException) {
-                null
-            }
-        } ?: return@LaunchedEffect
-        val at = 1 + kept.size
-        choices.add(at, AvatarChoice(steam, steam = true))
-        // the Steam one leads when nothing was picked before (Selene's start), else the focus stays on the same picture
-        if (current < 0 && !moved) index = at else if (index >= at) index++
     }
 
     fun use(avatar: String) {
@@ -210,7 +192,6 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
         when (action) {
             InputAction.LEFT, InputAction.RIGHT, InputAction.UP, InputAction.DOWN -> {
                 avatarGridMove(index, choices.size, AVATAR_COLUMNS, action)?.let {
-                    moved = true
                     index = it
                     controller.sounds.play(UiSound.MOVE)
                 }
@@ -221,8 +202,6 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
                 val avatar = choice.avatar
                 when {
                     avatar == null -> pickOwn()
-                    // a Steam avatar is copied, so it stays the same when the account changes it
-                    choice.steam -> withPicture { use(avatars.keep(avatar)) }
                     else -> use(avatar)
                 }
             }
@@ -256,7 +235,6 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
                 Lumen.typography.screenTitle.copy(fontSize = scale.sp(40f * k)),
             )
             AvatarGrid(choices, index, k, Modifier.padding(top = (60f * k).su)) {
-                moved = true
                 index = it
             }
         }
@@ -327,15 +305,6 @@ private fun AvatarGrid(choices: List<AvatarChoice>, focused: Int, k: Float, modi
                         }
                     } else {
                         ArtImage(avatarModel(avatar), Modifier.fillMaxSize(), decodeWidth = 192, decodeHeight = 192)
-                    }
-                }
-                if (choice.steam) {
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).padding(end = (10f * k).su, bottom = (10f * k).su)
-                            .size((26f * k).su).background(colors.scrimAt(0.85f), androidx.compose.foundation.shape.CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LumenIconImage(LumenIcon.PERSON, colors.ink, Modifier.size((16f * k).su))
                     }
                 }
             }

@@ -1,8 +1,8 @@
 package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.core.session.SessionFacts
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,7 +14,7 @@ class ActivityPanelTest {
         "g1",
         1,
         "Game",
-        List(total) { GameAchievement(SteamAchievementInfo("a$it", "a$it", "", null, null, false, 50.0), it < unlocked, 0L) },
+        List(total) { GameAchievement(AchievementInfo("a$it", "a$it", "", null, null, false, 50.0), it < unlocked, 0L) },
     )
 
     @Test

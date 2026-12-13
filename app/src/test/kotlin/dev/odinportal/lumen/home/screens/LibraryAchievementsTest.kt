@@ -7,12 +7,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeShell
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.HomeMode
@@ -43,10 +41,10 @@ class LibraryAchievementsTest {
     private var scope: CoroutineScope? = null
     private lateinit var router: InputRouter
 
-    private val steamGame = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620", title = "A Steam game")
+    private val rom = dev.odinportal.lumen.home.fakes.fakeRom(1, "A ROM")
 
     private fun achievement(name: String, unlocked: Boolean) =
-        GameAchievement(SteamAchievementInfo(name, name, "", null, null, false, 50.0), unlocked, 0L)
+        GameAchievement(AchievementInfo(name, name, "", null, null, false, 50.0), unlocked, 0L)
 
     private fun set(gameId: String, unlocked: Int, total: Int) =
         AchievementSet(gameId, 1, "t", List(total) { achievement("a$it", it < unlocked) })
@@ -57,9 +55,9 @@ class LibraryAchievementsTest {
         scope?.cancel()
     }
 
-    private fun start(steam: FakeSteamAccount) {
+    private fun start(retro: dev.odinportal.lumen.home.fakes.FakeRetroAchievements) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
-        val shell = FakeShell(games = listOf(steamGame, fakeGame(2)), scope = scope, steam = steam)
+        val shell = FakeShell(games = listOf(rom, fakeGame(2)), scope = scope, retro = retro)
         shell.preferences.setHomeMode(HomeMode.SHELF)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -99,11 +97,10 @@ class LibraryAchievementsTest {
     }
 
     @Test
-    fun aSteamGameShowsItsAchievementsAndAGameWithoutNone() {
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = { GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null) }
-        start(steam)
-        compose.onNodeWithTag("cover:${steamGame.id}").assertIsFocused()
+    fun aRomShowsItsAchievementsAndAGameWithoutNone() {
+        val set = GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null)
+        start(dev.odinportal.lumen.home.fakes.fakeRetroWith(rom, set))
+        compose.onNodeWithTag("cover:${rom.id}").assertIsFocused()
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertExists()
         compose.onNodeWithText("ACHIEVEMENTS").assertExists()
         compose.onNodeWithText(" / 2").assertExists()
@@ -117,7 +114,7 @@ class LibraryAchievementsTest {
 
     @Test
     fun signedOutThereIsNoBlock() {
-        start(FakeSteamAccount())
+        start(dev.odinportal.lumen.home.fakes.FakeRetroAchievements())
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertDoesNotExist()
     }
 }

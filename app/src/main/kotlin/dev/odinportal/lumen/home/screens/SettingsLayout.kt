@@ -46,7 +46,6 @@ class SettingsSection(val title: String?, val keys: List<String>)
 /** Where every Lumen setting lives: its group, and the section within it. A row not listed here goes under Advanced > More. */
 val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.ACCOUNTS to listOf(
-        SettingsSection("Steam", listOf(SettingsKeys.STEAM_ACCOUNT, SettingsKeys.STEAM_PROFILE_ACCOUNT, SettingsKeys.STEAM_FAMILY, SettingsKeys.STEAM_WEB_API_KEY, SettingsKeys.STEAM_WEB_API_KEY_REMOVE, SettingsKeys.STEAM_AUTO_SYNC, SettingsKeys.STEAM_SIGN_OUT)),
         SettingsSection("RetroAchievements", listOf(SettingsKeys.RA_ACCOUNT, SettingsKeys.RA_SIGN_OUT)),
         SettingsSection("Discord", listOf(SettingsKeys.DISCORD_ACCOUNT, SettingsKeys.DISCORD_PRESENCE, SettingsKeys.DISCORD_SIGN_OUT)),
     ),

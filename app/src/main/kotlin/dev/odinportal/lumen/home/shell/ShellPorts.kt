@@ -664,8 +664,8 @@ object NoGameDownloads : GameDownloads {
 data class FramingPicture(val path: String, val width: Int, val height: Int)
 
 /**
- * Selene's avatars (`Profiles`, `AnimatedAvatar`): the built-in pictures, the Steam account's own (its animated one when
- * it has it), pictures someone added (kept as copies) and the system's image picker. An avatar is `avatars/<file>` for a
+ * Selene's avatars (`Profiles`, `AnimatedAvatar`): built-in pictures, added pictures and the system's image picker.
+ * An avatar is `avatars/<file>` for a
  * built-in one, else the path of a kept copy.
  */
 interface AvatarPictures {
@@ -675,16 +675,13 @@ interface AvatarPictures {
     /** Pictures someone added, newest first. */
     fun kept(): List<String>
 
-    /** The Steam account's avatar, saved (read from its public profile at most once a day); null without one. */
-    suspend fun steam(steamId: String): String?
-
     /** Opens the system's image picker; [onPicked] gets the picture unless it's cancelled. False when none could open. */
     fun pick(onPicked: (String) -> Unit): Boolean
 
     /** Whether the picture at [uri] is a GIF (kept whole, so it keeps moving). */
     suspend fun isGif(uri: String): Boolean
 
-    /** Keeps a copy of [source] (a picked GIF, or the Steam avatar) as an added picture; its path. */
+    /** Keeps a copy of [source] as an added picture; its path. */
     suspend fun keep(source: String): String
 
     /** The picked still at [uri], upright and scaled down, for framing; null when it can't be read. */
@@ -700,7 +697,6 @@ interface AvatarPictures {
 object NoAvatarPictures : AvatarPictures {
     override fun builtIn(): List<String> = emptyList()
     override fun kept(): List<String> = emptyList()
-    override suspend fun steam(steamId: String): String? = null
     override fun pick(onPicked: (String) -> Unit): Boolean = false
     override suspend fun isGif(uri: String): Boolean = false
     override suspend fun keep(source: String): String = error("No avatar storage in this build")

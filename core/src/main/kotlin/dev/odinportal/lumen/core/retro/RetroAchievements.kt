@@ -10,7 +10,6 @@ import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.metadata.CredentialStore
 import dev.odinportal.lumen.core.metadata.RetroAchievementsKeys
-import dev.odinportal.lumen.core.steam.GameAchievements
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

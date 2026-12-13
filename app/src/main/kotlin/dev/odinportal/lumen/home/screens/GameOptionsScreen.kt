@@ -409,7 +409,7 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
             controller.openPulse()
         })
     }
-    if (achievementAppIdOf(game.id) != null || dev.odinportal.lumen.core.retro.RomRef.of(game) != null) {
+    if (dev.odinportal.lumen.core.retro.RomRef.of(game) != null) {
         add(GameOption("Achievements", null, LumenIcon.ACHIEVEMENTS, opens = true) {
             controller.navigate(Destination.Achievements(game.id))
         })

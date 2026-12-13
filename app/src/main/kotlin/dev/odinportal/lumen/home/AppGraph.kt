@@ -1,7 +1,6 @@
 package dev.odinportal.lumen.home
 
 import android.app.Application
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import dev.odinportal.lumen.core.capability.AndroidCapabilityProbe
@@ -12,11 +11,6 @@ import dev.odinportal.lumen.core.metadata.AndroidKeystoreCipher
 import dev.odinportal.lumen.core.metadata.DataStoreSealedStorage
 import dev.odinportal.lumen.core.metadata.SteamMetadataRepository
 import dev.odinportal.lumen.core.recovery.CrashGuard
-import dev.odinportal.lumen.core.steam.FileOwnedGamesCache
-import dev.odinportal.lumen.core.steam.SteamAccountManager
-import dev.odinportal.lumen.core.steam.SteamClient
-import dev.odinportal.lumen.core.steam.SteamTokenStore
-import dev.odinportal.lumen.core.steam.UrlConnectionSteamHttp
 import java.io.File
 import dev.odinportal.lumen.core.music.GameSongStore
 import dev.odinportal.lumen.core.session.RoomSessionTracker
@@ -64,7 +58,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import org.json.JSONException
 import java.io.IOException
-import dev.odinportal.lumen.core.steam.SteamAccountState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -83,9 +76,8 @@ class AppGraph(private val app: Application) {
     val libraryRepository: AndroidLibraryRepository by lazy {
         AndroidLibraryRepository(
             app, database, backgroundScope,
-            ownedSteamGames = { steamAccount.ownedGames() },
+            ownedSteamGames = { dev.odinportal.lumen.core.steam.FileOwnedGamesCache(File(app.noBackupFilesDir, "steam_owned_games.json")).read()?.games },
             gameNativeInstalls = { gameNativeInstalls.evidence() },
-            familySteamGames = { steamAccount.familyGamesNow() },
             serverGames = { local -> romm.discover(local) },
         ).also { repo ->
             repo.pcHostSync = { pcHosts.syncLocked() }
@@ -110,7 +102,6 @@ class AppGraph(private val app: Application) {
             gameNativeInstalls,
             games = { libraryRepository.games.value + libraryRepository.hiddenGames.value },
             scope = backgroundScope,
-            familyGames = { steamAccount.familyGamesNow().map { dev.odinportal.lumen.home.launch.GnCandidate(it.appId, it.name) } },
         )
     }
 
@@ -120,39 +111,9 @@ class AppGraph(private val app: Application) {
             store = dev.odinportal.lumen.core.pchost.PcHostStore(AndroidKeystoreCipher(), DataStoreSealedStorage(app)),
             http = dev.odinportal.lumen.core.pchost.LanHostHttp(),
             library = libraryRepository,
-            installedSteamGames = { steamAccount.installedGamesOn(it) },
             scope = backgroundScope,
             discovery = dev.odinportal.lumen.core.pchost.NsdHostDiscovery(app),
-        ).also { hosts ->
-            // signed in to Steam and its games in: an empty PC gets them without another press (user, 2026-12-06)
-            backgroundScope.launch {
-                steamAccount.state
-                    .map { (it as? SteamAccountState.SignedIn)?.let { s -> s.steamId to (s.gameCount != null) } }
-                    .distinctUntilChanged()
-                    .collect { if (it?.second == true) hosts.onSteamGamesReady() }
-            }
-        }
-    }
-    /** The device's shared Steam account, and a profile's own one when it signed in for itself (#22). */
-    val steamAccount: dev.odinportal.lumen.core.steam.ProfileSteamAccounts by lazy {
-        val client = SteamClient(UrlConnectionSteamHttp(SteamMetadataRepository.userAgent(app)))
-        fun account(storage: dev.odinportal.lumen.core.metadata.SealedStorage, gamesFile: String) = SteamAccountManager(
-            client = client,
-            tokens = SteamTokenStore(AndroidKeystoreCipher(SteamTokenStore.KEY_ALIAS), storage),
-            cache = FileOwnedGamesCache(File(app.noBackupFilesDir, gamesFile)),
-            scope = backgroundScope,
-            deviceName = "Lumen (${Build.MODEL})",
-            onLibraryChanged = { libraryRepository.requestRefresh() },
-            keys = dev.odinportal.lumen.core.metadata.CredentialStore(AndroidKeystoreCipher(), storage),
         )
-        dev.odinportal.lumen.core.steam.ProfileSteamAccounts(
-            shared = account(DataStoreSealedStorage(app), "steam_owned_games.json"),
-            scope = backgroundScope,
-            initialProfile = SharedPrefsProfileStore(app).read().activeId,
-            onAccountChanged = { libraryRepository.requestRefresh() },
-        ) { id ->
-            account(dev.odinportal.lumen.core.metadata.PrefixedSealedStorage(DataStoreSealedStorage(app), "profile.$id."), "steam_owned_games_$id.json")
-        }
     }
     /** RetroAchievements for ROMs: the key encrypted like the SteamGridDB key, ROM hashes and game lists cached on disk. */
     val retroAchievements: dev.odinportal.lumen.core.retro.RetroAchievementsManager by lazy {
@@ -282,7 +243,7 @@ class AppGraph(private val app: Application) {
     val libraryActions: AndroidLibraryActions by lazy {
         AndroidLibraryActions(libraryRepository, uiSettingsRepository, mainScope)
     }
-    val avatarPictures: AndroidAvatarPictures by lazy { AndroidAvatarPictures(app, SteamMetadataRepository.userAgent(app)) }
+    val avatarPictures: AndroidAvatarPictures by lazy { AndroidAvatarPictures(app) }
     val mediaDownloads: StateFlow<MediaDownloads?> by lazy {
         uiSettingsRepository.mediaDownloads.stateIn(mainScope, SharingStarted.Eagerly, null)
     }
@@ -301,7 +262,6 @@ class AppGraph(private val app: Application) {
             libraryActions = libraryActions,
             metadata = metadataRepository,
             artworkKeys = artworkKeys,
-            steam = steamAccount,
             mediaStorage = mediaStorage,
             folderPicker = folderPicker,
             picturePicker = picturePicker,

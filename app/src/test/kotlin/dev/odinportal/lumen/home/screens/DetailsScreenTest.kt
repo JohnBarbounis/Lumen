@@ -7,15 +7,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import dev.odinportal.lumen.core.library.GameSource
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
 import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import androidx.compose.ui.test.onNodeWithText
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -47,9 +42,9 @@ class DetailsScreenTest {
 
     private val steamGame = fakeGame(1, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620")
 
-    private fun start(steam: FakeSteamAccount, gameId: String, metadata: Map<String, GameMetadata> = emptyMap()) {
+    private fun start(gameId: String, metadata: Map<String, GameMetadata> = emptyMap()) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val shell = FakeShell(games = listOf(steamGame, fakeGame(2)), scope = scope, steam = steam, metadata = FakeMetadataRepository(metadata))
+        val shell = FakeShell(games = listOf(steamGame, fakeGame(2)), scope = scope, metadata = FakeMetadataRepository(metadata))
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -73,22 +68,17 @@ class DetailsScreenTest {
         compose.waitForIdle()
     }
 
-    private fun achievement(name: String, unlocked: Boolean) =
-        GameAchievement(SteamAchievementInfo(name, name, "", null, null, false, 50.0), unlocked, 0L)
-
     @Test
-    fun yOpensTheGamesAchievementsWhenTheStatShows() {
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        steam.achievementsFor = { GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null) }
-        start(steam, steamGame.id)
-        compose.onNodeWithTag(DetailsKeys.ACHIEVEMENTS_STAT).assertExists()
+    fun steamGamesDoNotShowAchievements() {
+        start(steamGame.id)
+        compose.onNodeWithTag(DetailsKeys.ACHIEVEMENTS_STAT).assertDoesNotExist()
         press(KeyEvent.KEYCODE_BUTTON_Y)
-        assertEquals(Destination.Achievements(steamGame.id), controller.navigator.current.destination)
+        assertEquals(Destination.Details(steamGame.id), controller.navigator.current.destination)
     }
 
     @Test
     fun withoutAchievementsThereIsNoStatAndYDoesNothing() {
-        start(FakeSteamAccount(), "g2")
+        start("g2")
         compose.onNodeWithTag(DetailsKeys.ACHIEVEMENTS_STAT).assertDoesNotExist()
         press(KeyEvent.KEYCODE_BUTTON_Y)
         assertEquals(Destination.Details("g2"), controller.navigator.current.destination)
@@ -98,7 +88,7 @@ class DetailsScreenTest {
     @Test
     fun theScreenshotsBandHasEqualMarginsAndWholeShots() {
         val shots = (1..8).map { "/art/shot$it.jpg" }
-        start(FakeSteamAccount(), "g2", mapOf("g2" to GameMetadata("g2", screenshotUris = shots)))
+        start("g2", mapOf("g2" to GameMetadata("g2", screenshotUris = shots)))
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val drawn = (0 until 8).mapNotNull { i ->
             // unclipped: where the shot really is, not the part the row lets show
@@ -116,7 +106,7 @@ class DetailsScreenTest {
     /** QA 2026-12-05: with no captures band, "Your activity" starts at the left margin like Screenshots, not mid-screen. */
     @Test
     fun yourActivityStartsAtTheLeftMarginWithoutCaptures() {
-        start(FakeSteamAccount(), "g2", mapOf("g2" to GameMetadata("g2", screenshotUris = listOf("/art/shot1.jpg"))))
+        start("g2", mapOf("g2" to GameMetadata("g2", screenshotUris = listOf("/art/shot1.jpg"))))
         val activity = compose.onNodeWithTag(DetailsKeys.ACTIVITY).fetchSemanticsNode().positionInRoot.x
         val screenshots = compose.onNodeWithText("Screenshots").fetchSemanticsNode().positionInRoot.x
         assertEquals(screenshots, activity, 1f)
@@ -132,7 +122,7 @@ class DetailsScreenTest {
 
     @Test
     fun theCriticsAndPlayersScoresShowBesideTheDeveloper() {
-        start(FakeSteamAccount(), "g2", mapOf("g2" to GameMetadata("g2", developer = "Studio", criticScore = 88, communityScore = 71)))
+        start("g2", mapOf("g2" to GameMetadata("g2", developer = "Studio", criticScore = 88, communityScore = 71)))
         compose.onNodeWithText("Studio").assertExists()
         compose.onNodeWithTag("details:score:Critics").assertExists()
         compose.onNodeWithTag("details:score:Players").assertExists()
@@ -142,7 +132,7 @@ class DetailsScreenTest {
 
     @Test
     fun anUnknownScoreHasNoChip() {
-        start(FakeSteamAccount(), "g2", mapOf("g2" to GameMetadata("g2", criticScore = 90)))
+        start("g2", mapOf("g2" to GameMetadata("g2", criticScore = 90)))
         compose.onNodeWithTag("details:score:Critics").assertExists()
         compose.onNodeWithTag("details:score:Players").assertDoesNotExist()
     }

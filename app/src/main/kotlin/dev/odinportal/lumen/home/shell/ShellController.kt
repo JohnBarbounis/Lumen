@@ -30,7 +30,6 @@ import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSettingsRepository
-import dev.odinportal.lumen.core.steam.SteamAccount
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.input.InputSink
 import dev.odinportal.lumen.home.media.CaptureLibrary
@@ -79,8 +78,6 @@ class ShellDependencies(
     val libraryActions: LibraryActions,
     val metadata: MetadataRepository,
     val artworkKeys: ArtworkKeys,
-    /** The optional Steam account; signed out, Lumen works exactly as without it. */
-    val steam: SteamAccount,
     val mediaStorage: MediaStorage,
     val folderPicker: FolderPicker,
     /** One picture from the system picker (Settings > Look > Choose a picture). */
@@ -158,14 +155,7 @@ class ShellDependencies(
     val discordPresence: dev.odinportal.lumen.home.launch.DiscordPresenceController? = null,
 )
 
-/** The Steam sign-in reminder's line: "Sign in by 3 Jun". */
-internal fun steamSignInByNotice(atMillis: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
-    val date = java.time.Instant.ofEpochMilli(atMillis).atZone(zone).toLocalDate()
-    return "Sign in by " + java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH).format(date)
-}
-
-/** A hint shown in the hint bar: a glyph for [action] and its label. */
-/** [hold]: what holding the button does, small under the label (Selene's "Hold: Search"). */
+/** A hint shown in the hint bar: a glyph for [action] and its label; [hold] describes what holding does. */
 data class Hint(val action: InputAction, val label: String, val hold: String? = null)
 
 data class HintSet(val left: List<Hint>, val right: List<Hint>)
@@ -390,23 +380,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         deps.frontSignals.onGameWindowChanged = ::onGameWindowChanged
         // back in the game some other way than Lumen (recents, a notification): Lumen's next return may be its quitting
         deps.frontSignals.onGameShown = { if (!lumenInFront && runningGameId != null) awayInGame = true }
-        // the Steam sign-in runs out in two weeks: said once, gently; the account row keeps saying it
-        deps.scope.launch {
-            kotlinx.coroutines.yield()
-            val soon = deps.steam.state.first { (it as? dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn)?.signInByMillis != null }
-            val at = (soon as dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn).signInByMillis ?: return@launch
-            showNotice("Steam", steamSignInByNotice(at), NoticeKind.INFO)
-        }
-        // #22: the signed-in profile's own Steam account, if it has one; a removed profile's sign-in goes with it
-        deps.scope.launch {
-            var known: Set<String>? = null
-            snapshotFlow { profiles.book }.collect { book ->
-                deps.steam.useProfile(book.activeId)
-                val ids = book.profiles.map { it.id }.toSet()
-                known?.minus(ids)?.forEach { deps.steam.forgetProfile(it) }
-                known = ids
-            }
-        }
         deps.scope.launch { deps.uiSettings.map { it.spotlight.idleScreen }.distinctUntilChanged().collect(deps.idle::setIdleScreenAfter) }
         deps.scope.launch { deps.uiSettings.map { it.buttonGuide }.distinctUntilChanged().collect(deps.idle::setButtonGuide) }
         deps.scope.launch {
@@ -2162,16 +2135,13 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      */
     fun reportProblem(changedSettings: Set<String>) {
         val source = deps.problemReport
-        val signedIn = deps.steam.state.value as? dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn
         val state = dev.odinportal.lumen.home.report.ProblemReportState(
             settings = deps.uiSettings.value,
             changedSettings = changedSettings,
             games = deps.library.games.value,
             hiddenGames = deps.libraryActions.hiddenGames.value.size,
-            steam = deps.steam.state.value,
             retro = deps.retro.state.value,
             steamGridDbKey = deps.artworkKeys.steamGridDbKey.value,
-            steamWebApiKey = deps.steam.webApiKey.value,
             customArtServer = deps.artworkKeys.artServer.value != null,
             downloadAlerts = deps.gameDownloads.hasAccess(),
             shizuku = deps.privileged.state.value,
@@ -2179,8 +2149,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             usageAccess = deps.systemActions.hasUsageAccess(),
             lumenIsHome = deps.homeAlias.isHome(),
             privateValues = profiles.book.profiles.map { it.name } +
-                deps.libraryActions.hiddenGames.value.map { it.title } +
-                listOfNotNull(signedIn?.accountName, signedIn?.steamId),
+                deps.libraryActions.hiddenGames.value.map { it.title },
         )
         val report = dev.odinportal.lumen.home.report.ProblemReport.build(source.environment(), state, source.recentLog(), source.lastCrash())
         deps.systemActions.copyToClipboard("Lumen problem report", report)
@@ -2417,11 +2386,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
-    fun signOutOfSteam() {
-        sounds.play(UiSound.CONFIRM)
-        runLibraryAction("Couldn't sign out of Steam") { deps.steam.signOut() }
-    }
-
     fun signOutOfRetroAchievements() {
         sounds.play(UiSound.CONFIRM)
         runLibraryAction("Couldn't sign out of RetroAchievements") {
@@ -2457,11 +2421,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             sounds.play(if (error == null) UiSound.SUCCESS else UiSound.ALERT)
             onResult(error)
         }
-    }
-
-    fun reloadSteamGames() {
-        sounds.play(UiSound.CONFIRM)
-        deps.steam.syncOwnedGames(force = true)
     }
 
     private var gameNativeScanCheck: Job? = null
@@ -2525,12 +2484,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
-    /**
-     * Rescans every source and recovers art whose files are gone; a signed-in Steam account also fetches its owned games
-     * when the list is old (unless Settings > Users and Accounts > Update games automatically is off).
-     */
+    /** Rescans every source and recovers art whose files are gone. */
     fun refreshLibrary() {
-        if (deps.uiSettings.value.steamAutoSync) deps.steam.syncOwnedGames(force = false)
         if (refreshJob?.isActive == true) return
         refreshJob = deps.scope.launch {
             try {
@@ -2874,27 +2829,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             } else {
                 sounds.play(UiSound.CONFIRM)
             }
-            onResult(true)
-        }
-    }
-
-    /**
-     * Saves the player's own Steam Web API key, or removes it with null, then reports success to [onResult]. The owned
-     * games are fetched again with it, and the achievements hub reads every game again when next opened.
-     */
-    fun setSteamWebApiKey(key: String?, onResult: (Boolean) -> Unit = {}) {
-        deps.scope.launch {
-            try {
-                deps.steam.setWebApiKey(key)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                showNotice(if (key == null) "Couldn't remove the key" else "Couldn't save the key", "")
-                onResult(false)
-                return@launch
-            }
-            achievementsHub.forget()
-            sounds.play(if (key != null) UiSound.SUCCESS else UiSound.CONFIRM)
             onResult(true)
         }
     }

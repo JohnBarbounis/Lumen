@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2
+
+- Removed Steam sign-in and Steam achievements. RetroAchievements remains available for supported games.
+- Removed Steam account credential handling. Previously saved encrypted credentials are left on the device.
+
 ## 3.0.1
 
 - Open the menu on Apps, with Settings to its left and Achievements to its right.
@@ -7,7 +12,7 @@
 ## 3.0.0
 
 - **Simpler look:** Vantablack is the sole theme; removed selectable themes, wallpapers, parallax and trailer playback/audio.
-- **Achievements:** ROMs use RetroAchievements, while Steam achievements are limited to Steam games.
+- **Achievements:** RetroAchievements is available for supported games.
 - **Smaller menu:** centered Apps, Settings and Achievements; removed Activity, Sound and Captures shortcuts.
 - **Per-game music:** disabled and removed its setting.
 - **Updates:** manually check for releases in Settings > System.

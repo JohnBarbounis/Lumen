@@ -92,29 +92,4 @@ class SecurityHardeningTest {
         }
     }
 
-    @Test
-    fun `a Steam id that isn't digits never reaches a file name or the network`() = kotlinx.coroutines.test.runTest {
-        val avatars = AndroidAvatarPictures(context, "Lumen test")
-        assertNull(avatars.steam("../../shared_prefs/x"))
-        assertNull(avatars.steam("7656@evil.example"))
-        assertNull(avatars.steam(""))
-    }
-
-    @Test
-    fun `the Steam avatar page and picture are size capped`() {
-        assertEquals(3, AndroidAvatarPictures.readCapped(ByteArrayInputStream(ByteArray(3)), 3).size)
-        try {
-            AndroidAvatarPictures.readCapped(ByteArrayInputStream(ByteArray(4)), 3)
-            fail("an oversized page was read")
-        } catch (_: IOException) {
-        }
-        val out = ByteArrayOutputStream()
-        AndroidAvatarPictures.copyCapped(ByteArrayInputStream(ByteArray(10)), out, 10)
-        assertEquals(10, out.size())
-        try {
-            AndroidAvatarPictures.copyCapped(ByteArrayInputStream(ByteArray(11)), ByteArrayOutputStream(), 10)
-            fail("an oversized picture was saved")
-        } catch (_: IOException) {
-        }
-    }
 }

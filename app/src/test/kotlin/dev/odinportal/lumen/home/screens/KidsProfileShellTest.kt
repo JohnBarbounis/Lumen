@@ -148,7 +148,6 @@ class KidsProfileShellTest {
             controller.navigator.popToRoot()
             controller.navigate(Destination.Store)
             controller.navigate(Destination.News)
-            controller.navigate(Destination.SteamSignIn)
             controller.navigate(Destination.Apps)
         }
         compose.waitForIdle()

@@ -11,15 +11,13 @@ import androidx.test.core.app.ApplicationProvider
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.core.settings.LibrarySettings
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
-import dev.odinportal.lumen.core.steam.SteamAchievementInfo
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
+import dev.odinportal.lumen.core.retro.AchievementInfo
 import dev.odinportal.lumen.home.SharedPrefsShellPreferences
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
-import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.HOME_START_LAST_USED
@@ -69,11 +67,12 @@ class HomeStartAndLibrarySettingsTest {
 
     private fun start(
         mode: HomeMode = HomeMode.SHELF,
-        steam: FakeSteamAccount = FakeSteamAccount(),
+        testGames: List<dev.odinportal.lumen.core.library.GameEntry> = games,
+        retro: dev.odinportal.lumen.home.fakes.FakeRetroAchievements = dev.odinportal.lumen.home.fakes.FakeRetroAchievements(),
         metadata: FakeMetadataRepository = FakeMetadataRepository(),
         before: (FakeShell) -> Unit = {},
     ) {
-        shell = FakeShell(games = games, scope = scope, sourceApps = FakeSourceApps(emptySet()), steam = steam, metadata = metadata)
+        shell = FakeShell(games = testGames, scope = scope, sourceApps = FakeSourceApps(emptySet()), retro = retro, metadata = metadata)
         shell.preferences.setHomeMode(mode)
         before(shell)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
@@ -160,10 +159,10 @@ class HomeStartAndLibrarySettingsTest {
 
     @Test
     fun achievementsShowUnlessLibraryTurnsThemOff() {
-        val steam = FakeSteamAccount(SteamAccountState.SignedIn("p", "1", 1))
-        val info = SteamAchievementInfo("a", "a", "", null, null, false, 50.0)
-        steam.achievementsFor = { GameAchievements(listOf(GameAchievement(info, true, 0L)), playerKnown = true, playerError = null) }
-        start(steam = steam)
+        val rom = dev.odinportal.lumen.home.fakes.fakeRom(1)
+        val info = AchievementInfo("a", "a", "", null, null, false, 50.0)
+        val set = GameAchievements(listOf(GameAchievement(info, true, 0L)), playerKnown = true, playerError = null)
+        start(testGames = listOf(rom, fakeGame(2)), retro = dev.odinportal.lumen.home.fakes.fakeRetroWith(rom, set))
         // the achievements load in the background
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(LIBRARY_ACHIEVEMENTS_TAG).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnUiThread { shell.settings.state.value = shell.settings.state.value.copy(library = LibrarySettings(achievements = false)) }

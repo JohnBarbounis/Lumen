@@ -383,7 +383,6 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     if (a.speed != ad.speed) add(ArtBookSettingsKeys.SPEED)
     if (a.sources != ad.sources) add(ArtBookSettingsKeys.SOURCES)
     if (a.systems != ad.systems) add(ArtBookSettingsKeys.SYSTEMS)
-    if (settings.steamAutoSync != ui.steamAutoSync) add(SettingsKeys.STEAM_AUTO_SYNC)
     if (settings.storeHideOwned != ui.storeHideOwned) add(SettingsKeys.STORE_HIDE_OWNED)
     if (settings.hideNotInstalled != ui.hideNotInstalled) add(SettingsKeys.HIDE_NOT_INSTALLED)
     if (settings.secondScreen != ui.secondScreen) add(SettingsKeys.SECOND_SCREEN)

@@ -68,9 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.GameAchievements
-import dev.odinportal.lumen.core.steam.SteamAccountState
+import dev.odinportal.lumen.core.retro.GameAchievement
+import dev.odinportal.lumen.core.retro.GameAchievements
 import dev.odinportal.lumen.core.retro.RaAccountState
 import dev.odinportal.lumen.core.retro.RaMatch
 import dev.odinportal.lumen.core.retro.RetroAchievementsApi
@@ -89,7 +88,6 @@ import dev.odinportal.lumen.home.ui.LumenTabs
 import dev.odinportal.lumen.home.ui.ArtImage
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LText
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -102,9 +100,6 @@ fun steamAppIdOf(gameId: String): Int? {
     if (parts[0] != "gamenative" && parts[0] != "droiddeck") return null
     return parts[2].toIntOrNull()
 }
-
-/** Achievement data must belong to this Steam game, not a title matched for artwork. */
-fun achievementAppIdOf(gameId: String): Int? = steamAppIdOf(gameId)
 
 /** Selene's trophy grades: the game's own, else from how rare it is (under 5 %: gold, under 25 %: silver). */
 enum class TrophyGrade(val label: String, val color: Color) {
@@ -143,24 +138,20 @@ private sealed interface AchievementsLoad {
 /**
  * Selene's achievements screen (`AchievementsScreen`), a console's trophy list: the logo, the share unlocked with its
  * bar and the trophies by grade at the right, the latest unlocks in a row, then the list. L1/R1: all, unlocked,
- * locked. Y: the order. A: one achievement large. X: a hidden one's words. B: back. Steam's own achievement data.
+ * locked. Y: the order. A: one achievement large. X: a hidden one's words. B: back.
  */
 @Composable
 fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameId: String) {
     val deps = controller.deps
     val games by deps.library.games.collectAsStateWithLifecycle()
     val metadata by deps.metadata.all.collectAsStateWithLifecycle()
-    val account by deps.steam.state.collectAsStateWithLifecycle()
     val game = games.firstOrNull { it.id == gameId }?.let { GameView(it, metadata[it.id]) }
-    val appId = achievementAppIdOf(gameId)
-    // a ROM: RetroAchievements' achievements instead of Steam's
     val rom = remember(games, gameId) { games.firstOrNull { it.id == gameId }?.let(RomRef::of) }
     val raAccount by deps.retro.state.collectAsStateWithLifecycle()
     val raSignedIn = raAccount is RaAccountState.SignedIn
     var raMatch by remember { mutableStateOf<RaMatch?>(null) }
 
-    val seen = deps.achievementsSeen
-    var load by remember { mutableStateOf<AchievementsLoad>(if (appId == null && rom == null) AchievementsLoad.NotSteam else AchievementsLoad.Loading) }
+    var load by remember(gameId) { mutableStateOf<AchievementsLoad>(if (rom == null) AchievementsLoad.NotSteam else AchievementsLoad.Loading) }
     LaunchedEffect(rom, raSignedIn, raAccount is RaAccountState.Loading) {
         if (rom == null) return@LaunchedEffect
         if (!raSignedIn) {
@@ -181,22 +172,6 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
             (load as? AchievementsLoad.Loaded) ?: AchievementsLoad.Failed(e.message ?: RetroAchievementsApi.UNREACHABLE)
         }
     }
-    LaunchedEffect(appId, account is SteamAccountState.SignedIn) {
-        if (appId == null) return@LaunchedEffect
-        load = try {
-            val fetched = deps.steam.achievements(appId)
-            AchievementsLoad.Loaded(
-                if (fetched.playerKnown) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { seen.stamp(appId, fetched, System.currentTimeMillis() / 1000) }
-                } else {
-                    fetched
-                },
-            )
-        } catch (e: IOException) {
-            AchievementsLoad.Failed(e.message ?: "Steam couldn't be reached.")
-        }
-    }
-
     var tab by remember { mutableIntStateOf(0) }
     var sort by remember { mutableStateOf(AchievementSort.DEFAULT) }
     var index by remember { mutableIntStateOf(0) }
@@ -207,7 +182,6 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
 
     val set = (load as? AchievementsLoad.Loaded)?.set
     val items = set?.items.orEmpty()
-    // Steam's token API doesn't say when: "Recently unlocked" follows what Lumen noticed; before that, the rarest ones.
     val timed = remember(set) { items.filter { it.unlocked && it.unlockedAtSeconds > 0 } }
     val recentByRarity = timed.isEmpty()
     val recent = remember(set) {
@@ -345,8 +319,7 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
         // a line at the foot, under the list (never over its last row)
         val footNote = when {
             set == null || items.isEmpty() -> null
-            set.playerError != null -> set.playerError?.let(dev.odinportal.lumen.core.steam.SteamPlayerErrors::line)
-            !set.playerKnown -> "Sign in with Steam to see which ones you've unlocked."
+            set.playerError != null -> set.playerError
             rom != null && raMatch == RaMatch.TITLE -> "Matched by title. Unlocks count only with a version RetroAchievements supports."
             else -> null
         }
@@ -407,10 +380,10 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
                         } else {
                             val text = when (val state = load) {
                                 AchievementsLoad.Loading -> "Loading achievements…"
-                                AchievementsLoad.NotSteam -> "Only Steam games and ROMs have achievements."
+                                AchievementsLoad.NotSteam -> "Achievements are available for supported ROMs."
                                 AchievementsLoad.RaSignedOut -> "Sign in to RetroAchievements in Settings > Users and Accounts to see them."
                                 AchievementsLoad.RaNoMatch -> "RetroAchievements has no achievements for this game."
-                                is AchievementsLoad.Failed -> if (rom != null) state.reason else "Steam couldn't be reached: ${state.reason}"
+                                is AchievementsLoad.Failed -> state.reason
                                 is AchievementsLoad.Loaded -> "No achievements for this game."
                             }
                             Note(text, Modifier.padding(start = (SIDE + 4).su, top = 10.su))
