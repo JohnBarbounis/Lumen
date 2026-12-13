@@ -14,7 +14,6 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#themes">Themes</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="#building-from-source">Building</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -50,7 +49,6 @@ row, a recovery screen opens instead. No account, no telemetry: [PRIVACY.md](PRI
 <table>
   <tr>
     <td width="50%"><img src="docs/readme/spotlight.gif" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> One row: your cards, then your games</sub></p></td>
-    <td width="50%"><img src="docs/readme/trailer.gif" alt="Trailers"><p align="center"><sub><b>Trailers</b> Rest on a game in Shelf or Art Book and its trailer plays</sub></p></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/readme/collection.gif" alt="Shelf"><p align="center"><sub><b>Shelf</b> The whole library on one row, filtered with L2 / R2</sub></p></td>
@@ -94,18 +92,7 @@ Four home layouts, picked in Settings → Home Screen → Layout (with a full-sc
     <td width="50%"><img src="docs/screenshots/trophies.png" alt="A game's achievements"><p align="center"><sub><b>A game's achievements</b></sub></p></td>
     <td width="50%"><img src="docs/readme/intro.gif" alt="Lumen starting up"><p align="center"><sub><b>Start-up</b></sub></p></td>
   </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/activity.png" alt="Activity"><p align="center"><sub><b>Activity</b></sub></p></td>
-    <td width="50%"><img src="docs/screenshots/themes.png" alt="Themes"><p align="center"><sub><b>Themes</b></sub></p></td>
-  </tr>
 </table>
-
-## Themes
-
-**23 color themes**, dark and light, each with its own wallpaper (Lumen's own has a moving backdrop). Pick one per
-profile; every screen follows it.
-
-![All themes](docs/readme/themes-strip.jpg)
 
 ![Avatars](docs/readme/avatars.jpg)
 
@@ -131,8 +118,7 @@ promised, and there is no fixed release schedule.
 
 Lumen's look recreates [Selene](https://github.com/mattxslv/Selene) (MIT), by the same author. Sounds: Selene's menu
 sounds from SQUARE ENIX games, (c) SQUARE ENIX. Music: Selene's soundtrack. Avatars: Xbox gamer pictures, property of
-Microsoft and the respective game publishers. Wallpapers: Selene's, from the theme collection of
-[Omarchy](https://github.com/basecamp/omarchy) and its contributors, each the property of its artist. Font:
+Microsoft and the respective game publishers. Font:
 [Noto Sans](https://notofonts.github.io) (SIL OFL 1.1). Game info from [IGDB](https://www.igdb.com) (via Playnite's
 service) and [RAWG](https://rawg.io) through Lumen's own relay, artwork from Steam and
 [SteamGridDB](https://www.steamgriddb.com), deals from [CheapShark](https://www.cheapshark.com), GameNative

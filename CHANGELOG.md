@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0
+
+- **Simpler look:** Vantablack is the sole theme; removed selectable themes, wallpapers, parallax and trailer playback/audio.
+- **Achievements:** ROMs use RetroAchievements, while Steam achievements are limited to Steam games.
+- **Smaller menu:** centered Apps, Settings and Achievements; removed Activity, Sound and Captures shortcuts.
+- **Per-game music:** disabled and removed its setting.
+- **Updates:** manually check for releases in Settings > System.
+
 ## 2.1.1
 
 - **Fixed:** with a GameNative game open, Play on another GameNative game brought the open one back (Hades running,

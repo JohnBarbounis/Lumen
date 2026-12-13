@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,9 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
@@ -44,14 +40,7 @@ import dev.odinportal.lumen.home.ui.LText
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** One item of a game's media: its trailer (first, when it has one) or a screenshot. */
-sealed interface ViewerItem {
-    data object Trailer : ViewerItem
-    data class Screenshot(val uri: String) : ViewerItem
-}
-
-fun viewerItems(game: GameView): List<ViewerItem> =
-    (if (game.trailer != null) listOf(ViewerItem.Trailer) else emptyList()) + game.screenshotsLarge.map(ViewerItem::Screenshot)
+fun viewerItems(game: GameView): List<String> = game.screenshotsLarge
 
 /** Selene's viewer (`GameMedia.OpenViewer`): opens over 200 ms with the picture growing 0.96 to 1 over 240, closes over 160. */
 internal const val VIEWER_OPEN_MILLIS = 200
@@ -83,18 +72,6 @@ fun ViewerScreen(controller: ShellController, entry: BackStackEntry, gameId: Str
     var index by rememberSaveable { mutableIntStateOf(startIndex) }
     val shownIndex = index.coerceIn(0, (items.size - 1).coerceAtLeast(0))
     val item = items.getOrNull(shownIndex)
-
-    val owner = remember { Any() }
-    val trailer = game?.trailer
-    LaunchedEffect(item, trailer) {
-        val request = if (item == ViewerItem.Trailer && game != null && trailer != null) {
-            TrailerRequest(TrailerSlot.VIEWER, game.id, trailer, autoplay = false)
-        } else {
-            null
-        }
-        controller.trailers.request(owner, request)
-    }
-    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
 
     // the side the last flip came from: the picture slides in from there
     var flipDirection by remember { mutableIntStateOf(0) }
@@ -167,16 +144,14 @@ fun ViewerScreen(controller: ShellController, entry: BackStackEntry, gameId: Str
                     alpha = bright.value
                 },
         ) {
-            when (item) {
-                is ViewerItem.Screenshot -> ArtImage(
-                    item.uri,
+            if (item != null) {
+                ArtImage(
+                    item,
                     Modifier.fillMaxSize(),
                     decodeWidth = scale.px(scale.viewWidthSu).roundToInt(),
                     decodeHeight = scale.px(scale.viewHeightSu).roundToInt(),
                     contentScale = ContentScale.Fit,
                 )
-                ViewerItem.Trailer -> if (game != null) ViewerTrailer(controller, game)
-                null -> Unit
             }
         }
         if (game == null) {
@@ -193,26 +168,3 @@ fun ViewerScreen(controller: ShellController, entry: BackStackEntry, gameId: Str
 }
 
 internal const val VIEWER_TAG = "viewer"
-
-@Composable
-private fun ViewerTrailer(controller: ShellController, game: GameView) {
-    val motion = Lumen.motion
-    val scale = Lumen.scale
-    val state = controller.trailers.state as? TrailerState.Playing
-    val playing = state?.takeIf { it.request.slot == TrailerSlot.VIEWER && it.request.gameId == game.id }
-    val videoAlpha by animateFloatAsState(if (playing?.showingFrames == true) 1f else 0f, motion.fade(motion.trailerVideoFade), label = "viewerVideo")
-    val poster = game.trailerPoster
-    if (poster != null && videoAlpha < 1f) {
-        ArtImage(
-            poster,
-            Modifier.fillMaxSize(),
-            decodeWidth = scale.px(scale.viewWidthSu).roundToInt(),
-            decodeHeight = scale.px(scale.viewHeightSu).roundToInt(),
-            contentScale = ContentScale.Fit,
-        )
-    }
-    val player = controller.trailers.player
-    if (player != null && playing != null) {
-        player.Surface(Modifier.fillMaxSize().graphicsLayer { alpha = videoAlpha })
-    }
-}

@@ -31,8 +31,8 @@ import kotlin.math.max
  * A blurred drop shadow of [shape] behind the content, faded by [alpha] (read at draw time, so animating it redraws
  * without recomposing). Use this instead of Compose's `Modifier.dropShadow`: that one keeps every shadow bitmap it ever
  * draws in a per-window cache keyed by size and by the whole [Shadow], alpha included, and never frees it. Animated alphas
- * (focus glows, pulses, fades) and animated sizes (the trailer card growing) left a new full-size bitmap in the native
- * heap on every frame: about 1.5 MB per trailer start (device soak and heapprofd, 2026-12-06). Here each modifier records
+ * (focus glows, pulses, fades) and animated sizes left a new full-size bitmap in the native
+ * heap on every frame (device soak and heapprofd, 2026-12-06). Here each modifier records
  * its shadow once into its own graphics layer, again only when its size, shape or [shadow] changes, and draws that layer
  * at [alpha]; the old recording (and its bitmap) goes with it. A hidden shadow (alpha 0) or one leaving the screen frees
  * its layer.

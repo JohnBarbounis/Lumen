@@ -74,7 +74,7 @@ class SteamMetadataRepositoryTest {
     }
 
     @Test
-    fun steamGameGetsTextDerivativesAndTrailersAndTheLibraryShowsThem() = runBlocking {
+    fun steamGameGetsTextAndArtwork() = runBlocking {
         serveSteamPersona()
         source.games = listOf(gameNativeSteam())
         val (library, repo) = start()
@@ -93,9 +93,6 @@ class SteamMetadataRepositoryTest {
         assertTrue(metadata.screenshotUris.all { size(it) == Size(480, 270) })
         assertEquals(6, metadata.screenshotFullUris.size)
         assertTrue(metadata.screenshotFullUris.all { size(it) == Size(1920, 1080) })
-        assertEquals(2, metadata.trailers.size)
-        assertTrue(metadata.trailers.first().dashUrl!!.endsWith(".mpd?t=1722428147"))
-        assertEquals(Size(480, 270), size(metadata.trailers.first().posterUri))
         assertTrue(metadata.dominantColor != null)
         assertTrue(metadata.heroBrightness!! in 0f..1f)
         assertTrue(metadata.coverUri!!.startsWith("file://"))
@@ -106,7 +103,7 @@ class SteamMetadataRepositoryTest {
         assertEquals(metadata.heroUri, entry.artwork.heroUri)
         assertEquals(metadata.logoUri, entry.artwork.logoUri)
         assertFalse("known appids skip the title search", http.requested.any { "storesearch" in it })
-        assertFalse("Steam had everything", http.requested.any { "/api/igdb/" in it || "youtube.com" in it })
+        assertFalse("Steam had everything", http.requested.any { "/api/igdb/" in it })
     }
 
     @Test
@@ -225,8 +222,8 @@ class SteamMetadataRepositoryTest {
     }
 
     @Test
-    fun nonSteamGameResolvesThroughIgdbAndGetsAYouTubeTrailer() = runBlocking {
-        serveGenshinOnIgdbAndYouTube()
+    fun nonSteamGameResolvesThroughIgdb() = runBlocking {
+        serveGenshinOnIgdb()
         source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
         val (_, repo) = start()
 
@@ -242,10 +239,6 @@ class SteamMetadataRepositoryTest {
         assertEquals(Size(240, 135), size(metadata.heroBlurUri))
         assertTrue("a logo was written", size(metadata.logoUri).width > 0)
         assertEquals(4, metadata.screenshotUris.size)
-        val trailer = metadata.trailers.single()
-        assertEquals("HLUY1nICQRY", trailer.youtubeId)
-        assertNull(trailer.dashUrl)
-        assertEquals(Size(480, 270), size(trailer.posterUri))
         assertTrue(http.requested.any { it.endsWith("t_1080p/ar4lln.jpg") })
         assertTrue(http.requested.any { it.endsWith("t_original/ar4lxl.png") })
 
@@ -256,42 +249,18 @@ class SteamMetadataRepositoryTest {
         assertEquals("igdb", match.provider)
         assertEquals("119277", match.providerId)
         assertEquals(119277L, match.igdbId)
-        assertEquals(now, db.metadataDao().get(GENSHIN)!!.trailerCheckedAt)
     }
 
     @Test
-    fun youTubeIsAskedAtMostOnceEvery30Days() = runBlocking {
-        serveGenshinOnIgdbAndYouTube()
+    fun forcedRefreshFetchesMetadataAgain() = runBlocking {
+        serveGenshinOnIgdb()
         source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
         val (_, repo) = start()
         awaitMetadata(repo, GENSHIN)
-        fun youtubeSearches() = http.requested.count { "youtube.com/results" in it }
-        assertEquals(1, youtubeSearches())
 
         now += 24L * 60 * 60 * 1000
         repo.requestIngest(listOf(GENSHIN), force = true)
-        val refetched = awaitFetchedAfter(repo, GENSHIN, now - 1)
-        assertEquals(1, youtubeSearches())
-        assertEquals("the stored trailer is kept", "HLUY1nICQRY", refetched.trailers.single().youtubeId)
-        assertEquals(Size(480, 270), size(refetched.trailers.single().posterUri))
-
-        now += IngestPolicy.TRAILER_LOOKUP_MS
-        repo.requestIngest(listOf(GENSHIN), force = true)
         awaitFetchedAfter(repo, GENSHIN, now - 1)
-        assertEquals(2, youtubeSearches())
-    }
-
-    @Test
-    fun unplayableYouTubeTrailerIsDropped() = runBlocking {
-        serveGenshinOnIgdbAndYouTube()
-        source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
-        val (_, repo) = start()
-        awaitMetadata(repo, GENSHIN)
-
-        repo.markTrailerUnplayable(GENSHIN, "HLUY1nICQRY")
-
-        withTimeout(10_000) { repo.all.first { it[GENSHIN]?.trailers?.isEmpty() == true } }
-        assertEquals(1, http.requested.count { "youtube.com/results" in it })
     }
 
     @Test
@@ -300,7 +269,6 @@ class SteamMetadataRepositoryTest {
         http.routes += Route({ "GetItems" in it }) { fixture("getitems-1687950.json") }
         http.routes += Route({ "library_600x900_2x.jpg" in it }) { jpeg(1200, 1800) }
         http.routes += Route({ ".1920x1080.jpg" in it }) { jpeg(1920, 1080) }
-        http.routes += Route({ "movie.293x165.jpg" in it }) { jpeg(293, 165) }
         http.routes += Route({ it.endsWith("/api/igdb/search") }) { """{"data":[{"id":7,"name":"Persona 5"},{"id":999,"name":"Persona 5 Royal"}]}""".toByteArray() }
         http.routes += Route({ it.endsWith("/api/igdb/game/999") }) {
             """{"data":{"id":999,"name":"Persona 5 Royal","artworks_expanded":[
@@ -323,8 +291,6 @@ class SteamMetadataRepositoryTest {
         val match = db.metadataDao().match(P5R)!!
         assertEquals("steam", match.provider)
         assertEquals(999L, match.igdbId)
-        assertEquals("Steam trailers come first", 2, metadata.trailers.size)
-        assertFalse(http.requested.any { "youtube.com" in it })
     }
 
     /**
@@ -350,7 +316,7 @@ class SteamMetadataRepositoryTest {
      */
     @Test
     fun aGameWithoutALogoLooksAgainLaterWithoutRefetchingItsArt() = runBlocking {
-        serveGenshinOnIgdbAndYouTube()
+        serveGenshinOnIgdb()
         val withLogo = String(fixture("igdb/gi_game.json", root = true))
         var game = withLogo.replace("\"artwork_type\": 7", "\"artwork_type\": 9")
         http.routes.add(0, Route({ it.endsWith("/api/igdb/game/119277") }) { game.toByteArray() })
@@ -771,18 +737,17 @@ class SteamMetadataRepositoryTest {
         db.metadataDao().upsertMatch(
             dev.odinportal.lumen.core.db.MetadataMatchEntity(desktop, MetadataProviders.IGDB, "9", "Desktop", manual = false, updatedAt = 1, igdbId = 9),
         )
-        // fetched and its trailer looked up just now: nothing else would make it due
+        // A previously fetched metadata row is still recognized.
         db.metadataDao().upsert(
-            MetadataMapping.statusRow(desktop, MetadataStatus.OK, 0, now).copy(source = MetadataProviders.IGDB, trailerCheckedAt = now),
+            MetadataMapping.statusRow(desktop, MetadataStatus.OK, 0, now).copy(source = MetadataProviders.IGDB),
         )
         val (_, repo) = start(localArt = { LocalArt(noise(300, 450), isCover = true) })
 
         val metadata = withTimeout(30_000) { repo.all.first { it[desktop]?.source == MetadataProviders.LOCAL } }.getValue(desktop)
 
         assertNull(metadata.description)
-        assertTrue(metadata.trailers.isEmpty())
         assertEquals("none", db.metadataDao().match(desktop)!!.provider)
-        assertFalse(http.requested.any { "storesearch" in it || "/api/igdb/" in it || "youtube.com" in it })
+        assertFalse(http.requested.any { "storesearch" in it || "/api/igdb/" in it })
     }
 
     @Test
@@ -951,8 +916,6 @@ class SteamMetadataRepositoryTest {
         assertNull(metadata.heroUri)
         assertNull(metadata.logoUri)
         assertTrue(metadata.screenshotUris.isEmpty())
-        assertEquals(2, metadata.trailers.size)
-        assertTrue(metadata.trailers.all { it.posterUri == null })
         assertFalse(http.requested.any(::isImage))
         assertFalse("no art lookup either", http.requested.any { SteamAppInfo.HOST in it })
         assertEquals(IngestPolicy.ART_PENDING_FETCHED_AT, db.metadataDao().get(P5R)!!.fetchedAtMillis)
@@ -961,39 +924,6 @@ class SteamMetadataRepositoryTest {
         val withArt = withTimeout(30_000) { repo.all.first { it[P5R]?.coverUri != null } }.getValue(P5R)
         assertEquals(Size(600, 900), size(withArt.coverUri))
         assertTrue(http.requested.any(::isImage))
-    }
-
-    @Test
-    fun withTrailersOffNoTrailerIsLookedUpOrOffered() = runBlocking {
-        downloads.value = MediaDownloads(consent = MediaConsent.ALLOWED, trailers = false)
-        serveGenshinOnIgdbAndYouTube()
-        source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
-        val (_, repo) = start()
-
-        val metadata = awaitMetadata(repo, GENSHIN)
-
-        assertTrue(metadata.trailers.isEmpty())
-        assertFalse(http.requested.any { "youtube.com" in it || "ytimg.com" in it })
-        assertEquals(0L, db.metadataDao().get(GENSHIN)!!.trailerCheckedAt)
-
-        downloads.value = MediaDownloads(consent = MediaConsent.ALLOWED, trailers = true)
-        val withTrailer = withTimeout(30_000) { repo.all.first { it[GENSHIN]?.trailers?.isNotEmpty() == true } }.getValue(GENSHIN)
-        assertEquals("HLUY1nICQRY", withTrailer.trailers.single().youtubeId)
-    }
-
-    @Test
-    fun steamTrailersAreNotOfferedWhileTrailersAreOff() = runBlocking {
-        serveSteamPersona()
-        source.games = listOf(gameNativeSteam())
-        val (_, repo) = start()
-        assertEquals(2, awaitMetadata(repo, P5R).trailers.size)
-
-        downloads.value = MediaDownloads(consent = MediaConsent.ALLOWED, trailers = false)
-        withTimeout(10_000) { repo.all.first { it[P5R]?.trailers?.isEmpty() == true } }
-        downloads.value = MediaDownloads(consent = MediaConsent.NOT_NOW)
-        kotlinx.coroutines.delay(200)
-        assertTrue("no consent, nothing streams", repo.all.value.getValue(P5R).trailers.isEmpty())
-        assertEquals("downloaded details stay", "ATLUS", repo.all.value.getValue(P5R).developer)
     }
 
     @Test
@@ -1101,7 +1031,6 @@ class SteamMetadataRepositoryTest {
         assertEquals(0L, repo.artBytesOnDisk())
         val cleared = withTimeout(10_000) { repo.all.first { it[P5R]?.coverUri == null } }.getValue(P5R)
         assertEquals("ATLUS", cleared.developer)
-        assertTrue(cleared.trailers.all { it.posterUri == null })
         kotlinx.coroutines.delay(300)
         assertEquals("nothing is fetched with art off", requests, http.requested.size)
 
@@ -1394,15 +1323,13 @@ class SteamMetadataRepositoryTest {
     private suspend fun awaitFetchedAfter(repo: SteamMetadataRepository, id: String, after: Long): GameMetadata =
         withTimeout(30_000) { repo.all.first { (it[id]?.fetchedAtMillis ?: 0) > after } }.getValue(id)
 
-    private fun serveGenshinOnIgdbAndYouTube() {
+    private fun serveGenshinOnIgdb() {
         http.routes += Route({ "storesearch" in it }) { """{"total":0,"items":[]}""".toByteArray() }
         http.routes += Route({ it.endsWith("/api/igdb/search") }) { fixture("igdb/gi_search.json", root = true) }
         http.routes += Route({ it.endsWith("/api/igdb/game/119277") }) { fixture("igdb/gi_game.json", root = true) }
         http.routes += Route({ "t_cover_big_2x/" in it }) { jpeg(1200, 1600) }
         http.routes += Route({ "t_1080p/" in it }) { jpeg(1920, 1080) }
         http.routes += Route({ "t_original/" in it && it.endsWith(".png") }) { png(3760, 1385) }
-        http.routes += Route({ "youtube.com/results" in it }) { fixture("youtube/genshin_results.html", root = true) }
-        http.routes += Route({ "i.ytimg.com/vi/HLUY1nICQRY/" in it }) { jpeg(480, 360) }
     }
 
     private fun serveHonkaiStarRailOnIgdb() {
@@ -1469,7 +1396,6 @@ class SteamMetadataRepositoryTest {
         http.routes += Route({ "library_hero_2x.jpg" in it }) { jpeg(3840, 1240) }
         http.routes += Route({ it.endsWith("/logo.png") }) { png(640, 360) }
         http.routes += Route({ ".1920x1080.jpg" in it }) { jpeg(1920, 1080) }
-        http.routes += Route({ "movie.293x165.jpg" in it }) { jpeg(293, 165) }
         http.routes += Route({ "header.jpg" in it }) { jpeg(460, 215) }
     }
 

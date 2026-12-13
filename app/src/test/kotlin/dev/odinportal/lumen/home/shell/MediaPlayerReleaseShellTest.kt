@@ -11,11 +11,6 @@ import dev.odinportal.lumen.home.media.GameMusic
 import dev.odinportal.lumen.home.media.SongGame
 import dev.odinportal.lumen.home.media.SongPlayer
 import dev.odinportal.lumen.home.media.SongSource
-import dev.odinportal.lumen.home.media.TrailerFormat
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerSource
-import dev.odinportal.lumen.home.media.TrailerState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +18,6 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +27,7 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * The shell frees the trailer and song players when Lumen goes out of sight (onStop) or the system trims memory from
+ * The shell frees the song player when Lumen goes out of sight (onStop) or the system trims memory from
  * TRIM_MEMORY_UI_HIDDEN up, and only stops them on pause, dim or idle.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -66,7 +60,6 @@ class MediaPlayerReleaseShellTest {
         songPlayers = { FakeSongPlayer().also { songPlayers += it } },
     )
     private val controller by lazy { ShellController(shell.deps, startWithOnboarding = false) }
-    private val owner = Any()
 
     @After
     fun tearDown() = scope.cancel()
@@ -78,41 +71,27 @@ class MediaPlayerReleaseShellTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun startTrailerAndSong() {
+    private fun startSong() {
         controller.onLumenResumed()
-        controller.trailers.request(
-            owner,
-            TrailerRequest(TrailerSlot.LIBRARY_BOX, "g", TrailerSource("https://example.test/g.mpd", TrailerFormat.DASH)),
-        )
         controller.music.select(SongGame("g", "G"))
         settle()
     }
 
     @Test
-    fun pausingStopsThePlayersAndHidingFreesThem() {
+    fun pausingStopsTheSongAndHidingFreesIt() {
         shell.preferences.songs.value = true
-        shell.preferences.songsAlone.value = true
-        startTrailerAndSong()
-        val trailer = shell.trailerPlayers.created.single()
-        assertTrue(trailer.isPlaying)
+        startSong()
         val song = songPlayers.single()
 
         controller.onLumenPaused()
         settle(GameMusic.SETTLE_MS)
-        assertFalse(trailer.isPlaying)
-        assertFalse("a pause only stops the trailer player", trailer.released)
         assertFalse(song.released)
 
         controller.onLumenStopped()
-        assertTrue(trailer.released)
-        assertNull(controller.trailers.player)
         assertTrue(song.released)
-        assertNull(controller.music.player)
 
         controller.onLumenResumed()
         settle()
-        assertEquals("the next trailer makes a new player", 2, shell.trailerPlayers.created.size)
-        assertTrue(shell.trailerPlayers.created.last().isPlaying)
         assertEquals(2, songPlayers.size)
         assertFalse(songPlayers.last().released)
     }
@@ -120,19 +99,13 @@ class MediaPlayerReleaseShellTest {
     @Test
     fun trimMemoryFromUiHiddenUpFreesThePlayers() {
         shell.preferences.songs.value = true
-        shell.preferences.songsAlone.value = true
-        startTrailerAndSong()
-        val trailer = shell.trailerPlayers.created.single()
+        startSong()
 
         controller.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
-        assertFalse(trailer.released)
         assertFalse(songPlayers.single().released)
 
         controller.onLumenPaused()
         controller.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
-        assertTrue(trailer.released)
         assertTrue(songPlayers.single().released)
-        assertNull(controller.music.player)
-        assertEquals(TrailerState.Idle, controller.trailers.state)
     }
 }

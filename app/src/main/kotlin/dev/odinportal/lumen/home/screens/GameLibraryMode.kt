@@ -60,7 +60,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.zIndex
 import dev.odinportal.lumen.core.library.InstallState
 import dev.odinportal.lumen.core.settings.GameLibrarySettings
-import dev.odinportal.lumen.core.settings.LibraryBackground
 import dev.odinportal.lumen.core.settings.LibraryTileNames
 import dev.odinportal.lumen.core.settings.LibraryTileSize
 import dev.odinportal.lumen.home.ui.BackgroundStage
@@ -170,21 +169,14 @@ internal fun LibraryGridContent(
     val type = Lumen.typography
     val motion = Lumen.motion
     val layout = remember(scale.viewWidthSu, scale.viewHeightSu, settings.tileSize) { libraryGridLayout(scale.viewWidthSu, scale.viewHeightSu, settings.tileSize) }
-    // the theme's wallpaper behind the grid, as the PS5 keeps its own background; or the selected game's art (Settings)
-    val gameArt = settings.background == LibraryBackground.GAME_ART
-    val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
-    LaunchedEffect(gameArt) { if (!offstage) controller.homeArtShown = gameArt }
-
     val currentGames = rememberUpdatedState(games)
     val selectedGame = remember { derivedStateOf { currentGames.value.let { all -> all.firstOrNull { it.id == selection.value } ?: all.firstOrNull() } } }
     val settledGame = rememberSettledState(selectedGame) { it?.id }
     Box(Modifier.fillMaxSize()) {
-        if (gameArt) {
-            BackgroundStage(settledGame.value, motion.artCrossfadeLibrary, Modifier.testTag(LIBRARY_ART_TAG))
-        }
-        Box(Modifier.fillMaxSize().background(colors.scrimAt(if (gameArt) ART_SHADE else BACKDROP_SHADE)))
+        BackgroundStage(settledGame.value, motion.artCrossfadeLibrary, Modifier.testTag(LIBRARY_ART_TAG))
+        Box(Modifier.fillMaxSize().background(colors.scrimAt(ART_SHADE)))
         // darker on the left, where the focused game's header is read over its art
-        if (gameArt) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.scrimAt(LEFT_SHADE), 0.6f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.scrimAt(LEFT_SHADE), 0.6f to Color.Transparent)))
         Column(Modifier.padding(start = layout.leftSu.su, top = LumenSpacing.TOP_BAR_HEIGHT.su, end = GRID_SIDE_SU.su)) {
             // the focused game in place of a "Library" title (user, 2026-12-07 draft): its logo, then its figures
             Row {
@@ -422,7 +414,6 @@ private fun LibraryTile(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { if (notInstalled) alpha = LumenAlpha.NOT_INSTALLED }
-                // Settings > Parallax: the art shifts inside the tile as focus arrives
                 .clip(Lumen.shapes.tileFace),
             px,
             px,
@@ -486,7 +477,7 @@ private const val LABEL_FADE_SU = 48f
 
 /** How far the focused tile's name rises as it fades in. */
 private const val CAPTION_RISE_SU = 10f
-// light: the theme's wallpaper should read as itself behind the grid (user, 2026-12-07)
+// Slightly lighter than the main backdrop when game art is hidden.
 private const val BACKDROP_SHADE = 0.12f
 
 /** Over game art (Settings > Library > Background): dark enough for the title, tabs and names. */

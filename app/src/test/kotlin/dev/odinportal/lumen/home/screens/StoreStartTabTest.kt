@@ -47,8 +47,8 @@ class StoreStartTabTest {
         assertEquals(null, settingsSectionOf(SettingsKeys.STORE_START_TAB))
         val d = ShellPreferenceDefaults
         fun changed(tab: Int?) = changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
             storeStartTab = tab,
         )
         assertFalse(SettingsKeys.STORE_START_TAB in changed(0))
@@ -57,8 +57,8 @@ class StoreStartTabTest {
 
         val json = """{"lumenBackup":1,"shell":{"storeStartTab":3}}"""
         val base = SettingsBackup(
-            swapConfirmBack = false, homeMode = d.HOME_MODE, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = d.SPOTLIGHT_ORDER,
+            swapConfirmBack = false, homeMode = d.HOME_MODE, interfaceSounds = true, soundVolume = 80,
+            gameSongs = true, musicVolume = 50, spotlightOrder = d.SPOTLIGHT_ORDER,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = null,
             favourites = emptySet(), hidden = emptySet(),
         )

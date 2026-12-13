@@ -288,7 +288,7 @@ fun DetailsScreen(controller: ShellController, entry: BackStackEntry, gameId: St
                     }
                     Column {
                         Column(Modifier.onSizeChanged { mediaHeightPx.floatValue = it.height.toFloat() }) {
-                            MediaBand(shown, focus) { index -> controller.navigate(Destination.Viewer(shown.id, index + if (shown.trailer != null) 1 else 0)) }
+                            MediaBand(shown, focus) { index -> controller.navigate(Destination.Viewer(shown.id, index)) }
                         }
                         // band 2: your captures of it, and beside them (on the right) your activity with it
                         Box(Modifier.fillMaxWidth().bandVeil(below = zone < 2).onSizeChanged { capturesHeightPx.floatValue = it.height.toFloat() }) {
@@ -388,12 +388,11 @@ private fun Modifier.bandVeil(below: Boolean): Modifier {
  * has read them already.
  */
 @Composable
-private fun detailsAchievements(controller: ShellController, gameId: String): State<Pair<Int, Int>?> {
+internal fun detailsAchievements(controller: ShellController, gameId: String): State<Pair<Int, Int>?> {
     val library by controller.deps.library.games.collectAsStateWithLifecycle()
     val rom = remember(library, gameId) { library.firstOrNull { it.id == gameId }?.let(dev.odinportal.lumen.core.retro.RomRef::of) }
     if (rom != null) return romAchievements(controller, rom)
-    val metadata by controller.deps.metadata.all.collectAsStateWithLifecycle()
-    val appId = achievementAppIdOf(gameId, metadata[gameId])
+    val appId = achievementAppIdOf(gameId)
     val account by controller.deps.steam.state.collectAsStateWithLifecycle()
     val signedIn = account is dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn
     return produceState<Pair<Int, Int>?>(null, appId, signedIn) {

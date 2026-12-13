@@ -14,7 +14,6 @@ import dev.odinportal.lumen.core.settings.UiSize
 import dev.odinportal.lumen.home.display.MainDisplayLaunch
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ShellPreferences
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -55,15 +54,10 @@ internal class AndroidQuickLumen(
     override fun setHomeLayout(mode: HomeMode) = shell.setHomeMode(mode)
     override fun homeBackground(): HomeBackground = settings.homeBackground
     override fun setHomeBackground(background: HomeBackground) = update { it.copy(homeBackground = background) }
-    override fun themes(): List<Pair<String, String>> = SelenePalettes.all.map { it.id to it.name }
-    override fun themeId(): String = settings.themeId
-    override fun setTheme(id: String) = update { it.copy(themeId = id) }
     override fun uiSize(): UiSize = settings.uiSize
     override fun setUiSize(size: UiSize) = update { it.copy(uiSize = size) }
     override fun reducedMotion(): Boolean = settings.reducedMotion
     override fun setReducedMotion(on: Boolean) = update { it.copy(reducedMotion = on) }
-    override fun parallax(): Boolean = settings.parallax
-    override fun setParallax(on: Boolean) = update { it.copy(parallax = on) }
 
     override fun externalDisplay(): ExternalDisplayInfo? {
         val manager = context.getSystemService(DisplayManager::class.java) ?: return null

@@ -19,8 +19,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The home's background (Spotlight, Shelf, the Library grid, Details): a new game's picture comes in over the last one,
- * which stays until it is covered, never a dip to black (user 2026-12-07: the art only came in about when the trailer
- * started).
+ * which stays until it is covered, never a dip to black.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")

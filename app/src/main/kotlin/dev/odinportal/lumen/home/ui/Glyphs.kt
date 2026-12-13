@@ -57,8 +57,8 @@ fun ButtonGlyph(action: InputAction, swapConfirmBack: Boolean, modifier: Modifie
         InputAction.UP, InputAction.DOWN -> GlassGlyph(modifier) {
             Canvas(Modifier.size(18.su, 7.su).graphicsLayer { rotationZ = 90f }) { drawLeftRight(size, ink) }
         }
-        InputAction.STICK_PRESS, InputAction.LEFT_STICK_PRESS -> GlassGlyph(modifier) {
-            InkCentredText(if (action == InputAction.STICK_PRESS) "RS" else "LS", type.microCapsBold.copy(color = ink), Modifier.matchParentSize())
+        InputAction.LEFT_STICK_PRESS -> GlassGlyph(modifier) {
+            InkCentredText("LS", type.microCapsBold.copy(color = ink), Modifier.matchParentSize())
         }
         InputAction.OPTIONS -> GlassGlyph(modifier) { Canvas(Modifier.size(15.su)) { drawViewIcon(size, ink) } }
         InputAction.MENU -> GlassGlyph(modifier) { Canvas(Modifier.size(15.su)) { drawMenuIcon(size, ink) } }

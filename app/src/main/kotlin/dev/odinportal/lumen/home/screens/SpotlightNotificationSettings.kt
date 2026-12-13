@@ -1,11 +1,9 @@
 package dev.odinportal.lumen.home.screens
 
-import dev.odinportal.lumen.core.settings.ArtBookPanelArt
 import dev.odinportal.lumen.core.settings.ArtBookSettings
 import dev.odinportal.lumen.core.settings.ArtBookSpeed
 import dev.odinportal.lumen.core.settings.GameLibrarySettings
 import dev.odinportal.lumen.core.settings.IdleScreenAfter
-import dev.odinportal.lumen.core.settings.LibraryBackground
 import dev.odinportal.lumen.core.settings.LibrarySettings
 import dev.odinportal.lumen.core.settings.LibraryTileNames
 import dev.odinportal.lumen.core.settings.LibraryTileSize
@@ -13,7 +11,6 @@ import dev.odinportal.lumen.home.shell.HOME_START_LAST_USED
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.SpotlightSettings
-import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.ui.SettingsItem
 
@@ -23,7 +20,6 @@ object SpotlightSettingsKeys {
     const val IDLE_SCREEN = "spotlight_idle_screen"
     const val CARD_PICTURES = "spotlight_card_pictures"
     const val EXPANDED_ARTWORK = "spotlight_expanded_artwork"
-    const val TRAILER_DELAY = "spotlight_trailer_delay"
     const val ACHIEVEMENTS = "spotlight_achievements"
     const val STATS = "spotlight_stats"
     const val SCREENSHOTS = "spotlight_screenshots"
@@ -37,7 +33,6 @@ object SpotlightSettingsKeys {
 
 /** Settings > Home Screen > Shelf's rows (the Shelf layout, Selene's Collection view; its keys predate the rename). */
 object LibrarySettingsKeys {
-    const val TRAILERS = "library_trailers"
     const val GENRES = "library_genres"
     const val ACHIEVEMENTS = "library_achievements"
     const val STATS = "shelf_stats"
@@ -48,13 +43,11 @@ object LibrarySettingsKeys {
 object GridSettingsKeys {
     const val TILE_SIZE = "grid_tile_size"
     const val NAMES = "grid_names"
-    const val BACKGROUND = "grid_background"
     const val DIM = "grid_dim_not_installed"
 }
 
 /** Settings > Home Screen > Art Book's rows. */
 object ArtBookSettingsKeys {
-    const val PANEL_ART = "artbook_panel_art"
     const val LOGOS = "artbook_logos"
     const val SPEED = "artbook_speed"
     const val SOURCES = "artbook_sources"
@@ -88,13 +81,6 @@ fun SpotlightSettings.withCard(card: SpotlightCard, on: Boolean): SpotlightSetti
     SpotlightCard.STORE -> copy(storeCard = on)
 }
 
-internal fun TrailerDelay.label(): String = when (this) {
-    TrailerDelay.S1 -> "1 second"
-    TrailerDelay.S2_5 -> "2.5 seconds"
-    TrailerDelay.S5 -> "5 seconds"
-    TrailerDelay.NEVER -> "Never"
-}
-
 internal fun IdleScreenAfter.label(): String = when (this) {
     IdleScreenAfter.NEVER -> "Never"
     IdleScreenAfter.MIN_5 -> "5 minutes"
@@ -112,7 +98,7 @@ internal const val SHADE_STEP = 25
 
 /**
  * Settings > Spotlight: its shade and idle screen, the cards that lead it (those [cardAvailable] on
- * this device), artwork expansion and the trailer delay. [change] writes a new [SpotlightSettings].
+ * this device), and artwork expansion. [change] writes a new [SpotlightSettings].
  */
 internal fun spotlightItems(
     settings: SpotlightSettings,
@@ -182,16 +168,6 @@ internal fun spotlightItems(
             onToggle = { on -> change { it.copy(expandedArtwork = on) } },
         ),
     )
-    add(
-        SettingsItem.Choice(
-            key = SpotlightSettingsKeys.TRAILER_DELAY,
-            label = "Trailer delay",
-            about = "Controls automatic trailers in Shelf and Art Book.",
-            options = TrailerDelay.entries.map { it.label() },
-            selected = settings.trailerDelay.ordinal,
-            onSelect = { i -> change { it.copy(trailerDelay = TrailerDelay.entries[i]) } },
-        ),
-    )
 }
 
 /** Opens on's first choice, before each source tab. */
@@ -243,23 +219,13 @@ internal fun LibraryTileNames.label(): String = when (this) {
     LibraryTileNames.OFF -> "Off"
 }
 
-internal fun LibraryBackground.label(): String = when (this) {
-    LibraryBackground.WALLPAPER -> "Wallpaper"
-    LibraryBackground.GAME_ART -> "Game art"
-}
-
-internal fun ArtBookPanelArt.label(): String = when (this) {
-    ArtBookPanelArt.THEME -> "Theme art"
-    ArtBookPanelArt.GAMES -> "Game art"
-}
-
 internal fun ArtBookSpeed.label(): String = when (this) {
     ArtBookSpeed.SLOW -> "Slow"
     ArtBookSpeed.NORMAL -> "Normal"
     ArtBookSpeed.FAST -> "Fast"
 }
 
-/** Settings > Home Screen > Library: the grid's tiles, names, background and faded games. */
+/** Settings > Home Screen > Library: the grid's tiles, names and faded games. */
 internal fun gridItems(
     settings: GameLibrarySettings,
     change: ((GameLibrarySettings) -> GameLibrarySettings) -> Unit,
@@ -278,13 +244,6 @@ internal fun gridItems(
         selected = settings.names.ordinal,
         onSelect = { i -> change { it.copy(names = LibraryTileNames.entries[i]) } },
     ),
-    SettingsItem.Choice(
-        key = GridSettingsKeys.BACKGROUND,
-        label = "Background",
-        options = LibraryBackground.entries.map { it.label() },
-        selected = settings.background.ordinal,
-        onSelect = { i -> change { it.copy(background = LibraryBackground.entries[i]) } },
-    ),
     SettingsItem.Toggle(
         key = GridSettingsKeys.DIM,
         label = "Fade games not installed",
@@ -293,18 +252,11 @@ internal fun gridItems(
     ),
 )
 
-/** Settings > Home Screen > Art Book: its panels' art, logos, speed and which panels it has. */
+/** Settings > Home Screen > Art Book: logos, speed and which panels it has. */
 internal fun artBookItems(
     settings: ArtBookSettings,
     change: ((ArtBookSettings) -> ArtBookSettings) -> Unit,
 ): List<SettingsItem> = listOf(
-    SettingsItem.Choice(
-        key = ArtBookSettingsKeys.PANEL_ART,
-        label = "Panel art",
-        options = ArtBookPanelArt.entries.map { it.label() },
-        selected = settings.panelArt.ordinal,
-        onSelect = { i -> change { it.copy(panelArt = ArtBookPanelArt.entries[i]) } },
-    ),
     SettingsItem.Toggle(
         key = ArtBookSettingsKeys.LOGOS,
         label = "Logos",
@@ -352,12 +304,6 @@ internal fun libraryItems(
         onToggle = { on -> change { it.copy(stats = on) } },
     ),
     SettingsItem.Toggle(
-        key = LibrarySettingsKeys.TRAILERS,
-        label = "Trailers",
-        checked = settings.trailers,
-        onToggle = { on -> change { it.copy(trailers = on) } },
-    ),
-    SettingsItem.Toggle(
         key = LibrarySettingsKeys.GENRES,
         label = "Genres",
         checked = settings.genres,
@@ -391,17 +337,6 @@ internal fun notificationItems(
         checked = settings.progressCards,
         onToggle = { on -> change { it.copy(progressCards = on) } },
     ),
-    if (updates) {
-        SettingsItem.Toggle(
-            key = NotificationSettingsKeys.UPDATE_CHECKS,
-            label = "Update notifications",
-            about = "Checks for a new Lumen once a day.",
-            checked = settings.updateChecks,
-            onToggle = { on -> change { it.copy(updateChecks = on) } },
-        )
-    } else {
-        null
-    },
     SettingsItem.Toggle(
         key = NotificationSettingsKeys.SOUND,
         label = "Notification sound",
@@ -428,13 +363,11 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     SpotlightCard.entries.forEach { card -> if (card.shownBy(s) != card.shownBy(d)) add(SpotlightSettingsKeys.card(card)) }
     if (s.cardPictures != d.cardPictures) add(SpotlightSettingsKeys.CARD_PICTURES)
     if (s.expandedArtwork != d.expandedArtwork) add(SpotlightSettingsKeys.EXPANDED_ARTWORK)
-    if (s.trailerDelay != d.trailerDelay) add(SpotlightSettingsKeys.TRAILER_DELAY)
     if (s.achievements != d.achievements) add(SpotlightSettingsKeys.ACHIEVEMENTS)
     if (s.stats != d.stats) add(SpotlightSettingsKeys.STATS)
     if (s.screenshots != d.screenshots) add(SpotlightSettingsKeys.SCREENSHOTS)
     val l = settings.library
     val ld = ui.library
-    if (l.trailers != ld.trailers) add(LibrarySettingsKeys.TRAILERS)
     if (l.genres != ld.genres) add(LibrarySettingsKeys.GENRES)
     if (l.achievements != ld.achievements) add(LibrarySettingsKeys.ACHIEVEMENTS)
     if (l.stats != ld.stats) add(LibrarySettingsKeys.STATS)
@@ -443,11 +376,9 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     val gd = ui.gameLibrary
     if (g.tileSize != gd.tileSize) add(GridSettingsKeys.TILE_SIZE)
     if (g.names != gd.names) add(GridSettingsKeys.NAMES)
-    if (g.background != gd.background) add(GridSettingsKeys.BACKGROUND)
     if (g.dimNotInstalled != gd.dimNotInstalled) add(GridSettingsKeys.DIM)
     val a = settings.artBook
     val ad = ui.artBook
-    if (a.panelArt != ad.panelArt) add(ArtBookSettingsKeys.PANEL_ART)
     if (a.logos != ad.logos) add(ArtBookSettingsKeys.LOGOS)
     if (a.speed != ad.speed) add(ArtBookSettingsKeys.SPEED)
     if (a.sources != ad.sources) add(ArtBookSettingsKeys.SOURCES)

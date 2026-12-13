@@ -95,24 +95,6 @@ class IngestPolicyTest {
         assertEquals(30 * minute, IngestPolicy.offlineRetryDelay(40))
     }
 
-    @Test
-    fun youTubeTrailerLookupIsDueEvery30DaysForMatchedGamesWithoutSteamTrailers() {
-        val now = 100L * 24 * 60 * 60 * 1000
-        val matched = MetadataMapping.statusRow("a", MetadataStatus.OK, 0, now).copy(source = MetadataProviders.IGDB)
-        val youtube = Trailer("T", null, null, null, null, youtubeId = "HLUY1nICQRY")
-        val steam = Trailer("T", null, "https://cdn/x.mpd", null, null)
-
-        assertTrue(IngestPolicy.isTrailerLookupDue(matched, emptyList(), now))
-        assertTrue(IngestPolicy.isTrailerLookupDue(matched.copy(trailerCheckedAt = now - IngestPolicy.TRAILER_LOOKUP_MS), listOf(youtube), now))
-        assertFalse(IngestPolicy.isTrailerLookupDue(matched.copy(trailerCheckedAt = now - 1_000), emptyList(), now))
-        assertFalse("Steam trailer", IngestPolicy.isTrailerLookupDue(matched, listOf(steam), now))
-        assertFalse("icon only", IngestPolicy.isTrailerLookupDue(matched.copy(source = MetadataProviders.LOCAL), emptyList(), now))
-        assertFalse(IngestPolicy.isTrailerLookupDue(matched.copy(status = MetadataStatus.NOT_FOUND), emptyList(), now))
-        val failed = matched.copy(trailerCheckedAt = IngestPolicy.failedTrailerLookupStamp(now))
-        assertFalse(IngestPolicy.isTrailerLookupDue(failed, emptyList(), now + 60_000))
-        assertTrue(IngestPolicy.isTrailerLookupDue(failed, emptyList(), now + 24L * 60 * 60 * 1000))
-    }
-
     /** A matched game without a logo is never final: it looks again 1, 2, 4, 8, 16 days apart, then every 30 days. */
     @Test
     fun aMatchedGameWithoutALogoLooksAgainOnAGrowingBackoff() {

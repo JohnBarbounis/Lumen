@@ -34,10 +34,8 @@ object NoSongs : SongSource {
 }
 
 /**
- * Selene's game songs (UniPlaySong as Selene runs it): the selected game's song plays while you browse (Home, Details)
- * once the selection has rested [SETTLE_MS] (Selene's "Songs wait until you stop"). By default it comes with the
- * game's trailer card ("Game music without trailers" off); it never plays over a trailer's own sound (R3), over a
- * game, or with Lumen out of sight. A video that won't play in the embed is skipped for the next one. Main thread.
+ * The selected game's song plays while you browse (Home, Details) once the selection has rested [SETTLE_MS].
+ * It never plays over a game or with Lumen out of sight. An unplayable video is skipped. Main thread.
  */
 class GameMusic(
     private val scope: CoroutineScope,
@@ -52,21 +50,9 @@ class GameMusic(
     var songPlaying: Boolean by mutableStateOf(false)
         private set
 
-    /**
-     * A song is on its way for a coming trailer and hasn't started yet: the trailer holds its picture for it, so the two
-     * start together (user, 2026-12-07: the song came in seconds after the trailer).
-     */
-    var songStarting: Boolean by mutableStateOf(false)
-        private set
-
     private var game: SongGame? = null
     private var active = false
-    private var trailerCard = false
-    /** A trailer is on its way (waiting for its delay, or loading) or showing. */
-    private var trailerComing = false
-    private var trailerSound = false
     private var songsOn = false
-    private var withoutTrailers = false
     private var volume = 50
 
     private var job: Job? = null
@@ -86,30 +72,11 @@ class GameMusic(
         update()
     }
 
-    /**
-     * [cardShowing]: the trailer's picture is up; [coming]: a trailer is on its way or up. The song is found and started
-     * silent while the trailer comes, and heard once its picture is up, so they begin together. [soundOn]: that trailer
-     * plays with sound, so no song plays at all (it would take the trailer's audio focus and pause it).
-     */
-    fun setTrailer(cardShowing: Boolean, soundOn: Boolean, coming: Boolean = cardShowing) {
-        if (trailerCard == cardShowing && trailerSound == soundOn && trailerComing == coming) return
-        val shownChanged = trailerCard != cardShowing
-        trailerCard = cardShowing
-        trailerSound = soundOn
-        trailerComing = coming || cardShowing
-        update()
-        if (shownChanged && playingFor != null) player?.setVolume(heardVolume())
-    }
-
-    /** The song's volume now: silent while it waits for its trailer's picture. */
-    private fun heardVolume(): Int = if (withoutTrailers || trailerCard) volume else 0
-
-    fun setPreferences(songs: Boolean, withoutTrailers: Boolean, volume: Int) {
+    fun setPreferences(songs: Boolean, volume: Int) {
         val volumeChanged = this.volume != volume
         songsOn = songs
-        this.withoutTrailers = withoutTrailers
         this.volume = volume
-        if (volumeChanged && playingFor != null) player?.setVolume(heardVolume())
+        if (volumeChanged && playingFor != null) player?.setVolume(volume)
         update()
     }
 
@@ -126,14 +93,12 @@ class GameMusic(
         current?.release()
         playingFor = null
         songPlaying = false
-        songStarting = false
         update()
     }
 
     private fun wanted(): SongGame? {
         val selected = game ?: return null
-        if (!active || !songsOn || volume == 0 || trailerSound) return null
-        if (!withoutTrailers && !trailerComing) return null
+        if (!active || !songsOn || volume == 0) return null
         return selected
     }
 
@@ -143,10 +108,8 @@ class GameMusic(
         stopSong()
         if (want == null) return
         playingFor = want
-        songStarting = !withoutTrailers
         job = scope.launch {
-            // A coming trailer is already a rested selection; on its own the song waits for the selection to rest.
-            if (!trailerComing) delay(SETTLE_MS)
+            delay(SETTLE_MS)
             playFirstPlayable(want)
         }
     }
@@ -158,14 +121,12 @@ class GameMusic(
             throw e
         } catch (e: IOException) {
             songPlaying = false
-            songStarting = false
             return
         }
         val videoId = songs.firstOrNull()
         if (videoId == null) {
             // none (left) for this game: the background music stays
             songPlaying = false
-            songStarting = false
             return
         }
         val active = player ?: playerFactory().also { player = it }
@@ -180,11 +141,10 @@ class GameMusic(
             override fun onPlaying(videoId: String) {
                 if (playingFor == game) {
                     songPlaying = true
-                    songStarting = false
                 }
             }
         }
-        active.play(videoId, heardVolume())
+        active.play(videoId, volume)
     }
 
     private fun stopSong() {
@@ -193,7 +153,6 @@ class GameMusic(
         if (playingFor != null) player?.stop()
         playingFor = null
         songPlaying = false
-        songStarting = false
     }
 
     companion object {

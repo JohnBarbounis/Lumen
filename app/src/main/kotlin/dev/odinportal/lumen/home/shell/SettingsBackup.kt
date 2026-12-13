@@ -24,11 +24,8 @@ data class SettingsBackup(
     val homeMode: HomeMode,
     val interfaceSounds: Boolean,
     val soundVolume: Int,
-    val trailerSound: Boolean,
-    val storeTrailers: Boolean = true,
     val storeStartTab: Int = 0,
     val gameSongs: Boolean,
-    val songsWithoutTrailers: Boolean,
     val musicVolume: Int,
     val backgroundMusic: Boolean = true,
     val spotlightOrder: SpotlightOrder,
@@ -64,11 +61,8 @@ data class SettingsBackup(
             .put("homeMode", homeMode.storageId)
             .put("interfaceSounds", interfaceSounds)
             .put("soundVolume", soundVolume)
-            .put("trailerSound", trailerSound)
-            .put("storeTrailers", storeTrailers)
             .put("storeStartTab", storeStartTab)
             .put("gameSongs", gameSongs)
-            .put("songsWithoutTrailers", songsWithoutTrailers)
             .put("musicVolume", musicVolume)
             .put("backgroundMusic", backgroundMusic)
             .put("spotlightOrder", spotlightOrder.name)
@@ -91,14 +85,9 @@ data class SettingsBackup(
             .put("sourceLogos", ui.sourceLogos.name)
             .put("stickLightFade", ui.stickLightFade)
             .put("stickLightWakeDelayMs", ui.stickLightWakeDelayMs)
-            .put("parallax", ui.parallax)
-            .put("parallaxStrength", ui.parallaxStrength.name)
             .put("clock24Hour", ui.clock24Hour ?: JSONObject.NULL)
             .put("buttonGuide", ui.buttonGuide.name)
-            .put("themeId", ui.themeId)
-            .put("wallpaper", ui.wallpaper.orEmpty())
             .put("homeBackground", ui.homeBackground.name)
-            .put("shuffleWallpapers", ui.shuffleWallpapers)
             .put("startUpSound", ui.startUpSound)
             .put("spotlight", JSONObject()
                 .put("capturesCard", ui.spotlight.capturesCard)
@@ -108,14 +97,12 @@ data class SettingsBackup(
                 .put("storeCard", ui.spotlight.storeCard)
                 .put("cardPictures", ui.spotlight.cardPictures)
                 .put("expandedArtwork", ui.spotlight.expandedArtwork)
-                .put("trailerDelay", ui.spotlight.trailerDelay.name)
                 .put("idleScreen", ui.spotlight.idleScreen.name)
                 .put("backgroundShade", ui.spotlight.backgroundShade)
                 .put("achievements", ui.spotlight.achievements)
                 .put("stats", ui.spotlight.stats)
                 .put("screenshots", ui.spotlight.screenshots))
             .put("library", JSONObject()
-                .put("trailers", ui.library.trailers)
                 .put("genres", ui.library.genres)
                 .put("achievements", ui.library.achievements)
                 .put("stats", ui.library.stats)
@@ -123,10 +110,8 @@ data class SettingsBackup(
             .put("gameLibrary", JSONObject()
                 .put("tileSize", ui.gameLibrary.tileSize.name)
                 .put("names", ui.gameLibrary.names.name)
-                .put("background", ui.gameLibrary.background.name)
                 .put("dimNotInstalled", ui.gameLibrary.dimNotInstalled))
             .put("artBook", JSONObject()
-                .put("panelArt", ui.artBook.panelArt.name)
                 .put("logos", ui.artBook.logos)
                 .put("speed", ui.artBook.speed.name)
                 .put("sources", ui.artBook.sources)
@@ -150,9 +135,7 @@ data class SettingsBackup(
                 put("downloads", JSONObject()
                     .put("consent", it.consent.name)
                     .put("gameArt", it.gameArt)
-                    .put("trailers", it.trailers)
                     .put("installedOnly", it.installedOnly)
-                    .put("trailerCache", it.trailerCache.name)
                     .put("paused", it.paused))
             }
         }
@@ -199,11 +182,8 @@ data class SettingsBackup(
                 homeMode = HomeMode.fromStorage(shell.optString("homeMode")) ?: current.homeMode,
                 interfaceSounds = bool(shell, "interfaceSounds", current.interfaceSounds),
                 soundVolume = percent(shell, "soundVolume", current.soundVolume),
-                trailerSound = bool(shell, "trailerSound", current.trailerSound),
-                storeTrailers = bool(shell, "storeTrailers", current.storeTrailers),
                 storeStartTab = if (shell.has("storeStartTab")) shell.optInt("storeStartTab", current.storeStartTab).coerceAtLeast(0) else current.storeStartTab,
                 gameSongs = bool(shell, "gameSongs", current.gameSongs),
-                songsWithoutTrailers = bool(shell, "songsWithoutTrailers", current.songsWithoutTrailers),
                 musicVolume = percent(shell, "musicVolume", current.musicVolume),
                 backgroundMusic = bool(shell, "backgroundMusic", current.backgroundMusic),
                 spotlightOrder = enumOr(shell.optString("spotlightOrder"), current.spotlightOrder),
@@ -226,15 +206,10 @@ data class SettingsBackup(
                     stickLightFade = bool(ui, "stickLightFade", current.ui.stickLightFade),
                     stickLightWakeDelayMs = if (ui.has("stickLightWakeDelayMs")) ui.optInt("stickLightWakeDelayMs", current.ui.stickLightWakeDelayMs).coerceIn(0, 10_000) else current.ui.stickLightWakeDelayMs,
                     sourceLogos = ui.optString("sourceLogos").let { name -> dev.odinportal.lumen.core.settings.SourceLogos.entries.firstOrNull { it.name == name } } ?: current.ui.sourceLogos,
-                    parallax = bool(ui, "parallax", current.ui.parallax),
-                    parallaxStrength = ui.optString("parallaxStrength").let { name -> dev.odinportal.lumen.core.settings.ParallaxStrength.entries.firstOrNull { it.name == name } } ?: current.ui.parallaxStrength,
                     clock24Hour = if (ui.has("clock24Hour")) ui.opt("clock24Hour") as? Boolean else current.ui.clock24Hour,
                     buttonGuide = ui.optString("buttonGuide").let { name -> dev.odinportal.lumen.core.settings.ButtonGuide.entries.firstOrNull { it.name == name } }
                         ?: if (ui.has("hintsAutoHide")) (if (ui.optBoolean("hintsAutoHide", true)) dev.odinportal.lumen.core.settings.ButtonGuide.AUTO_HIDE else dev.odinportal.lumen.core.settings.ButtonGuide.ALWAYS) else current.ui.buttonGuide,
-                    themeId = ui.optString("themeId").takeIf { it.isNotEmpty() } ?: current.ui.themeId,
-                    wallpaper = if (ui.has("wallpaper")) ui.optString("wallpaper").takeIf { it.isNotEmpty() } else current.ui.wallpaper,
                     homeBackground = enumOr(ui.optString("homeBackground"), current.ui.homeBackground),
-                    shuffleWallpapers = bool(ui, "shuffleWallpapers", current.ui.shuffleWallpapers),
                     startUpSound = bool(ui, "startUpSound", current.ui.startUpSound),
                     spotlight = current.ui.spotlight.let { s ->
                         SpotlightSettings(
@@ -245,7 +220,6 @@ data class SettingsBackup(
                             storeCard = bool(spotlight, "storeCard", s.storeCard),
                             cardPictures = bool(spotlight, "cardPictures", s.cardPictures),
                             expandedArtwork = bool(spotlight, "expandedArtwork", s.expandedArtwork),
-                            trailerDelay = enumOr(spotlight.optString("trailerDelay"), s.trailerDelay),
                             idleScreen = enumOr(spotlight.optString("idleScreen"), s.idleScreen),
                             backgroundShade = percent(spotlight, "backgroundShade", s.backgroundShade),
                             achievements = bool(spotlight, "achievements", s.achievements),
@@ -255,7 +229,6 @@ data class SettingsBackup(
                     },
                     library = current.ui.library.let { l ->
                         LibrarySettings(
-                            trailers = bool(library, "trailers", l.trailers),
                             genres = bool(library, "genres", l.genres),
                             achievements = bool(library, "achievements", l.achievements),
                             stats = bool(library, "stats", l.stats),
@@ -266,13 +239,11 @@ data class SettingsBackup(
                         GameLibrarySettings(
                             tileSize = enumOr(gameLibrary.optString("tileSize"), g.tileSize),
                             names = enumOr(gameLibrary.optString("names"), g.names),
-                            background = enumOr(gameLibrary.optString("background"), g.background),
                             dimNotInstalled = bool(gameLibrary, "dimNotInstalled", g.dimNotInstalled),
                         )
                     },
                     artBook = current.ui.artBook.let { a ->
                         ArtBookSettings(
-                            panelArt = enumOr(artBook.optString("panelArt"), a.panelArt),
                             logos = bool(artBook, "logos", a.logos),
                             speed = enumOr(artBook.optString("speed"), a.speed),
                             sources = bool(artBook, "sources", a.sources),
@@ -303,8 +274,6 @@ data class SettingsBackup(
                     MediaDownloads(
                         consent = enumOr(it.optString("consent"), base.consent),
                         gameArt = bool(it, "gameArt", base.gameArt),
-                        trailers = bool(it, "trailers", base.trailers),
-                        trailerCache = enumOr(it.optString("trailerCache"), base.trailerCache),
                         paused = bool(it, "paused", base.paused),
                         installedOnly = bool(it, "installedOnly", base.installedOnly),
                     )

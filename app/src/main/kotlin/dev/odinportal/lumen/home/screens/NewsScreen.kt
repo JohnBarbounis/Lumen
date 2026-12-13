@@ -324,16 +324,16 @@ internal fun NewsHero(article: NewsArticle?, k: Float) {
         delay(160)
         value = article?.image
     }
-    val mask = dev.odinportal.lumen.home.ui.rememberTrailerMask()
+    val mask = dev.odinportal.lumen.home.ui.rememberSoftEdgeMask()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(
             Modifier
                 .size((1500f * k).su, (844f * k).su)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
-                    val trailerMask = mask ?: return@drawWithContent
+                    val imageMask = mask ?: return@drawWithContent
                     drawContent()
-                    drawImage(trailerMask, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
+                    drawImage(imageMask, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
                 },
         ) {
             Crossfade(image, animationSpec = tween(300, easing = LumenEasing.CubicOut), label = "newsHero") { url ->

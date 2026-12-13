@@ -22,7 +22,6 @@ internal object MetadataMapping {
         logoUri = row.logoUri,
         screenshotUris = decodeStrings(row.screenshotsJson),
         screenshotFullUris = decodeStrings(row.screenshotsFullJson),
-        trailers = decodeTrailers(row.trailersJson),
         dominantColor = row.dominantColor,
         heroBrightness = row.heroBrightness,
         source = row.source,
@@ -31,7 +30,7 @@ internal object MetadataMapping {
         communityScore = row.communityScore,
     )
 
-    fun toEntity(metadata: GameMetadata, artBytes: Long, attempts: Int = 0, trailerCheckedAt: Long = 0): MetadataEntity = MetadataEntity(
+    fun toEntity(metadata: GameMetadata, artBytes: Long, attempts: Int = 0): MetadataEntity = MetadataEntity(
         gameId = metadata.gameId,
         description = metadata.description,
         developer = metadata.developer,
@@ -45,7 +44,6 @@ internal object MetadataMapping {
         logoUri = metadata.logoUri,
         screenshotsJson = encodeStrings(metadata.screenshotUris),
         screenshotsFullJson = encodeStrings(metadata.screenshotFullUris),
-        trailersJson = encodeTrailers(metadata.trailers),
         dominantColor = metadata.dominantColor,
         heroBrightness = metadata.heroBrightness,
         source = metadata.source,
@@ -54,7 +52,6 @@ internal object MetadataMapping {
         artBytes = artBytes,
         artEvicted = false,
         fetchedAtMillis = metadata.fetchedAtMillis,
-        trailerCheckedAt = trailerCheckedAt,
         criticScore = metadata.criticScore,
         communityScore = metadata.communityScore,
     )
@@ -73,7 +70,6 @@ internal object MetadataMapping {
         logoUri = null,
         screenshotsJson = "[]",
         screenshotsFullJson = "[]",
-        trailersJson = "[]",
         dominantColor = null,
         heroBrightness = null,
         source = null,
@@ -84,11 +80,10 @@ internal object MetadataMapping {
         fetchedAtMillis = now,
     )
 
-    /** The local files a row's art points at: derivatives, screenshots and trailer posters. */
+    /** The local files a row's art points at: derivatives and screenshots. */
     fun artFiles(row: MetadataEntity): List<File> {
         val uris = listOfNotNull(row.coverUri, row.squareUri, row.heroUri, row.heroBlurUri, row.logoUri) +
-            decodeStrings(row.screenshotsJson) + decodeStrings(row.screenshotsFullJson) +
-            decodeTrailers(row.trailersJson).mapNotNull { it.posterUri }
+            decodeStrings(row.screenshotsJson) + decodeStrings(row.screenshotsFullJson)
         return uris.mapNotNull(::localFile)
     }
 
@@ -110,7 +105,6 @@ internal object MetadataMapping {
         logoUri = null,
         screenshotsJson = "[]",
         screenshotsFullJson = "[]",
-        trailersJson = encodeTrailers(decodeTrailers(row.trailersJson).map { it.copy(posterUri = null) }),
         dominantColor = null,
         heroBrightness = null,
         artBytes = 0,
@@ -131,29 +125,4 @@ internal object MetadataMapping {
         return (0 until array.length()).map { array.getString(it) }
     }
 
-    fun encodeTrailers(trailers: List<Trailer>): String = JSONArray(
-        trailers.map { t ->
-            JSONObject()
-                .put("title", t.title)
-                .putOpt("poster", t.posterUri)
-                .putOpt("dash", t.dashUrl)
-                .putOpt("hls", t.hlsUrl)
-                .putOpt("mp4", t.mp4Url)
-                .putOpt("youtube", t.youtubeId)
-        },
-    ).toString()
-
-    /** The stored trailers in English ([EnglishMedia]): one kept from before the rule in another language is dropped. */
-    fun decodeTrailers(json: String): List<Trailer> = EnglishMedia.trailers(
-        JSONArray(json).objects().map { o ->
-            Trailer(
-                title = o.optString("title", "Trailer"),
-                posterUri = o.optStringOrNull("poster"),
-                dashUrl = o.optStringOrNull("dash"),
-                hlsUrl = o.optStringOrNull("hls"),
-                mp4Url = o.optStringOrNull("mp4"),
-                youtubeId = o.optStringOrNull("youtube"),
-            )
-        },
-    )
 }

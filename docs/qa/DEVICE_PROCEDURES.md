@@ -58,13 +58,13 @@ Automated: `qa scenario start_menu`, `qa scenario mode_switch`, `qa scenario det
   explained (library changed, artwork downloaded, an intended design change).
 - **Fail:** an unexplained difference: investigate before accepting a new baseline (`qa screens --baseline --only <screen>`).
 
-## 6. Image sharpness (strip, viewer, trailers, art)
+## 6. Image sharpness (strip, viewer, art)
 1. Spotlight: focus a game with screenshots, Down x2 (screenshot strip); `qa shot strip --png`.
 2. A (viewer); `qa shot viewer --png`. 3. Return to the game row and capture a game with a SteamGridDB wide grid; check that the full image keeps its proportions,
    changes immediately on Left / Right, and can be turned off in Layouts > Spotlight. A game without a wide grid keeps its
    normal tile.
 4. Open Game options > Artwork > Choose spotlight artwork from SteamGridDB, select another grid, and return to Spotlight.
-   Check that it changes without changing the tile or background. Use automatic art restores the downloaded grid.
+   Check that it changes without changing the tile or background.
 - Inspect the PNGs at 1:1 (crop, do not scale).
 - **Pass:** text and edges in the screenshots are crisp at 1:1 (the viewer image is the full-size screenshot, at least
   1280 px wide for Steam games); the expanded game artwork is sharp.
@@ -79,8 +79,7 @@ connected, build. Do not compare runs taken under different conditions.
 - Start time: `qa scenario start_times 5` (Launcher3 in front, then Lumen: HOT/WARM). Lumen is never force-stopped,
   so a cold start is measured only with the `:benchmark` module on a separate `.bench` install.
 - Memory: `qa mem` on the idle home, after 2 minutes of navigation and while a game runs (Lumen in the background).
-- Idle: `qa gfx --reset`, leave the home untouched for 10 s, `qa gfx`. **Pass:** 0 new frames when no trailer or
-  animated background is playing.
+- Idle: `qa gfx --reset`, leave the home untouched for 10 s, `qa gfx`. **Pass:** 0 new frames while the home is idle.
 
 ## 8. Sleep and wake
 `qa scenario sleep_wake <label> 5` in each state: home, Settings, a dialog open (for example Game options > Remove on

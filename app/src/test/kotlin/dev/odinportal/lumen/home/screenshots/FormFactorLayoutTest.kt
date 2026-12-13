@@ -64,7 +64,7 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "spotlight-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             "details-compat" to listOf("PLAYTIME", "LAST PLAYED", "PLATFORM", "COMPATIBILITY", "Plays well"),
             // Recently Changed and Search sit at the foot of the list, under its fade (user, 2026-12-07)
-            "settings" to listOf("Home Screen", "Theme and Display", "Users and Accounts"),
+            "settings" to listOf("Home Screen", "Users and Accounts"),
             "settings-sound" to listOf("Music volume", "Sound volume", "Interface sounds"),
             "achievements" to listOf("Persona 5 Royal", "62%"),
             "activity" to listOf("GAMES THIS WEEK", "Activity"),
@@ -73,7 +73,6 @@ abstract class FormFactorLayoutTest : ScreenshotTest() {
             "steamgriddb-key" to listOf("Open page", "Paste", "Save"),
             "steam-sign-in" to listOf("Sign in with Steam", "Waiting for your phone"),
             "system-status" to listOf("System status"),
-            "theme-picker" to listOf("Choose your theme"),
             "pin-pad" to listOf("Cancel", "Delete", "Parental PIN"),
             // the Quick Settings tab; Brightness is on the Display tab (Steam Deck style panel)
             "quick-panel" to listOf("Return to game", "Close game", "Volume", "Playing for 1h 12m · Today 2h 5m"),
@@ -89,7 +88,7 @@ class FormFactorNearSquareLayoutTest : FormFactorLayoutTest() {
     override val panel = Panel.NEAR_SQUARE
     override val checked = setOf(
         "home", "spotlight", "details", "homeCompat", "spotlightCompat", "detailsCompat", "gameOptions", "settings", "settingsSoundSection", "achievements", "achievementsHub",
-        "activity", "apps", "steamSignIn", "steamGridDbKey", "themePicker", "systemStatus", "store", "search", "startMenu",
+        "activity", "apps", "steamSignIn", "steamGridDbKey", "systemStatus", "store", "search", "startMenu",
         "onboarding", "mediaConsent", "notice", "launchCover",
     )
 }

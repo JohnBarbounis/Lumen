@@ -29,9 +29,6 @@ import dev.odinportal.lumen.home.launch.DiscordPresenceController
 import dev.odinportal.lumen.home.launch.SecureDiscordTokenStore
 import dev.odinportal.lumen.home.launch.PrefsFrozenPackages
 import dev.odinportal.lumen.home.shell.SharedPrefsProfileStore
-import dev.odinportal.lumen.home.update.AndroidUpdateInstaller
-import dev.odinportal.lumen.home.update.GitHubReleaseSource
-import dev.odinportal.lumen.home.update.UpdateCheck
 import dev.odinportal.lumen.core.metadata.UrlConnectionHttp
 import dev.odinportal.lumen.core.store.StoreCatalog
 import dev.odinportal.lumen.core.news.NewsCatalog
@@ -43,16 +40,10 @@ import dev.odinportal.lumen.home.media.YouTubeSongPlayer
 import dev.odinportal.lumen.home.media.YouTubeSongSource
 import dev.odinportal.lumen.core.settings.DataStoreUiSettingsRepository
 import dev.odinportal.lumen.core.settings.MediaDownloads
-import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.launch.OverlayGameCloser
 import dev.odinportal.lumen.home.launch.OverlayLaunchCover
 import coil3.SingletonImageLoader
-import dev.odinportal.lumen.home.media.ExoTrailerPlayer
-import dev.odinportal.lumen.home.media.RoutingTrailerPlayer
-import dev.odinportal.lumen.home.media.TrailerCache
-import dev.odinportal.lumen.home.media.TrailerPlayerFactory
-import dev.odinportal.lumen.home.media.YouTubeTrailerPlayer
 import dev.odinportal.lumen.home.shell.IdleController
 import dev.odinportal.lumen.home.sound.SoundPoolPlayer
 import dev.odinportal.lumen.home.shell.ShellDependencies
@@ -292,7 +283,6 @@ class AppGraph(private val app: Application) {
         AndroidLibraryActions(libraryRepository, uiSettingsRepository, mainScope)
     }
     val avatarPictures: AndroidAvatarPictures by lazy { AndroidAvatarPictures(app, SteamMetadataRepository.userAgent(app)) }
-    val ownWallpapers: AndroidOwnWallpapers by lazy { AndroidOwnWallpapers(app, uiSettingsRepository, mainScope) }
     val mediaDownloads: StateFlow<MediaDownloads?> by lazy {
         uiSettingsRepository.mediaDownloads.stateIn(mainScope, SharingStarted.Eagerly, null)
     }
@@ -301,12 +291,8 @@ class AppGraph(private val app: Application) {
     }
     val artworkKeys: SteamGridDbArtworkKeys by lazy { SteamGridDbArtworkKeys(metadataRepository, backgroundScope, BuildConfig.ART_SERVER_URL) }
     val soundPlayer: SoundPoolPlayer by lazy { SoundPoolPlayer(app) }
-    private val trailerCache: TrailerCache by lazy { TrailerCache(app, TrailerCacheSize.MB_300.bytes) }
     val mediaStorage: AndroidMediaStorage by lazy {
-        AndroidMediaStorage(mediaDownloads, uiSettingsRepository, metadataRepository, { SingletonImageLoader.get(app) }, trailerCache, backgroundScope)
-    }
-    private val trailerPlayers = TrailerPlayerFactory {
-        RoutingTrailerPlayer(exoPlayer = { ExoTrailerPlayer(app, trailerCache) }, webView = { YouTubeTrailerPlayer(app) })
+        AndroidMediaStorage(mediaDownloads, uiSettingsRepository, metadataRepository, { SingletonImageLoader.get(app) }, backgroundScope)
     }
 
     val shellDependencies: ShellDependencies by lazy {
@@ -329,10 +315,16 @@ class AppGraph(private val app: Application) {
             systemActions = AndroidSystemActions(app),
             sourceApps = AndroidSourceApps(app),
             sounds = soundPlayer,
-            trailerPlayers = trailerPlayers,
             idle = idleController,
             scope = mainScope,
             versionName = BuildConfig.VERSION_NAME,
+            updates = dev.odinportal.lumen.home.update.UpdateCheck(
+                scope = mainScope,
+                source = dev.odinportal.lumen.home.update.GitHubReleaseSource(SteamMetadataRepository.userAgent(app)),
+                currentVersion = BuildConfig.VERSION_NAME,
+                stateFile = File(app.noBackupFilesDir, "update_check.txt"),
+            ),
+            updateInstaller = dev.odinportal.lumen.home.update.AndroidUpdateInstaller(app, SteamMetadataRepository.userAgent(app)),
             clock = SystemClock::uptimeMillis,
             launchCover = OverlayLaunchCover(app, uiSettings, privilegedGateway, gameOnMainDisplay = lumenDisplay::gameOnMainDisplay) { shellPreferences.swapConfirmBack.value },
             processes = AndroidGameProcesses(app, privilegedGateway),
@@ -379,19 +371,6 @@ class AppGraph(private val app: Application) {
                 }
             },
             parentalPin = dev.odinportal.lumen.home.shell.SharedPrefsPinStore(app),
-            updates = run {
-                // developer switch (debug builds): files/lumen-dev-update-repo naming another repository shows its latest
-                // release as an update, to see the Update screen and the download (Android then refuses the foreign app)
-                val devRepo = if (BuildConfig.DEBUG) runCatching { java.io.File(app.filesDir, "lumen-dev-update-repo").readText().trim() }.getOrNull() else null
-                UpdateCheck(
-                    mainScope,
-                    GitHubReleaseSource(SteamMetadataRepository.userAgent(app), devRepo ?: GitHubReleaseSource.PUBLIC_REPO),
-                    if (devRepo != null) "0.0.0" else BuildConfig.VERSION_NAME,
-                    java.io.File(app.filesDir, "update-check.txt"),
-                )
-            },
-            updateInstaller = AndroidUpdateInstaller(app, SteamMetadataRepository.userAgent(app)),
-            ownWallpapers = ownWallpapers,
             avatars = avatarPictures,
             gameDownloads = dev.odinportal.lumen.home.launch.ProviderDownloadListener.ports(app),
             gameNativeDetection = gameNativeDetector,

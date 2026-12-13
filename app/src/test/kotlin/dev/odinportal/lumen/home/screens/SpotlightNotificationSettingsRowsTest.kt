@@ -8,16 +8,13 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import dev.odinportal.lumen.core.settings.ArtBookPanelArt
 import dev.odinportal.lumen.core.settings.ArtBookSpeed
 import dev.odinportal.lumen.core.settings.IdleScreenAfter
-import dev.odinportal.lumen.core.settings.LibraryBackground
 import dev.odinportal.lumen.core.settings.LibraryTileNames
 import dev.odinportal.lumen.core.settings.LibraryTileSize
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.SpotlightSettings
-import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -142,9 +139,6 @@ class SpotlightNotificationSettingsRowsTest {
         down(SpotlightSettingsKeys.EXPANDED_ARTWORK)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(ui.spotlight.expandedArtwork)
-        down(SpotlightSettingsKeys.TRAILER_DELAY)
-        pick(2)
-        assertEquals(TrailerDelay.NEVER, ui.spotlight.trailerDelay)
 
         // no Idle screen row (the screensaver is off, user 2026-12-05)
         compose.onNodeWithTag(SpotlightSettingsKeys.IDLE_SCREEN).assertDoesNotExist()
@@ -185,10 +179,6 @@ class SpotlightNotificationSettingsRowsTest {
         down(GridSettingsKeys.NAMES)
         pick(1)
         assertEquals(LibraryTileNames.ALWAYS, ui.gameLibrary.names)
-        down(GridSettingsKeys.BACKGROUND)
-        // game art is the default (user, 2026-12-07)
-        pick(-1)
-        assertEquals(LibraryBackground.WALLPAPER, ui.gameLibrary.background)
         down(GridSettingsKeys.DIM)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(ui.gameLibrary.dimNotInstalled)
@@ -206,14 +196,7 @@ class SpotlightNotificationSettingsRowsTest {
         down(LibrarySettingsKeys.ACHIEVEMENTS)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(ui.library.achievements)
-        down(LibrarySettingsKeys.TRAILERS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.library.trailers)
-
         // Art Book
-        down(ArtBookSettingsKeys.PANEL_ART)
-        pick(1)
-        assertEquals(ArtBookPanelArt.GAMES, ui.artBook.panelArt)
         down(ArtBookSettingsKeys.LOGOS)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(ui.artBook.logos)
@@ -232,9 +215,9 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals("spotlight_order", focused())
         assertEquals(
             setOf(
-                GridSettingsKeys.TILE_SIZE, GridSettingsKeys.NAMES, GridSettingsKeys.BACKGROUND, GridSettingsKeys.DIM,
-                LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.STATS, LibrarySettingsKeys.TRAILERS, LibrarySettingsKeys.GENRES,
-                LibrarySettingsKeys.ACHIEVEMENTS, ArtBookSettingsKeys.PANEL_ART, ArtBookSettingsKeys.LOGOS, ArtBookSettingsKeys.SPEED,
+                GridSettingsKeys.TILE_SIZE, GridSettingsKeys.NAMES, GridSettingsKeys.DIM,
+                LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.STATS, LibrarySettingsKeys.GENRES,
+                LibrarySettingsKeys.ACHIEVEMENTS, ArtBookSettingsKeys.LOGOS, ArtBookSettingsKeys.SPEED,
                 ArtBookSettingsKeys.SOURCES, ArtBookSettingsKeys.SYSTEMS,
             ),
             changedSpotlightAndNotifications(ui),
@@ -288,8 +271,8 @@ class SpotlightNotificationSettingsRowsTest {
 
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         val changed = changedSettings(
-            UiSettings(startUpSound = ui.startUpSound, hideNotInstalled = ui.hideNotInstalled), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            UiSettings(startUpSound = ui.startUpSound, hideNotInstalled = ui.hideNotInstalled), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
             homeStartTab = prefs.homeStartTab.value, homeStartFilter = prefs.homeStartFilter.value, startUpAnimation = prefs.startUpAnimation.value,
         )
         assertEquals(
@@ -315,7 +298,7 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals(SourceTab.ALL.name, d.HOME_START_TAB)
         assertEquals(HomeFilter.ALL.name, d.HOME_START_FILTER)
         assertTrue(d.START_UP_ANIMATION)
-        assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(trailers = true, genres = true, achievements = true), UiSettings().library)
+        assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(genres = true, achievements = true), UiSettings().library)
         // Opens on: the chosen source, the last one for Last used, All for a name Lumen doesn't know
         assertEquals("ALL", startTabName(d.HOME_START_TAB, "MOONLIGHT"))
         assertEquals("MOONLIGHT", startTabName(dev.odinportal.lumen.home.shell.HOME_START_LAST_USED, "MOONLIGHT"))
@@ -371,7 +354,7 @@ class SpotlightNotificationSettingsRowsTest {
         compose.runOnUiThread {
             shell.settings.state.value = ui.copy(
                 startUpSound = false,
-                spotlight = SpotlightSettings(surpriseCard = false, trailerDelay = TrailerDelay.S5),
+                spotlight = SpotlightSettings(surpriseCard = false),
                 library = dev.odinportal.lumen.core.settings.LibrarySettings(genres = false),
                 notifications = NotificationSettings(sessionCard = false, time = NoticeTime.SHORT),
             )
@@ -379,7 +362,7 @@ class SpotlightNotificationSettingsRowsTest {
         compose.waitForIdle()
         assertEquals(
             setOf(
-                SettingsKeys.START_UP_SOUND, SpotlightSettingsKeys.card(SpotlightCard.SURPRISE), SpotlightSettingsKeys.TRAILER_DELAY,
+                SettingsKeys.START_UP_SOUND, SpotlightSettingsKeys.card(SpotlightCard.SURPRISE),
                 LibrarySettingsKeys.GENRES, NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.TIME,
             ),
             changedSpotlightAndNotifications(ui),
@@ -389,7 +372,6 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals(SettingsGroup.CHANGED.key, focused())
         // Spotlight's come first under Changed, under its name
         compose.onNodeWithTag(SpotlightSettingsKeys.card(SpotlightCard.SURPRISE)).assertExists()
-        compose.onNodeWithTag(SpotlightSettingsKeys.TRAILER_DELAY).assertExists()
         compose.onNodeWithTag(SpotlightSettingsKeys.IDLE_SCREEN).assertDoesNotExist()
 
         compose.runOnUiThread { resetLumenSettings(controller) }
@@ -402,32 +384,23 @@ class SpotlightNotificationSettingsRowsTest {
     }
 
     @Test
-    fun whoIsPlayingShowsOnceTwoPeoplePlayAndTurnsTheQuestionOff() {
-        // with the profiles in Users and Accounts (user, 2026-12-07)
-        assertEquals(SettingsGroup.ACCOUNTS, settingsGroupOf(SettingsKeys.WHO_AT_START))
+    fun profileControlsStayHiddenWhenMultipleProfilesExist() {
         openGroup(SettingsGroup.ACCOUNTS)
         compose.onNodeWithTag(SettingsKeys.WHO_AT_START).assertDoesNotExist()
 
-        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2", "selene") } }
+        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 2") } }
         compose.waitForIdle()
-        assertTrue(controller.profiles.askAtStart)
-        repeat(6) { if (focused() != SettingsKeys.WHO_AT_START) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        assertEquals(SettingsKeys.WHO_AT_START, focused())
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(controller.profiles.askAtStart)
-        assertEquals(setOf(SettingsKeys.WHO_AT_START), changedSettingsNow())
-
-        compose.runOnUiThread { resetLumenSettings(controller) }
-        compose.waitForIdle()
-        assertTrue(controller.profiles.askAtStart)
+        compose.onNodeWithTag(SettingsKeys.WHO_AT_START).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsKeys.PROFILES).assertDoesNotExist()
+        assertEquals("Player 2", controller.profiles.active?.name)
     }
 
     /** What Changed holds with everything else as Lumen ships. */
     private fun changedSettingsNow(): Set<String> {
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         return changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
             askAtStart = controller.profiles.book.askAtStart,
         )
     }

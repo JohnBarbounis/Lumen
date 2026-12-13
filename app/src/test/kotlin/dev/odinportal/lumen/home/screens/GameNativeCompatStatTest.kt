@@ -142,7 +142,7 @@ class GameNativeCompatStatTest {
 
     @Test
     fun eachToneHasItsThemeColour() {
-        val colors = LumenColors.Selene
+        val colors = LumenColors.Vantablack
         assertEquals(colors.success, compatColor(CompatTone.GOOD, colors))
         assertEquals(colors.fixed.gold, compatColor(CompatTone.FAIR, colors))
         assertEquals(colors.warning, compatColor(CompatTone.BAD, colors))

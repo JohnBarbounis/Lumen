@@ -7,7 +7,6 @@ import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.SpotlightSettings
-import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.TextSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSize
@@ -26,9 +25,7 @@ class SettingsBackupTest {
         homeMode = HomeMode.SHELF,
         interfaceSounds = true,
         soundVolume = 80,
-        trailerSound = false,
         gameSongs = true,
-        songsWithoutTrailers = false,
         musicVolume = 50,
         spotlightOrder = SpotlightOrder.LAST_PLAYED,
         batterySaver = BatterySaver.WHEN_LOW,
@@ -45,12 +42,11 @@ class SettingsBackupTest {
             swapConfirmBack = true,
             homeMode = HomeMode.SPOTLIGHT,
             soundVolume = 35,
-            storeTrailers = false,
             spotlightOrder = SpotlightOrder.MOST_PLAYED,
             batterySaver = BatterySaver.ON,
             refreshPolicy = RefreshPolicy.ALWAYS_LOW,
-            ui = UiSettings(uiSize = UiSize.LARGE, textSize = TextSize.P130, reducedMotion = true, oledBlack = true, themeId = "gruvbox"),
-            downloads = MediaDownloads(consent = MediaConsent.ALLOWED, trailers = false, paused = true),
+            ui = UiSettings(uiSize = UiSize.LARGE, textSize = TextSize.P130, reducedMotion = true, oledBlack = true),
+            downloads = MediaDownloads(consent = MediaConsent.ALLOWED, paused = true),
             favourites = setOf("android:com.miHoYo.GenshinImpact", "gamenative:STEAM:1687950"),
             hidden = setOf("android:dev.nxnative.android.peanuts"),
         )
@@ -149,7 +145,6 @@ class SettingsBackupTest {
                     storeCard = false,
                     cardPictures = false,
                     expandedArtwork = false,
-                    trailerDelay = TrailerDelay.S5,
                     idleScreen = IdleScreenAfter.NEVER,
                     backgroundShade = 50,
                 ),
@@ -172,11 +167,9 @@ class SettingsBackupTest {
                 gameLibrary = dev.odinportal.lumen.core.settings.GameLibrarySettings(
                     dev.odinportal.lumen.core.settings.LibraryTileSize.SMALL,
                     dev.odinportal.lumen.core.settings.LibraryTileNames.ALWAYS,
-                    dev.odinportal.lumen.core.settings.LibraryBackground.GAME_ART,
                     dimNotInstalled = false,
                 ),
                 artBook = dev.odinportal.lumen.core.settings.ArtBookSettings(
-                    dev.odinportal.lumen.core.settings.ArtBookPanelArt.GAMES,
                     logos = false,
                     speed = dev.odinportal.lumen.core.settings.ArtBookSpeed.FAST,
                     sources = false,
@@ -229,7 +222,7 @@ class SettingsBackupTest {
         val read = SettingsBackup.fromJson(partial, current)
         assertEquals("volumes are kept in range", 100, read.soundVolume)
         assertEquals(HomeMode.SHELF, read.homeMode)
-        assertEquals("kanagawa", read.ui.themeId)
+        assertEquals(current.ui, read.ui)
         assertEquals(current.ui.uiSize, read.ui.uiSize)
         assertEquals(current.favourites, read.favourites)
     }
@@ -274,7 +267,7 @@ class SettingsBackupTest {
             homeStartTab = HOME_START_LAST_USED,
             homeStartFilter = "FAVOURITES",
             startUpAnimation = false,
-            ui = UiSettings(library = dev.odinportal.lumen.core.settings.LibrarySettings(trailers = false, genres = false, achievements = false)),
+            ui = UiSettings(library = dev.odinportal.lumen.core.settings.LibrarySettings(genres = false, achievements = false)),
         )
         assertEquals(saved, SettingsBackup.fromJson(saved.toJson(), current))
         assertEquals(saved, SettingsBackup.fromJson("""{"lumenBackup":1,"shell":{},"ui":{}}""", saved))
@@ -292,8 +285,8 @@ class SettingsBackupTest {
         assertEquals(off, SettingsBackup.fromJson("""{"lumenBackup":1,"shell":{},"ui":{}}""", off))
         val d = ShellPreferenceDefaults
         val changed = dev.odinportal.lumen.home.screens.changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
             loadingScreen = false,
         )
         assertEquals(setOf("launch_cover"), changed)

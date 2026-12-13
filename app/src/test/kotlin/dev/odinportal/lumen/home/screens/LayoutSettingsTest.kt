@@ -9,7 +9,6 @@ import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.settings.ArtBookSettings
 import dev.odinportal.lumen.core.settings.GameLibrarySettings
-import dev.odinportal.lumen.core.settings.LibraryBackground
 import dev.odinportal.lumen.core.settings.LibrarySettings
 import dev.odinportal.lumen.core.settings.LibraryTileNames
 import dev.odinportal.lumen.core.settings.LibraryTileSize
@@ -117,14 +116,11 @@ class LayoutSettingsTest {
     }
 
     @Test
-    fun theLibraryShowsGameArtBehindTheGridUnlessTheWallpaperIsChosen() {
-        // game art is the default (user, 2026-12-07)
+    fun theLibraryAlwaysShowsGameArtBehindTheGrid() {
         start(HomeMode.LIBRARY)
         compose.onNodeWithTag(LIBRARY_ART_TAG).assertExists()
-        assertTrue(controller.homeArtShown)
-        change { it.copy(gameLibrary = GameLibrarySettings(background = LibraryBackground.WALLPAPER)) }
-        compose.onNodeWithTag(LIBRARY_ART_TAG).assertDoesNotExist()
-        assertFalse(controller.homeArtShown)
+        change { it.copy(gameLibrary = GameLibrarySettings(dimNotInstalled = false)) }
+        compose.onNodeWithTag(LIBRARY_ART_TAG).assertExists()
     }
 
     @Test
@@ -161,12 +157,8 @@ class LayoutSettingsTest {
     }
 
     @Test
-    fun gameArtPanelsTryTheGamesPicturesBeforeTheTheme() {
-        val entry = ArtBookEntry("system:snes", "SNES", ArtBookTarget("EMULATION", "system:snes"), ArtBookGroup.SYSTEMS, "/art/1.jpg", moreArt = emptyList(), asset = "snes")
-        val theme = { name: String -> "file:///android_asset/artbook/art/$name.webp" }
-        assertEquals(
-            listOf(PanelPicture("/art/1.jpg", false), PanelPicture(theme("snes"), true), PanelPicture(theme("default"), true)),
-            artBookPanelPictures(entry, setOf("snes", "default"), gamesFirst = true),
-        )
+    fun gameArtPanelsUseOnlyTheGamesPictures() {
+        val entry = ArtBookEntry("system:snes", "SNES", ArtBookTarget("EMULATION", "system:snes"), ArtBookGroup.SYSTEMS, "/art/1.jpg")
+        assertEquals(listOf(PanelPicture("/art/1.jpg")), artBookPanelPictures(entry))
     }
 }

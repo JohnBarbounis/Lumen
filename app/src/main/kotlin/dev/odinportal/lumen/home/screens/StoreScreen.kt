@@ -450,9 +450,8 @@ fun StoreScreen(controller: ShellController, entry: BackStackEntry) {
     val scale = Lumen.scale
     val k = scale.seleneFit
     val width = scale.viewWidthSu / k
-    // the focused game's art behind the Store when Settings asks for it; else the theme's wallpaper shows through, a
-    // little darkened (user 2026-12-07)
-    Box(Modifier.fillMaxSize().background(if (uiSettings.storeArtBackground) colors.scrim else colors.scrimAt(STORE_WALLPAPER_SHADE))) {
+    // the focused game's art behind the Store when enabled; otherwise shade the base backdrop for legible cards and text
+    Box(Modifier.fillMaxSize().background(if (uiSettings.storeArtBackground) colors.scrim else colors.scrimAt(STORE_BASE_SHADE))) {
         if (uiSettings.storeArtBackground) StoreBackdrop(focusedItem, k)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to colors.inkAt(0.06f), 0.5f to Color.Transparent)))
         val offline = if (state.fromDisk && state.loadedAt > 0) "Offline: prices from ${storeAgo(state.loadedAt)} ago" else null
@@ -918,5 +917,5 @@ internal fun withoutOwned(state: StoreState): StoreState = state.copy(lists = st
 fun findStoreItem(state: StoreState, store: String, id: String): StoreItem? =
     state.lists.values.asSequence().flatten().firstOrNull { it.store == store && it.id == id }
 
-/** How dark the wallpaper is under the Store without game art. */
-private const val STORE_WALLPAPER_SHADE = 0.45f
+/** How dark the backdrop is under the Store without game art. */
+private const val STORE_BASE_SHADE = 0.45f

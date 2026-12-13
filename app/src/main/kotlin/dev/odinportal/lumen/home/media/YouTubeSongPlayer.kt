@@ -44,7 +44,7 @@ interface SongPlayer {
 }
 
 /**
- * A game's song through YouTube's official IFrame Player API in a hidden [WebView], as the trailers are: nothing is
+ * A game's song through YouTube's official IFrame Player API in a hidden [WebView]: nothing is
  * downloaded or extracted. The page holds a 200 × 200 CSS px player (YouTube's least) clipped into a 1-pixel view.
  * [GameMusic] releases it (the WebView leaves its parent and is destroyed) whenever Lumen is hidden or memory is trimmed,
  * and makes a new one for the next song.
@@ -84,7 +84,7 @@ class YouTubeSongPlayer(context: Context) : SongPlayer {
         webView.resumeTimers()
         webView.onResume()
         webView.loadDataWithBaseURL(
-            YouTubeTrailerPlayer.BASE_URL,
+            BASE_URL,
             songHtml(videoId, volume.coerceIn(0, 100), generation),
             "text/html",
             "utf-8",
@@ -133,7 +133,7 @@ class YouTubeSongPlayer(context: Context) : SongPlayer {
     private fun onError(fromGeneration: Int, code: Int) {
         if (fromGeneration != generation || released) return
         val videoId = playing ?: return
-        if (code in YouTubeTrailerPlayer.UNPLAYABLE_ERRORS || code == 2 || code == 5) listener?.onUnplayable(videoId)
+        if (code in UNPLAYABLE_ERRORS || code == 2 || code == 5) listener?.onUnplayable(videoId)
     }
 
     private fun onPlaying(fromGeneration: Int) {
@@ -157,6 +157,8 @@ class YouTubeSongPlayer(context: Context) : SongPlayer {
 
     companion object {
         private const val BRIDGE = "LumenSong"
+        private const val BASE_URL = "https://dev.odinportal.lumen"
+        private val UNPLAYABLE_ERRORS = setOf(100, 101, 150)
         private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
         /** A song fades in over 1.5 s and out over 0.8 s, so moving between games never cuts a song off hard. */
@@ -188,7 +190,7 @@ class YouTubeSongPlayer(context: Context) : SongPlayer {
               player = new YT.Player('player', {
                 host: 'https://www.youtube-nocookie.com',
                 width: '200', height: '200', videoId: '$videoId',
-                playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, origin: '${YouTubeTrailerPlayer.BASE_URL}' },
+                playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, origin: '$BASE_URL' },
                 events: {
                   onReady: function (event) { event.target.unMute(); event.target.setVolume(0); level = 0; event.target.playVideo(); lumenFade($volume, $FADE_IN_MS); },
                   onStateChange: function (event) { if (event.data === 1) { $BRIDGE.onPlaying($generation); } if (event.data === 0) { event.target.seekTo(0, true); event.target.playVideo(); } },

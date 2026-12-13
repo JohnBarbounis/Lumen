@@ -50,8 +50,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.core.steam.GameAchievement
-import dev.odinportal.lumen.core.steam.SteamAccount
-import dev.odinportal.lumen.core.steam.SteamAccountState
+import dev.odinportal.lumen.core.retro.RaAccountState
+import dev.odinportal.lumen.core.retro.RetroAchievements
+import dev.odinportal.lumen.core.retro.RomRef
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
@@ -68,14 +69,12 @@ import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.label
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
 
@@ -89,11 +88,7 @@ data class AchievementSet(val gameId: String, val appId: Int, val title: String,
     fun earned(grade: TrophyGrade): Int = items.count { it.unlocked && TrophyGrade.of(it.info.percent) == grade }
 }
 
-/**
- * Every Steam game's achievements together, read one game after another; [checked] of [total] while it runs. [playerError]
- * says why Steam wouldn't give the player's unlocks (e.g. an expired sign-in); those games are left out rather than shown
- * at a misleading 0%.
- */
+/** ROM achievements read for the hub; [checked] of [total] while loading. */
 data class AchievementsHubState(
     val sets: List<AchievementSet> = emptyList(),
     val checked: Int = 0,
@@ -122,53 +117,50 @@ enum class HubSort(val label: String) {
 }
 
 /**
- * Reads every owned Steam game's achievements (Steam's schema and the player's unlocks, the same as a game's own list)
- * one after another, keeping them for half an hour. Only with a Steam sign-in.
+ * Reads signed-in RetroAchievements ROMs one after another, keeping results for half an hour.
  */
 @Stable
 class AchievementsHubData(
     private val scope: CoroutineScope,
-    private val steam: SteamAccount,
-    private val seen: AchievementSeenStore,
-    private val games: () -> List<Triple<String, Int, String>>,
+    private val retro: RetroAchievements,
+    private val roms: () -> List<RomRef>,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutableState = MutableStateFlow(AchievementsHubState())
     val state: StateFlow<AchievementsHubState> = mutableState
     private var job: Job? = null
+    private var account: RaAccountState? = null
 
     fun load(force: Boolean = false) {
-        if (steam.state.value !is SteamAccountState.SignedIn) return
+        val current = retro.state.value
+        if (current != account) {
+            forget()
+            account = current
+        }
+        if (current !is RaAccountState.SignedIn) return
         if (job?.isActive == true) return
         val now = state.value
         if (!force && now.loadedAt > 0 && clock() - now.loadedAt < FRESH_MILLIS) return
         job = scope.launch {
-            val list = games()
-            mutableState.update { it.copy(checked = 0, total = list.size, running = true, playerError = null) }
+            val romList = roms()
+            mutableState.update { it.copy(checked = 0, total = romList.size, running = true, playerError = null) }
             val sets = ArrayList<AchievementSet>()
             var playerError: String? = null
-            list.forEachIndexed { i, (gameId, appId, title) ->
+            romList.forEachIndexed { i, rom ->
                 try {
-                    val fetched = steam.achievements(appId)
-                    val refused = fetched.playerError
-                    if (fetched.items.isNotEmpty() && refused != null) {
-                        // every one would read as locked: say why instead of a 0% row
-                        if (playerError == null) {
-                            playerError = refused
-                            LumenLog.w("LumenAchievements", "Steam didn't give the player's unlocks", refused)
-                        }
-                    } else if (fetched.items.isNotEmpty()) {
-                        val stamped = if (fetched.playerKnown) withContext(Dispatchers.IO) { seen.stamp(appId, fetched, clock() / 1000) } else fetched
-                        sets += AchievementSet(gameId, appId, title, stamped.items)
+                    val result = retro.progress(rom, force = force)
+                    if (result != null && result.achievements.items.isNotEmpty()) {
+                        sets += AchievementSet(rom.libraryId, result.raGameId, rom.title, result.achievements.items)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IOException) {
-                    LumenLog.w("LumenAchievements", "No achievements for a game", "$title: ${e.message}")
+                    LumenLog.w("LumenAchievements", "RetroAchievements couldn't be read", e.message)
+                    if (playerError == null) playerError = "RetroAchievements couldn't be reached."
                 }
-                mutableState.update { it.copy(sets = if (sets.size > it.sets.size || it.loadedAt == 0L) sets.toList() else it.sets, checked = i + 1, playerError = playerError) }
+                mutableState.update { it.copy(sets = sets.toList(), checked = i + 1, playerError = playerError) }
             }
-            // a refusal (e.g. a sign-in to renew) isn't kept as "read": the next visit asks again
+            // A refusal isn't kept as read: the next visit asks again.
             mutableState.update { it.copy(sets = sets.toList(), loadedAt = if (playerError == null) clock() else 0L, running = false, playerError = playerError) }
         }
     }
@@ -274,8 +266,8 @@ internal fun Modifier.peekFade(bandPx: Float, above: () -> Boolean, below: () ->
 fun AchievementsHubScreen(controller: ShellController, entry: BackStackEntry) {
     val hub = controller.achievementsHub
     val state by hub.state.collectAsStateWithLifecycle()
-    val account by controller.deps.steam.state.collectAsStateWithLifecycle()
-    LaunchedEffect(hub, account is SteamAccountState.SignedIn) { hub.load() }
+    val retroAccount by controller.deps.retro.state.collectAsStateWithLifecycle()
+    LaunchedEffect(hub, retroAccount) { hub.load() }
     val library by controller.deps.library.games.collectAsStateWithLifecycle()
     val metadata by controller.deps.metadata.all.collectAsStateWithLifecycle()
     var sort by remember { mutableStateOf(HubMemory.sort) }
@@ -337,13 +329,11 @@ fun AchievementsHubScreen(controller: ShellController, entry: BackStackEntry) {
         Column(Modifier.padding(start = (96f * k).su, top = (56f * k).su)) {
             LText("Achievements", type.title.copy(fontSize = scale.sp(44f * k), fontWeight = FontWeight.SemiBold))
             val refused = state.playerError
-            val signInBy = (account as? SteamAccountState.SignedIn)?.signInByMillis
             val line = when {
-                account !is SteamAccountState.SignedIn -> "Sign in to Steam (Settings > Users and Accounts) to see them."
+                retroAccount !is RaAccountState.SignedIn -> "Sign in to RetroAchievements in Settings."
                 state.running -> "Checking your games… ${state.checked} of ${state.total}"
-                refused != null -> dev.odinportal.lumen.core.steam.SteamPlayerErrors.line(refused)
-                sets.isEmpty() -> "None of your Steam games has achievements yet."
-                signInBy != null -> dev.odinportal.lumen.core.steam.SteamPlayerErrors.signInBy(signInBy)
+                refused != null -> refused
+                sets.isEmpty() -> "No achievements found for your games."
                 // the totals are at the top right
                 else -> null
             }

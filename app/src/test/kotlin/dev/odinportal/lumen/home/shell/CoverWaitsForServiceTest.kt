@@ -77,4 +77,16 @@ class CoverWaitsForServiceTest {
         assertEquals(1, shell.launcher.launched.size)
         assertNull(controller.launchingGame)
     }
+
+    @Test
+    fun anOldDisabledPreferenceStillWaitsForTheCover() {
+        shell.preferences.setLoadingScreen(false)
+        controller.launch(pcGame)
+        idle()
+        assertEquals(emptyList<String>(), shell.launcher.launched.map { it.id })
+        cover.bound = true
+        cover.binds.complete(true)
+        idle()
+        assertEquals(listOf(pcGame.id), cover.shown)
+    }
 }

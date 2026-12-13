@@ -611,7 +611,7 @@ class AndroidLibraryRepository(
      */
     private suspend fun releaseReadGrantIfUnused(uri: Uri) {
         val prefs = settings.currentAppPreferences()
-        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.wallpapersTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris
+        val locations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris
         if (locations.none { SafLocation.sameGrant(it, uri.toString()) }) releaseGrant(SafLocation.grantUri(uri))
     }
 

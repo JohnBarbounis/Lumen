@@ -25,7 +25,6 @@ import dev.odinportal.lumen.home.ui.lumenDropShadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.testTag
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
@@ -62,14 +61,13 @@ private const val FADE_IN_MILLIS = 300
 /**
  * Selene's Collection achievements block (`Main.xaml:192-268`), bottom right above the covers: a 52 trophy disc (gold
  * once every one is earned), then ACHIEVEMENTS, the count large with "/ total" beside it, the percent on the right, and
- * a 6-high glowing bar, 250 wide. From the hub's Steam data (loaded once when Collection opens, kept half an hour).
+ * a 6-high glowing bar, 250 wide.
  */
 @Composable
 internal fun LibraryAchievements(controller: ShellController, game: State<GameView?>, modifier: Modifier = Modifier) {
-    val gameId = game.value?.id
-    LaunchedEffect(controller) { controller.achievementsHub.load() }
-    val hub by controller.achievementsHub.state.collectAsStateWithLifecycle()
-    val count = remember(hub.sets, gameId) { libraryAchievements(hub.sets, gameId) } ?: return
+    val gameId = game.value?.id ?: return
+    val totals by detailsAchievements(controller, gameId)
+    val count = totals?.let { LibraryAchievementCount(it.first, it.second) } ?: return
     val reduced = Lumen.motion.reduced
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(gameId) {

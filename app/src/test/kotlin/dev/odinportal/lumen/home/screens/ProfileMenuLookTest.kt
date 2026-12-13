@@ -18,7 +18,6 @@ import dev.odinportal.lumen.home.shell.MemoryProfileStore
 import dev.odinportal.lumen.home.shell.Profile
 import dev.odinportal.lumen.home.shell.ProfileBook
 import dev.odinportal.lumen.home.shell.ShellController
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,7 +61,7 @@ class ProfileMenuLookTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val games = (1..6).map { fakeGame(it).copy(artwork = GameArtwork(coverUri = "file:///missing/g$it.png")) }
         val profiles = MemoryProfileStore().apply {
-            write(ProfileBook(listOf(Profile("p", "Alex", "selene", emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
+            write(ProfileBook(listOf(Profile("p", "Alex", emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
         }
         val shell = FakeShell(games = games, scope = scope, profileStore = profiles)
         shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
@@ -87,7 +86,7 @@ class ProfileMenuLookTest {
         // a point inside the first row, in its end padding past the name
         val x = (row.positionInRoot.x + row.size.width - 12).toInt()
         val y = (row.positionInRoot.y + row.size.height / 2).toInt()
-        val focus = SelenePalettes.byId("selene").colors.focus.toArgb()
+        val focus = dev.odinportal.lumen.home.theme.LumenColors.Vantablack.focus.toArgb()
         val pixel = screen.getPixel(x, y)
         fun near(a: Int, b: Int) = kotlin.math.abs(a - b) <= 24
         assertTrue(

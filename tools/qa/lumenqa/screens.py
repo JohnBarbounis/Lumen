@@ -38,7 +38,6 @@ RECIPES: dict[str, tuple[list[str], float, list[str]]] = {
     # Spotlight row
     **{f"home-spotlight-{c}-card": (to_card(c), 1.5, []) for c in CARDS},
     "home-spotlight-game": (G, 1.0, []),
-    "home-spotlight-trailer-card": (G, 4.5, []),
     "home-spotlight-pills": (G + ["D"], 1.2, []),
     "home-spotlight-screenshots": (G + ["D", "D"], 1.5, []),
     "viewer": (G + ["D", "D", "A"], 2.5, ["B"]),
@@ -68,9 +67,8 @@ RECIPES: dict[str, tuple[list[str], float, list[str]]] = {
     "search": (["hold:SELECT:0.8"], 2.0, ["B"]),
     **{page: (to_card(page) + ["A"], 3.0, ["B"]) for page in ("captures", "activity", "achievements", "surprise", "news", "store")
        if page in CARDS},
-    # Start menu items (D-6: it opens on Search): profile, edit profile, Apps, [Search], Settings, Theme, Sound
+    # Start menu items (D-6: it opens on Search): profile, edit profile, Apps, [Search], Settings, Sound
     "apps": (["START", "wait:1.0", "L", "A"], 2.5, ["B"]),
-    "theme-picker": (["START", "wait:1.0", "R", "R", "A"], 2.5, ["B"]),
     "profile-edit": (["START", "wait:1.0", "L", "L", "A"], 2.5, ["B"]),
     "profiles": (["START", "wait:1.0", "L", "L", "L", "A"], 2.5, ["B"]),
     # Settings (Start held reopens the last section; 'section:N' walks Down to section N, read from the highlight)

@@ -124,8 +124,36 @@ object LumenMigrations {
         }
     }
 
+    /** Trailer metadata is no longer used; keep every other metadata field and all game data. */
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE `metadata_new` (`gameId` TEXT NOT NULL, `description` TEXT, `developer` TEXT, " +
+                    "`publisher` TEXT, `releaseDate` TEXT, `genresJson` TEXT NOT NULL DEFAULT '[]', `coverUri` TEXT, " +
+                    "`squareUri` TEXT, `heroUri` TEXT, `heroBlurUri` TEXT, `logoUri` TEXT, " +
+                    "`screenshotsJson` TEXT NOT NULL DEFAULT '[]', `screenshotsFullJson` TEXT NOT NULL DEFAULT '[]', " +
+                    "`dominantColor` INTEGER, `heroBrightness` REAL, `source` TEXT, `status` TEXT NOT NULL DEFAULT 'OK', " +
+                    "`attempts` INTEGER NOT NULL DEFAULT 0, `artBytes` INTEGER NOT NULL DEFAULT 0, " +
+                    "`artEvicted` INTEGER NOT NULL DEFAULT 0, `fetchedAtMillis` INTEGER NOT NULL, " +
+                    "`criticScore` INTEGER, `communityScore` INTEGER, PRIMARY KEY(`gameId`))",
+            )
+            db.execSQL(
+                "INSERT INTO `metadata_new` (`gameId`, `description`, `developer`, `publisher`, `releaseDate`, " +
+                    "`genresJson`, `coverUri`, `squareUri`, `heroUri`, `heroBlurUri`, `logoUri`, `screenshotsJson`, " +
+                    "`screenshotsFullJson`, `dominantColor`, `heroBrightness`, `source`, `status`, `attempts`, " +
+                    "`artBytes`, `artEvicted`, `fetchedAtMillis`, `criticScore`, `communityScore`) " +
+                    "SELECT `gameId`, `description`, `developer`, `publisher`, `releaseDate`, `genresJson`, `coverUri`, " +
+                    "`squareUri`, `heroUri`, `heroBlurUri`, `logoUri`, `screenshotsJson`, `screenshotsFullJson`, " +
+                    "`dominantColor`, `heroBrightness`, `source`, `status`, `attempts`, `artBytes`, `artEvicted`, " +
+                    "`fetchedAtMillis`, `criticScore`, `communityScore` FROM `metadata`",
+            )
+            db.execSQL("DROP TABLE `metadata`")
+            db.execSQL("ALTER TABLE `metadata_new` RENAME TO `metadata`")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-        MIGRATION_9_10, MIGRATION_10_11,
+        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
     )
 }

@@ -3,29 +3,28 @@
 Lumen has no account of its own, no analytics, no ads and no telemetry. Nothing about you or your device is sent to
 Lumen's author. Your library, play history, profiles, captures and settings stay on your device.
 
-Lumen goes online only to fetch things for the screens you open. Each request goes straight from your device to the
+Lumen goes online to fetch things for the screens you open or actions you request. Each request goes from your device to the
 service named below, which sees your IP address as with any website.
 
-Game art and trailers download by default, so your library has its art from the start. Game art includes separate
-SteamGridDB wide grids for Spotlight when available. Turn either off, or stop downloads altogether, in Settings > Art
+Game art downloads by default, so your library has its art from the start. Game art includes separate
+SteamGridDB wide grids for Spotlight when available. Turn it off, or stop downloads altogether, in Settings > Art
 and Downloads.
 
 ## What goes online, and why
 
 | What | Sent to | What they receive |
 |---|---|---|
-| Game artwork, details, screenshots and trailers | Steam's public store pages and CDN (`store.steampowered.com`, `api.steamcmd.net`), SteamGridDB | A game's name or Steam app ID |
+| Game artwork, details and screenshots | Steam's public store pages and CDN (`store.steampowered.com`, `api.steamcmd.net`), SteamGridDB | A game's name or Steam app ID |
 | Details, backgrounds and screenshots for games that aren't on Steam | Lumen's game-info relay (a Cloudflare Worker, `lumen-game-info.mattxslv.workers.dev`), which asks Playnite's IGDB service (`api2.playnite.link`) and, if needed, [RAWG](https://rawg.io); pictures from IGDB (`images.igdb.com`) or RAWG's CDN (`media.rawg.io`) | Lumen's relay receives a game's name, or the IGDB / RAWG id it gave for it, and passes only that on (never your IP address or anything about you). The relay stores nothing about you; it only caches the answers |
 | More artwork for games Steam doesn't cover | Lumen's artwork server (a Cloudflare Worker that forwards to SteamGridDB, `lumen-art.mattxslv.workers.dev`), or SteamGridDB directly with your own key | A game's name or SteamGridDB / Steam ID. The server stores nothing about you; it only caches SteamGridDB's answers |
-| Trailers | Steam's CDN, YouTube (`youtube-nocookie.com`) | The video being played |
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
 | News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
+| Check for updates (when selected in Settings > System) | GitHub (`api.github.com`, `github.com` and GitHub's download hosts) | Your IP address; downloads occur only when you choose to update |
 | Achievements (only if you sign in) | Steam (`api.steampowered.com`, `steamcommunity.com`) | Your Steam sign-in, to read your achievements |
 | Games installed on your PC (only with PC streaming and a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the computers signed in to your Steam account and the games installed on your PC, so only those are added to it |
 | Your Steam Family's shared games (only with a Steam sign-in) | Steam (`api.steampowered.com`) | Your Steam sign-in, to list the games your Steam Family shares with you, so one you installed in GameNative shows in Lumen; kept in memory only |
-| ROM achievements (only if you sign in during setup or in Settings) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and the RetroAchievements ids of the games you open. Your ROM files never leave the device: Lumen hashes them on the device |
+| ROM achievements (only if you sign in during setup or in Settings) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and matched game IDs. The achievements hub and Activity screen can check library ROMs; Lumen hashes ROMs on the device, without uploading them |
 | Discord account, friends, game activity, and direct messages (only after you sign in during setup or in Settings; game activity sharing only when enabled in Settings > Users and Accounts > Discord) | Discord, through its Social SDK and OAuth sign-in; avatar images from `cdn.discordapp.com` | Discord receives the account-link request and friend-list requests. When sharing is enabled, it also receives the title and public HTTPS cover URL of the game Lumen launched while it is open. If you grant the separate messaging permission, Lumen can load recent DM history and receive new messages while connected; messages are sent to Discord only when you choose Send. Lumen loads friend avatars from Discord's CDN |
-| Update check (can be turned off in Settings > Notifications) | GitHub (`api.github.com`) | Nothing about you |
 
 ## On your device only
 
@@ -50,9 +49,8 @@ and Downloads.
 - **Layout previews**: a screenshot of each home layout, taken by Lumen itself for Settings > Home Screen > Layout, kept
   in Lumen's own app storage and never shared or uploaded. Retake there replaces one; uninstalling removes them.
 - **Captures** (your screenshots and clips): read from your photos and videos when you allow it, never uploaded.
-- **Pictures you choose for a game** (Game options > Artwork) are copied into Lumen's own storage, cut to size, and kept
-  when the art cache is cleared. Choosing "Next ... from SteamGridDB" asks SteamGridDB (or Lumen's artwork server) for
-  that game's pictures as the automatic art does. Emulator apps you add (Settings > Games > Custom emulators) are kept
+- **Pictures chosen for a game** are copied into Lumen's own storage, cut to size, and kept when the art cache is
+  cleared. Choosing artwork from SteamGridDB asks SteamGridDB (or Lumen's artwork server) for that game's pictures. Emulator apps you add (Settings > Games > Custom emulators) are kept
   as the app's name and package name, on the device and in your backups.
 - **Backups** you make in Settings > System are files you choose where to save. They hold your settings, favourites,
   hidden games and apps, collections, chosen emulators and PC runners, the kids' PIN as a salted hash, your RetroAchievements username and

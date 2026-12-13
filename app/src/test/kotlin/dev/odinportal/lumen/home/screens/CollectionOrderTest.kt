@@ -107,8 +107,8 @@ class CollectionOrderTest {
     fun aChangedCollectionOrderShowsInChanged() {
         val d = ShellPreferenceDefaults
         fun changed(order: CollectionOrder) = changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
             collectionOrder = order,
         )
         assertFalse(SettingsKeys.COLLECTION_ORDER in changed(CollectionOrder.NAME))

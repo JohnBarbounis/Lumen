@@ -81,7 +81,6 @@ object ProblemReport {
             appendLine("Android: ${env.androidRelease} (SDK ${env.sdk}), ${env.buildDisplay}")
             appendLine("Fingerprint: ${env.fingerprint}")
             appendLine("Screen: ${env.screenWidthPx}x${env.screenHeightPx}, ${env.densityDpi} dpi")
-            appendLine("Theme: ${safeId(state.settings.themeId)}, background: ${backgroundKind(state.settings.wallpaper)}")
             appendLine("Changed settings: ${state.changedSettings.sorted().joinToString(", ").ifEmpty { "none" }}")
             appendLine("Games: ${gameCounts(state.games)}; hidden ${state.hiddenGames}")
             appendLine(
@@ -122,15 +121,6 @@ object ProblemReport {
     private val CRASH_TIME = Regex("""^time=(\d{1,15})\b""")
 
     private fun yesNo(on: Boolean) = if (on) "yes" else "no"
-
-    private fun safeId(id: String): String = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(24).ifEmpty { "?" }
-
-    private fun backgroundKind(wallpaper: String?): String = when {
-        wallpaper == null -> "theme"
-        wallpaper == dev.odinportal.lumen.home.theme.SeleneWallpapers.SYSTEM -> "android"
-        wallpaper.startsWith("content:") || wallpaper.startsWith("file:") || wallpaper.startsWith("/") -> "own"
-        else -> "bundled"
-    }
 
     private fun gameCounts(games: List<GameEntry>): String {
         val counts = games.groupingBy { it.source }.eachCount()

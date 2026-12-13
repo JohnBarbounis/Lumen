@@ -161,8 +161,9 @@ fun ActivityScreen(controller: ShellController, entry: BackStackEntry) {
     val along = remember { mutableStateMapOf<Int, Int>() }
     var col by remember { mutableIntStateOf(0) }
     val hub by controller.achievementsHub.state.collectAsStateWithLifecycle()
-    // the trophies read in the background; the focused game gets its line when they're in (Selene's AchievementsData.All)
-    LaunchedEffect(Unit) { controller.achievementsHub.load() }
+    // The focused game gets its progress when the hub has read it.
+    val retroAccount by controller.deps.retro.state.collectAsStateWithLifecycle()
+    LaunchedEffect(retroAccount) { controller.achievementsHub.load() }
     val viewScale = Lumen.scale
     val across = run {
         val rowK = viewScale.seleneFit

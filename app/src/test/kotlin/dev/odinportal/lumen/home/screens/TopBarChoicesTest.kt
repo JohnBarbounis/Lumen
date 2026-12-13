@@ -27,8 +27,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Two choices from the Reddit feedback (2026-12): Sound > Music > Trailer audio (game music, trailer sound or muted, one
- * choice instead of two switches that overrode each other) and Theme and Display > Top bar > Source logos.
+ * Home Screen > Top bar > Source logos and the soundtrack setting.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -40,31 +39,11 @@ class TopBarChoicesTest {
 
     private val d = ShellPreferenceDefaults
 
-    private fun changed(ui: UiSettings = UiSettings(), trailerSound: Boolean = d.TRAILER_SOUND, gameSongs: Boolean = d.GAME_SONGS): Set<String> =
+    private fun changed(ui: UiSettings = UiSettings()): Set<String> =
         changedSettings(
-            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, trailerSound, null, gameSongs,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
         )
-
-    @Test
-    fun trailerAudioDefaultsToGameMusicAndEachChoiceReadsBack() {
-        assertEquals(TrailerAudio.GAME_MUSIC, TrailerAudio.of(d.TRAILER_SOUND, d.GAME_SONGS))
-        for (audio in TrailerAudio.entries) assertEquals(audio, TrailerAudio.of(audio.trailerSound, audio.gameSongs))
-        // trailer sound on wins, as the player hears it today
-        assertEquals(TrailerAudio.TRAILER_SOUND, TrailerAudio.of(trailerSound = true, gameSongs = false))
-        assertEquals(listOf("Game music", "Trailer sound", "Muted"), TrailerAudio.entries.map { it.label })
-    }
-
-    @Test
-    fun trailerAudioIsOneRowUnderMusicAndCountsAsChangedOnce() {
-        assertEquals(SettingsGroup.SOUND, settingsGroupOf(SettingsKeys.TRAILER_SOUND))
-        assertEquals("Music", settingsSectionOf(SettingsKeys.TRAILER_SOUND))
-        assertTrue(changed().isEmpty())
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(trailerSound = true))
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(gameSongs = false))
-        // trailer sound with songs off is still just "Trailer sound"
-        assertEquals(setOf(SettingsKeys.TRAILER_SOUND), changed(trailerSound = true, gameSongs = false))
-    }
 
     @Test
     fun sourceLogosSitUnderTopBarAndCountAsChanged() {
@@ -86,8 +65,8 @@ class TopBarChoicesTest {
     @Test
     fun sourceLogosRoundTripThroughABackupAndReset() {
         val backup = SettingsBackup(
-            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
+            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80,
+            gameSongs = true, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = MediaDownloads(),
             favourites = emptySet(), hidden = emptySet(),
         )

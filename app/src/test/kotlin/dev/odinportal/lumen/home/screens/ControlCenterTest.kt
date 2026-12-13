@@ -3,9 +3,10 @@ package dev.odinportal.lumen.home.screens
 import android.app.Application
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import dev.odinportal.lumen.home.fakes.FakeDeviceControls
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -68,10 +69,7 @@ class ControlCenterTest {
         }
     }
 
-    /**
-     * User, 2026-12-07: no Search in the menu (View is Search); Captures, Achievements and Activity instead, nine items,
-     * opening on Settings in the middle. No Power.
-     */
+    /** Only Apps, Settings, and Achievements remain; Settings opens in the middle. */
     @Test
     fun theMenuOpensOnSettingsInTheMiddleWithNoSearchOrPower() {
         start()
@@ -80,11 +78,13 @@ class ControlCenterTest {
         compose.onNodeWithText("Search").assertDoesNotExist()
         compose.onNodeWithText("Power").assertDoesNotExist()
         val menu = ControlCenter(controller)
-        assertEquals(
-            listOf("profile", "editProfile", "apps", "captures", "settings", "achievements", "activity", "theme", "sound"),
-            menu.items().map { it.key },
-        )
-        assertEquals(4, menu.openIndex(menu.items()))
+        assertEquals(listOf("apps", "settings", "achievements"), menu.items().map { it.key })
+        assertEquals(1, menu.openIndex(menu.items()))
+        val rootBounds = compose.onRoot().getUnclippedBoundsInRoot()
+        val settingsBounds = compose.onNodeWithTag(menuItemTag("settings")).getUnclippedBoundsInRoot()
+        val rootCenter = (rootBounds.left.value + rootBounds.right.value) / 2f
+        val settingsCenter = (settingsBounds.left.value + settingsBounds.right.value) / 2f
+        assertEquals(rootCenter, settingsCenter, 1f)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
     }
@@ -103,20 +103,6 @@ class ControlCenterTest {
     }
 
     @Test
-    fun theSoundCardMutesWithAOrX() {
-        start()
-        press(KeyEvent.KEYCODE_BUTTON_START)
-        compose.onNodeWithText("45%").assertExists()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, 4)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertTrue(shell.deviceControls.mutedNow)
-        compose.onAllNodesWithText("Muted").onFirst().assertExists()
-        press(KeyEvent.KEYCODE_BUTTON_X)
-        assertEquals(false, shell.deviceControls.mutedNow)
-    }
-
-    @Test
     fun editProfileWithoutAProfileOpensWhosPlaying() {
         start()
         press(KeyEvent.KEYCODE_BUTTON_START)
@@ -126,26 +112,16 @@ class ControlCenterTest {
         assertTrue(controller.navigator.current.destination is Destination.Who)
     }
 
-    /**
-     * Choosing a menu item plays exactly one sound: the item's own (the screen it opens, or its card). The menu used to
-     * play Confirm and then the screen opening played its sound too, so Apps sounded twice.
-     */
+    /** Choosing a menu item plays only the screen's sound, without an extra menu Confirm. */
     @Test
     fun eachMenuItemPlaysExactlyOneSound() {
         start()
         shell.systemActions.apps = (1..12).map { dev.odinportal.lumen.home.shell.InstalledApp("App $it", "pkg.app$it") }
-        // the menu opens on Settings (index 4 of profile, edit, apps, captures, settings, achievements, activity, theme, sound);
-        // a screen opens with Confirm, a card with the panel sound (user, 2026-12-07)
+        // The menu opens on Settings; each screen opens with Confirm.
         val expected = linkedMapOf(
-            -4 to UiSound.CONFIRM, // Switch profile: who's playing
-            -3 to UiSound.CONFIRM, // Edit profile (no profile yet: who's playing)
-            -2 to UiSound.CONFIRM, // Apps
-            -1 to UiSound.CONFIRM, // Captures
+            -1 to UiSound.CONFIRM, // Apps
             0 to UiSound.CONFIRM, // Lumen settings
             1 to UiSound.CONFIRM, // Achievements
-            2 to UiSound.CONFIRM, // Activity
-            3 to UiSound.CONFIRM, // Theme
-            4 to UiSound.OPEN_PANEL, // the Sound card
         )
         for ((offset, sound) in expected) {
             compose.runOnUiThread { controller.goHome() }

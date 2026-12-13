@@ -6,34 +6,6 @@ Selene's own sounds (MIT, Matthew Silva): navigation.wav (moving), Boot.wav (sta
 
 Background music: third_party/music/selene-ost.ogg is "Selene OST", the default background music Selene sets: the login music (audio/LoginOST.mp3) of the Aniki ReMake Playnite theme by Mike Aniki (https://github.com/Mike-Aniki/Aniki-ReMake, MIT License), re-encoded to Opus and raised 10 dB. The file's own tag reads "UI#12 (UI/UI058_Equip_Off)" (2008) and its original source is unknown, so it may not be Mike Aniki's to license. It is bundled by the maintainer's choice, is not covered by Lumen's license, and will be removed or replaced if a rights holder asks.
 
-Background video: third_party/backdrop/selene-background.mp4 is Selene's looping background, from the maintainer's legacy setup (origin not recorded); re-encoded to HEVC; it will be replaced if asked. selene-default-background.jpg is a still from it.
-
-Wallpapers: third_party/wallpapers come from the theme collection of Omarchy (https://github.com/basecamp/omarchy) and its contributors, grouped by the theme they shipped with, as Selene bundles them (re-encoded to 1920x1080). Each image remains the property of its artist; they are not covered by Lumen's MIT license and will be replaced if asked.
-- "The Great Wave off Kanagawa" by Katsushika Hokusai (public domain) - `kanagawa/1-kanagawa.jpg`
-- "The Backwater" by Charles William Wyllie (public domain) - `gruvbox/1-the-backwater.jpg`
-- "A Basket of Flowers" by Jan Brueghel the Younger, The Metropolitan Museum of Art (public domain) - `gruvbox/2-flower-basket.jpg`
-- 17th-century Dutch and Flemish landscapes (public domain) - `gruvbox/3-village-square.jpg`, `gruvbox/4-idyllic-procession.jpg`
-- "Inner Levels" by DVAULTZ - `last-horizon/4-new-horizons.jpg`
-- "Yoru Swirl Buck" by Maxteabag - `tokyo-night/2-swirl-buck.jpg`
-
-Sample home: third_party/sample holds Steam store art, used only in the theme and background previews to show what a home looks like (as Selene does): Clair Obscur: Expedition 33 (background, cover, logo; (c) Sandfall Interactive / Kepler Interactive) and the covers of Hades II (Supergiant Games), Hollow Knight: Silksong (Team Cherry), Baldur's Gate 3 (Larian Studios), Elden Ring (FromSoftware / Bandai Namco) and Cyberpunk 2077 (CD PROJEKT RED). All rights belong to their owners; not covered by Lumen's license. Any of them is removed on request.
-
 Icons: Material Symbols Rounded by Google (https://github.com/google/material-design-icons), Apache License 2.0 (licenses/Apache-2.0.txt), as res/drawable/ic_sym_*.xml. The screenshot, Do Not Disturb, Wi-Fi and Bluetooth icons (ic_sym_screenshot, ic_sym_do_not_disturb, ic_sym_wifi, ic_sym_wifi_off, ic_sym_bluetooth) are the Android Open Source Project's own system icons (frameworks/base), Copyright The Android Open Source Project, Apache License 2.0 (licenses/Apache-2.0.txt).
 
 Avatars: third_party/avatars are Selene's profile pictures (re-encoded to 192x192). The JPEGs are Xbox gamer pictures from Microsoft's public gamerpic server (`<pack>-<number>.jpg` matches the original file names); they remain the property of Microsoft and the respective game publishers. The WebPs are the animated GIFs Selene ships, re-encoded to animated WebP. None are covered by Lumen's MIT license; rights holders can ask for removal.
-
-Art Book: artbook/ (outside third_party) holds the system artwork and logos of Art Book Next by Anthony Caccese (https://github.com/anthonycaccese/art-book-next-es-de; most logos modified from Dan Patrick's redrawn console logos, some artwork by theUnBurn), licensed CC BY-NC-SA 2.0, not covered by Lumen's MIT license. Details and full credits: artbook/LICENSE.txt.
-
-Art Book panel art replaced with pixel art (2026-12-07), cut to Art Book's panel shape (artbook/art/):
-  steam.webp: "Cyberpunk Street Environment" by ansimuz.com, CC-BY 3.0, https://opengameart.org/content/cyberpunk-street-environment
-  desktop.webp: "Battle Background: Hazy Hills" made by ansimuz.com, CC-BY 3.0, https://opengameart.org/content/battle-background-hazy-hills-0
-  android.webp: "Magical Road" by ansimuz, CC0, https://opengameart.org/content/magical-road-pixel-art-environment
-  dreamcast.webp: "Warped Ocean View" by ansimuz, CC0, https://opengameart.org/content/warped-ocean-view
-  n64.webp: "Sunnyland Forest of Illusion" by ansimuz, CC0, https://opengameart.org/content/sunnyland-forest-of-illusion
-  nds.webp: "Warped Miami Synth" by ansimuz, CC0, https://opengameart.org/content/warped-miami-synth
-  windows.webp: "City Parallax Pixel Art" by Gustavo Saraiva, CC0, https://opengameart.org/content/city-parallax-pixel-art
-  n3ds.webp: "Background clouds and mountains parallax" by FabinhoSC, CC0, https://opengameart.org/content/background-clouds-and-mountains-parallax
-  ps2.webp: "Cethiel's Desert Background Redux" by Emcee Flesher after Cethiel, CC0, https://opengameart.org/content/cethiels-desert-background-redux
-  switch.webp: "Underground Sidescroller Background" by Emcee Flesher (superpowers-html5.com), CC0, https://opengameart.org/content/underground-sidescroller-background
-  wii.webp: "Old Frogatto Clouds" by Jetrel, CC0, https://opengameart.org/content/old-frogatto-clouds
-These eleven files are not Art Book Next's; their own licences above apply, not CC BY-NC-SA.

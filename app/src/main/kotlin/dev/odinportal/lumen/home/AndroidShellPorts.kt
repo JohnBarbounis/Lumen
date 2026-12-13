@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import coil3.ImageLoader
@@ -21,13 +20,11 @@ import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.library.Integrations
 import dev.odinportal.lumen.core.library.RefreshReport
-import dev.odinportal.lumen.core.library.SafLocation
 import dev.odinportal.lumen.core.metadata.ArtServer
 import dev.odinportal.lumen.core.metadata.CredentialState
 import dev.odinportal.lumen.core.metadata.SteamMetadataRepository
 import dev.odinportal.lumen.core.settings.DataStoreUiSettingsRepository
 import dev.odinportal.lumen.core.settings.MediaDownloads
-import dev.odinportal.lumen.home.media.TrailerCache
 import dev.odinportal.lumen.home.shell.ArtworkKeys
 import dev.odinportal.lumen.home.shell.FolderPicker
 import dev.odinportal.lumen.home.shell.HomeAliasControl
@@ -36,7 +33,6 @@ import dev.odinportal.lumen.home.display.RefreshPolicy
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LibraryActions
 import dev.odinportal.lumen.home.shell.MediaStorage
-import dev.odinportal.lumen.home.shell.OwnWallpapers
 import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
 import dev.odinportal.lumen.home.shell.ShellPreferences
 import dev.odinportal.lumen.home.shell.BatterySaver
@@ -64,11 +60,8 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val mode = MutableStateFlow(readHomeMode())
     private val sounds = MutableStateFlow(prefs.getBoolean(KEY_SOUNDS, ShellPreferenceDefaults.INTERFACE_SOUNDS))
     private val volume = MutableStateFlow(prefs.getInt(KEY_SOUND_VOLUME, ShellPreferenceDefaults.SOUND_VOLUME).coerceIn(0, 100))
-    private val trailerAudio = MutableStateFlow(prefs.getBoolean(KEY_TRAILER_SOUND, ShellPreferenceDefaults.TRAILER_SOUND))
-    private val storeVideos = MutableStateFlow(prefs.getBoolean(KEY_STORE_TRAILERS, ShellPreferenceDefaults.STORE_TRAILERS))
     private val storeTab = MutableStateFlow(prefs.getInt(KEY_STORE_START_TAB, ShellPreferenceDefaults.STORE_START_TAB).coerceAtLeast(0))
     private val songs = MutableStateFlow(prefs.getBoolean(KEY_GAME_SONGS, ShellPreferenceDefaults.GAME_SONGS))
-    private val songsAlone = MutableStateFlow(prefs.getBoolean(KEY_SONGS_WITHOUT_TRAILERS, ShellPreferenceDefaults.SONGS_WITHOUT_TRAILERS))
     private val music = MutableStateFlow(prefs.getInt(KEY_MUSIC_VOLUME, ShellPreferenceDefaults.MUSIC_VOLUME).coerceIn(0, 100))
     private val ambient = MutableStateFlow(prefs.getBoolean(KEY_BACKGROUND_MUSIC, ShellPreferenceDefaults.BACKGROUND_MUSIC))
     private val saver = MutableStateFlow(
@@ -100,11 +93,8 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private set
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
-    override val trailerSound: StateFlow<Boolean> = trailerAudio
-    override val storeTrailers: StateFlow<Boolean> = storeVideos
     override val storeStartTab: StateFlow<Int> = storeTab
     override val gameSongs: StateFlow<Boolean> = songs
-    override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
     override val backgroundMusic: StateFlow<Boolean> = ambient
     override val spotlightOrder: StateFlow<SpotlightOrder> = order
@@ -180,16 +170,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         volume.value = clamped
     }
 
-    override fun setTrailerSound(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_TRAILER_SOUND, enabled).apply()
-        trailerAudio.value = enabled
-    }
-
-    override fun setStoreTrailers(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_STORE_TRAILERS, enabled).apply()
-        storeVideos.value = enabled
-    }
-
     override fun setStoreStartTab(tab: Int) {
         prefs.edit().putInt(KEY_STORE_START_TAB, tab.coerceAtLeast(0)).apply()
         storeTab.value = tab.coerceAtLeast(0)
@@ -198,11 +178,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override fun setGameSongs(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_GAME_SONGS, enabled).apply()
         songs.value = enabled
-    }
-
-    override fun setSongsWithoutTrailers(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SONGS_WITHOUT_TRAILERS, enabled).apply()
-        songsAlone.value = enabled
     }
 
     override fun setMusicVolume(percent: Int) {
@@ -289,11 +264,8 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_HOME_OTHER = "home_layout_other"
         private const val KEY_SOUNDS = "interface_sounds"
         private const val KEY_SOUND_VOLUME = "sound_volume"
-        private const val KEY_TRAILER_SOUND = "trailer_sound"
-        private const val KEY_STORE_TRAILERS = "store_trailers"
         private const val KEY_STORE_START_TAB = "store_start_tab"
         private const val KEY_GAME_SONGS = "game_songs"
-        private const val KEY_SONGS_WITHOUT_TRAILERS = "songs_without_trailers"
         private const val KEY_MUSIC_VOLUME = "music_volume"
         private const val KEY_BACKGROUND_MUSIC = "background_music"
         private const val KEY_SPOTLIGHT_ORDER = "spotlight_order"
@@ -530,112 +502,6 @@ class AndroidLibraryActions(
 }
 
 /**
- * Selene's "Your wallpapers" over a picked folder: read access is kept across restarts, and given back when another
- * folder replaces it (unless a library source reads the same folder). The pictures are listed on each call, walking
- * the subfolders too (Selene's `Wallpapers.Yours`).
- */
-/** The pictures picked one by one that are kept, newest first. */
-private const val MAX_PICKED = 20
-
-class AndroidOwnWallpapers(
-    private val context: Context,
-    private val settings: DataStoreUiSettingsRepository,
-    scope: CoroutineScope,
-) : OwnWallpapers {
-    override val folder: StateFlow<String?> = settings.appPreferences
-        .map { it.wallpapersTreeUri }
-        .stateIn(scope, SharingStarted.Eagerly, null)
-
-    override suspend fun pictures(): List<String> = pickedPictures().filter { readable(it) } + folderPictures().filter { it !in pickedPictures() }
-
-    private suspend fun folderPictures(): List<String> = withContext(Dispatchers.IO) {
-        val tree = settings.currentAppPreferences().wallpapersTreeUri?.let(Uri::parse) ?: return@withContext emptyList()
-        val found = mutableListOf<Pair<String, String>>()
-        val pending = ArrayDeque<String>()
-        pending.add(DocumentsContract.getTreeDocumentId(tree))
-        while (pending.isNotEmpty()) {
-            val parent = pending.removeFirst()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
-            val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
-            try {
-                context.contentResolver.query(children, columns, null, null, null)?.use { rows ->
-                    while (rows.moveToNext()) {
-                        val id = rows.getString(0)
-                        val name = rows.getString(1).orEmpty()
-                        if (rows.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            pending.add(id)
-                        } else if (name.substringAfterLast('.', "").lowercase() in PICTURE_EXTENSIONS) {
-                            found += name to DocumentsContract.buildDocumentUriUsingTree(tree, id).toString()
-                        }
-                    }
-                }
-            } catch (e: SecurityException) {
-                LumenLog.w("LumenWallpapers", "No access to the wallpapers folder", e.message)
-                return@withContext emptyList()
-            } catch (e: IllegalArgumentException) {
-                LumenLog.w("LumenWallpapers", "Can't read the wallpapers folder", e.message)
-            }
-        }
-        found.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first }).map { it.second }
-    }
-
-    override suspend fun readable(uri: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            context.contentResolver.openInputStream(Uri.parse(uri))?.use { true } ?: false
-        } catch (e: SecurityException) {
-            false
-        } catch (e: java.io.IOException) {
-            false
-        } catch (e: IllegalArgumentException) {
-            false
-        }
-    }
-
-    override suspend fun setFolder(treeUri: String) = withContext(Dispatchers.IO) {
-        val uri = Uri.parse(treeUri)
-        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val previous = settings.currentAppPreferences().wallpapersTreeUri
-        settings.setWallpapersTreeUri(treeUri)
-        if (previous != null && previous != treeUri) releaseIfUnused(previous)
-    }
-
-    private val picked = context.getSharedPreferences("lumen_wallpapers", Context.MODE_PRIVATE)
-
-    private fun pickedPictures(): List<String> = picked.getString("picked", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
-
-    override suspend fun addPicture(uri: String): String? = withContext(Dispatchers.IO) {
-        try {
-            context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (e: SecurityException) {
-            LumenLog.w("LumenWallpapers", "The picture's access couldn't be kept", e.message)
-            return@withContext null
-        }
-        picked.edit().putString("picked", (listOf(uri) + pickedPictures().filter { it != uri }).take(MAX_PICKED).joinToString("\n")).apply()
-        uri
-    }
-
-    override suspend fun clearFolder() = withContext(Dispatchers.IO) {
-        val previous = settings.currentAppPreferences().wallpapersTreeUri ?: return@withContext
-        settings.setWallpapersTreeUri(null)
-        releaseIfUnused(previous)
-    }
-
-    private suspend fun releaseIfUnused(treeUri: String) {
-        val prefs = settings.currentAppPreferences()
-        val libraryLocations = listOf(prefs.gameNativeTreeUri, prefs.droidDeckTreeUri, prefs.libraryTreeUri) + prefs.romsTreeUris
-        if (libraryLocations.any { SafLocation.sameGrant(it, treeUri) }) return
-        val uri = Uri.parse(treeUri)
-        val held = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-        if (held) context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-
-    private companion object {
-        // Selene's picture types
-        val PICTURE_EXTENSIONS = setOf("jpg", "jpeg", "png", "bmp")
-    }
-}
-
-/**
  * Process-wide picker that forwards to the launcher of the current MainActivity. The pending callback
  * lives here so a result delivered to a recreated activity still reaches it.
  */
@@ -737,27 +603,19 @@ class SteamGridDbArtworkKeys(
 }
 
 /**
- * [MediaStorage] over the DataStore choices, core's art folder, Coil's disk cache and the trailer cache. The trailer
- * cache follows the Trailer cache choice as soon as it is read or changed.
+ * [MediaStorage] over the DataStore choices, core's art folder and Coil's disk cache.
  */
 class AndroidMediaStorage(
     override val downloads: StateFlow<MediaDownloads?>,
     private val settings: DataStoreUiSettingsRepository,
     private val metadata: SteamMetadataRepository,
     private val imageLoader: () -> ImageLoader,
-    private val trailerCache: TrailerCache,
     scope: CoroutineScope,
 ) : MediaStorage {
-    init {
-        scope.launch(Dispatchers.IO) {
-            downloads.filterNotNull().map { it.trailerCache.bytes }.distinctUntilChanged().collect { trailerCache.setCap(it) }
-        }
-    }
-
     override suspend fun update(transform: (MediaDownloads) -> MediaDownloads) = settings.updateMediaDownloads(transform)
 
     override suspend fun usedBytes(): Long = withContext(Dispatchers.IO) {
-        metadata.artBytesOnDisk() + (imageLoader().diskCache?.size ?: 0L) + trailerCache.usedBytes()
+        metadata.artBytesOnDisk() + (imageLoader().diskCache?.size ?: 0L)
     }
 
     override suspend fun clear() {
@@ -766,7 +624,6 @@ class AndroidMediaStorage(
             val loader = imageLoader()
             loader.diskCache?.clear()
             loader.memoryCache?.clear()
-            trailerCache.clear()
         }
     }
 }

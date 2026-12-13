@@ -146,21 +146,21 @@ class LumenColors(
     val panelGlassOverControls: Color get() = glassAt(LumenAlpha.PANEL_GLASS_OVER_CONTROLS)
 
     companion object {
-        val Selene = LumenColors(
-            accent = Color(0xFF9CCBFF),
-            accentLight = Color(0xFFEAF3FF),
-            accentInk = Color(0xFF9CCBFF),
+        val Vantablack = LumenColors(
+            accent = Color(0xFF8D8D8D),
+            accentLight = Color(0xFFFFFFFF),
+            accentInk = Color(0xFF8D8D8D),
             focus = Color(0xFFFFFFFF),
-            onFocus = Color(0xFF111111),
+            onFocus = Color(0xFF000000),
             ink = Color(0xFFFFFFFF),
-            scrim = Color(0xFF000000),
-            glass = Color(0xFF14181F),
-            success = Color(0xFF3DDC84),
+            scrim = Color(0xFF070707),
+            glass = Color(0xFF090909),
+            success = Color(0xFFB6B6B6),
             warning = Color(0xFFFF6B6B),
-            overlay = Color(0xCC03081A),
-            controlTrack = Color(0xFF1A2A4A),
-            controlDark = Color(0xFF0A142C),
-            backdropStops = listOf(0f to Color(0xFF17244A), 0.45f to Color(0xFF0C142C), 1f to Color(0xFF05080F)),
+            overlay = Color(0xCC070707),
+            controlTrack = Color(0xFF1A1A1A),
+            controlDark = Color(0xFF090909),
+            backdropStops = listOf(0f to Color(0xFF1A1A1A), 1f to Color(0xFF070707)),
         )
     }
 }
@@ -274,9 +274,6 @@ object LumenSpacing {
     const val LIBRARY_COVER_PITCH = 225.9f
     const val LIBRARY_FIRST_COVER_X = 70.5f
 
-    /** Selene's 1422x800 Library trailer box as a share of its 1920-su width, so it keeps its proportion when UI size grows. */
-    const val LIBRARY_TRAILER_WIDTH = 1422f
-    const val LIBRARY_TRAILER_HEIGHT = 800f
     const val DETAILS_LEFT = 110f
     const val DETAILS_TOP = 96f
     const val DETAILS_WIDTH = 1060f
@@ -395,16 +392,7 @@ class LumenMotion(
     val ambientFps: Int get() = AmbientRate.fpsFor(refreshHz.floatValue)
     /** One display frame in seconds, for frame-stepped motion's first step (Selene's `1 / Ui.FrameRate`). */
     val frameSeconds: Float get() = 1f / refreshHz.floatValue
-    val trailerCard = 480
-    val trailerVideoFade = 400
-    val trailerVideoDelay = 200
-    val trailerClose = 230
-    val trailerLogo = 420
-
-    /** Selene's library trailer (`LibraryStage.Fade`): in over 700 ms while the art goes, out in 250, the art back in 300. */
-    val libraryTrailerIn = 700
-    val libraryTrailerOut = 250
-    val libraryArtBack = 300
+    val spotlightLogo = 420
     val stripLift = 460
 
     fun <T> tween(durationMillis: Int, delayMillis: Int = 0): FiniteAnimationSpec<T> =
@@ -413,7 +401,7 @@ class LumenMotion(
 
     fun <T> focusSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(focus)
 
-    /** The few in-out curves Selene uses: the trailer-card morph (CubicInOut) and the strip lift (QuinticInOut). */
+    /** The few in-out curves Selene uses and the strip lift (QuinticInOut). */
     fun <T> inOut(durationMillis: Int, easing: Easing): FiniteAnimationSpec<T> =
         if (reduced) androidx.compose.animation.core.tween(fast, easing = LumenEasing.CubicOut)
         else androidx.compose.animation.core.tween(durationMillis, easing = easing)

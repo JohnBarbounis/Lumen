@@ -64,7 +64,7 @@ class GitHubReleaseSource(
     companion object {
         private const val TAG = "LumenUpdate"
         private const val API = "https://api.github.com"
-        const val PUBLIC_REPO = "mattxslv/Lumen"
+        const val PUBLIC_REPO = "JohnBarbounis/Lumen"
 
         /** A non-200, non-404 answer: the hourly limit (403 or 429 with no requests left), GitHub down, or another error. */
         fun httpFailure(answer: HttpAnswer): ReleaseLookup = when {

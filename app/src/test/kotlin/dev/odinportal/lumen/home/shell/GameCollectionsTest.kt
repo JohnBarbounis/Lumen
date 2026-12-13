@@ -115,7 +115,7 @@ class GameCollectionsTest {
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         val mine = controller.collections.create("Couch co-op", firstGame = "g1")!!
 
-        controller.profiles.add("Ana", "gruvbox")
+        controller.profiles.add("Ana")
         assertTrue("a new person starts without collections", controller.collections.all.value.isEmpty())
         controller.collections.create("Finish next", firstGame = "g2")
 

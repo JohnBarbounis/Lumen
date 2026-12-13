@@ -123,6 +123,17 @@ class LumenUpdatesTest {
     }
 
     @Test
+    fun defaultSourceChecksThisProjectsReleases() = runTest {
+        val asked = mutableListOf<String>()
+        val source = GitHubReleaseSource("ua", get = { url ->
+            asked += url
+            HttpAnswer(200, body = """{"tag_name":"v3.1.0","assets":[]}""")
+        })
+        assertTrue(source.latest() is ReleaseLookup.Found)
+        assertEquals(listOf("https://api.github.com/repos/JohnBarbounis/Lumen/releases/latest"), asked)
+    }
+
+    @Test
     fun aRepositoryThatCantBeSeenIsUnavailable() = runTest {
         // a private or not yet published repository: GitHub answers 404 to both
         val source = GitHubReleaseSource("ua", "me/app") { HttpAnswer(404) }
@@ -165,7 +176,7 @@ class LumenUpdatesTest {
         val nothing = updateNotice(UpdateStatus.NothingPublished, "0.1.0")!!
         assertEquals("No updates yet", nothing.body)
         assertFalse("nothing published is normal, not an error", nothing.error)
-        assertFalse(updateNotice(UpdateStatus.SourceUnavailable, "0.1.0")!!.error)
+        assertEquals(UpdateNotice("Update check", "Release source unavailable", true), updateNotice(UpdateStatus.SourceUnavailable, "0.1.0"))
         assertEquals("No internet connection", updateNotice(UpdateStatus.Offline, "0.1.0")!!.body)
         assertTrue(updateNotice(UpdateStatus.Offline, "0.1.0")!!.error)
         assertTrue(updateNotice(UpdateStatus.RateLimited, "0.1.0")!!.body.contains("hour"))

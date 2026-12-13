@@ -10,7 +10,6 @@ import dev.odinportal.lumen.core.metadata.IngestPolicy
 import dev.odinportal.lumen.core.metadata.IngestState
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.core.settings.MediaDownloads
-import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.home.fakes.FakeMediaStorage
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -153,7 +152,7 @@ class MediaDownloadsTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
 
-        assertEquals(MediaDownloads(consent = MediaConsent.ALLOWED, gameArt = true, trailers = false), downloads)
+        assertEquals(MediaDownloads(consent = MediaConsent.ALLOWED, gameArt = true), downloads)
     }
 
     @Test
@@ -241,21 +240,14 @@ class MediaDownloadsTest {
     }
 
     @Test
-    fun settingsSwitchesArtTrailersAndTheTrailerCache() {
+    fun settingsSwitchesGameArt() {
         start(MediaDownloads(consent = MediaConsent.ALLOWED))
         compose.runOnUiThread { controller.navigate(Destination.Settings) }
         compose.waitForIdle()
 
         clickRow(DownloadSettingsKeys.GAME_ART)
-        clickRow(DownloadSettingsKeys.TRAILERS)
-        clickRow(DownloadSettingsKeys.TRAILER_CACHE)
-        // the cache's list opens on 300 MB: one down is 1 GB
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-
         assertFalse(downloads.gameArt)
-        assertFalse(downloads.trailers)
-        assertEquals(TrailerCacheSize.GB_1, downloads.trailerCache)
+        compose.onNodeWithText("Trailers").assertDoesNotExist()
     }
 
     @Test
@@ -265,7 +257,7 @@ class MediaDownloadsTest {
         openSettingsRow(DownloadSettingsKeys.CLEAR)
 
         compose.onNodeWithText("Clear downloaded media?").assertExists()
-        compose.onNodeWithText("Removes 1.2 GB of art and cached trailers.")
+        compose.onNodeWithText("Removes 1.2 GB of downloaded media.")
             .assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("the safe answer is chosen first", 0, shell.mediaStorage.cleared)
@@ -363,7 +355,7 @@ class MediaDownloadsTest {
         val d = dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
         fun changed(downloads: MediaDownloads) = changedSettings(
             dev.odinportal.lumen.core.settings.UiSettings(), downloads, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
-            d.TRAILER_SOUND, d.STORE_TRAILERS, d.GAME_SONGS, d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER,
             dev.odinportal.lumen.home.shell.BatterySaver.WHEN_LOW, dev.odinportal.lumen.home.display.RefreshPolicy.DYNAMIC, d.HOME_MODE,
         )
         assertFalse(DownloadSettingsKeys.PAUSE in changed(MediaDownloads()))

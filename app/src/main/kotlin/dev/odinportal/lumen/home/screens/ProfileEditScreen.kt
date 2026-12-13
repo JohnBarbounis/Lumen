@@ -40,8 +40,8 @@ import dev.odinportal.lumen.home.ui.LText
 
 private const val MAX_NAME = 16
 
-/** Selene's profile steps: name, avatar, theme, background. */
-internal const val PROFILE_STEPS = 4
+/** Profile setup steps: name and avatar. */
+internal const val PROFILE_STEPS = 2
 
 /**
  * A profile's name, Selene's first profile step (`ProfileSteps.NameStep`): the name on the system keyboard, which comes up
@@ -57,7 +57,6 @@ fun ProfileEditScreen(controller: ShellController, entry: BackStackEntry, profil
         if (editing == null) manager.dropDraft()
         mutableStateOf(editing?.name.orEmpty())
     }
-    val themeId = editing?.themeId ?: "selene"
     val field = rememberTextEntry(controller.onKeyboardToggled)
 
     LaunchedEffect(field) {
@@ -106,7 +105,7 @@ fun ProfileEditScreen(controller: ShellController, entry: BackStackEntry, profil
     val k = minOf(1f, (scale.viewHeightSu - 104f) / (1080f - 140f))
     // their own picture (as on Who's playing?), the name as it is typed (QA 2026-12-05: editing showed the initial)
     val preview = (editing ?: manager.draft.takeIf { profileId == null })?.copy(name = name.ifEmpty { "?" })
-        ?: Profile(profileId ?: "new", name.ifEmpty { "?" }, themeId, emptySet(), HomeMode.SPOTLIGHT)
+        ?: Profile(profileId ?: "new", name.ifEmpty { "?" }, emptySet(), HomeMode.SPOTLIGHT)
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.TopCenter).padding(top = (60f * k).su), horizontalAlignment = Alignment.CenterHorizontally) {
             LText("What should we call you?", type.screenTitle.copy(fontSize = scale.sp(40f * k)), Modifier.padding(bottom = (20f * k).su))
@@ -179,7 +178,7 @@ internal fun ProfileStepDots(step: Int, modifier: Modifier = Modifier) {
 
 /** The profile steps are done (saved, or left from their first): back to where they were opened from. */
 internal fun ShellController.leaveProfileSteps() {
-    while (navigator.current.destination.let { it is Destination.ProfileEdit || it is Destination.AvatarPicker || (it is Destination.ThemePicker && it.profileId != null) }) {
+    while (navigator.current.destination.let { it is Destination.ProfileEdit || it is Destination.AvatarPicker }) {
         if (!navigator.back()) break
     }
 }

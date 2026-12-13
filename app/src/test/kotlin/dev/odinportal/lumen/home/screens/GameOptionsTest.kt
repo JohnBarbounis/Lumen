@@ -173,9 +173,24 @@ class GameOptionsTest {
         start(native.id)
         press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
         press(KeyEvent.KEYCODE_BUTTON_A)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        ArtKind.entries.forEach { kind ->
+            compose.onNodeWithText("${kind.label} from device").assertDoesNotExist()
+            compose.onNodeWithText("Next ${kind.label.lowercase()} from SteamGridDB").assertDoesNotExist()
+            compose.onNodeWithText("Choose ${kind.label.lowercase()} from SteamGridDB").assertExists()
+        }
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.ArtworkPicker(native.id, ArtKind.WIDE_GRID), controller.navigator.current.destination)
+    }
+
+    @Test
+    fun artworkPickerRequiresDownloadsToBeAllowed() {
+        start(native.id, MediaConsent.NOT_NOW)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.GameOptions(native.id), controller.navigator.current.destination)
+        assertEquals("Artwork", controller.notice?.title)
     }
 
     @Test

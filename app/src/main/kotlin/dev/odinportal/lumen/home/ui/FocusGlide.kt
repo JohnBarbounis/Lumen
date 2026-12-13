@@ -28,7 +28,7 @@ package dev.odinportal.lumen.home.ui
  * and the outline grows and moves with the item. Its corner grows with it too; `outsetPx` sets the outline off the edge.
  *
  * A single item that doesn't move (a button, a card): `Modifier.focusGlow(focused)` draws the same look on it. Tiles
- * that draw their own outline (Selene tiles, media tiles, the trailer card) use [drawFocusGlowLine] and
+ * that draw their own outline (Selene tiles, media tiles) use [drawFocusGlowLine] and
  * [drawFocusSheen] with a [rememberFocusSheen].
  *
  * The sheen: a soft diagonal band of white at low alpha, one gradient-filled rounded rect per frame, drawn only while a
@@ -153,7 +153,7 @@ fun DrawScope.drawFocusGlow(rect: Rect, style: FocusGlowStyle, alpha: Float = 1f
 
 /**
  * The crisp outline, inside [rect]'s edge, in [color]: the one focus look, shared by the gliding outline and the tiles
- * that draw their own (Selene tiles, media tiles, the trailer card). No glow round it (user, 2026-12-07).
+ * that draw their own (Selene tiles, media tiles). No glow round it (user, 2026-12-07).
  */
 fun DrawScope.drawFocusGlowLine(rect: Rect, color: Color, linePx: Float, cornerPx: Float, alpha: Float = 1f) {
     if (alpha <= 0f || rect.isEmpty) return

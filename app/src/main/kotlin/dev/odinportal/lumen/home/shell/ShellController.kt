@@ -28,7 +28,6 @@ import dev.odinportal.lumen.core.metadata.MetadataRepository
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.NotificationSettings
-import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSettingsRepository
 import dev.odinportal.lumen.core.steam.SteamAccount
@@ -37,9 +36,6 @@ import dev.odinportal.lumen.home.input.InputSink
 import dev.odinportal.lumen.home.media.CaptureLibrary
 import dev.odinportal.lumen.home.media.CaptureStore
 import dev.odinportal.lumen.home.media.NoCaptures
-import dev.odinportal.lumen.home.media.TrailerController
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import androidx.compose.runtime.snapshotFlow
 import dev.odinportal.lumen.home.media.SongSource
 import dev.odinportal.lumen.home.media.SongPlayer
@@ -49,9 +45,6 @@ import dev.odinportal.lumen.home.media.AmbientMusic
 import dev.odinportal.lumen.home.media.AmbientPlayer
 import dev.odinportal.lumen.home.media.GameMusic
 import dev.odinportal.lumen.home.media.NoAmbientPlayer
-import dev.odinportal.lumen.home.media.TrailerFormat
-import dev.odinportal.lumen.home.media.TrailerPlayerFactory
-import dev.odinportal.lumen.home.media.TrailerPolicy
 import dev.odinportal.lumen.home.sound.SoundPlayer
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.sound.UiSounds
@@ -71,7 +64,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import dev.odinportal.lumen.home.update.UpdateStatus
 import dev.odinportal.lumen.core.library.SafLocation
 import androidx.core.net.toUri
@@ -103,14 +95,12 @@ class ShellDependencies(
     val systemActions: SystemActions,
     val sourceApps: SourceApps,
     val sounds: SoundPlayer,
-    val trailerPlayers: TrailerPlayerFactory,
     val idle: IdleController,
     /** Main-thread scope that outlives a single screen (notices, settings writes, refreshes). */
     val scope: CoroutineScope,
     val versionName: String,
     /** Monotonic milliseconds, for the move-tick throttle. */
     val clock: () -> Long,
-    val trailerPolicy: TrailerPolicy = TrailerPolicy(),
     val launchCover: LaunchCoverPort = NoLaunchCover,
     val processes: GameProcesses = NoGameProcesses,
     /** The play sessions of the games Lumen starts: one per launch, however often the player comes back to Lumen. */
@@ -150,7 +140,6 @@ class ShellDependencies(
     /** Selene's update check against the public repository's releases; null in tests. */
     val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
     val updateInstaller: dev.odinportal.lumen.home.update.UpdateInstaller? = null,
-    val ownWallpapers: OwnWallpapers = NoOwnWallpapers,
     val avatars: AvatarPictures = NoAvatarPictures,
     val gameDownloads: GameDownloads = NoGameDownloads,
     /** Which GameNative games are installed, worked out without Frontend Sync (downloads, launches, its screens). */
@@ -298,21 +287,14 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     /** The selected game's song (Selene's UniPlaySong behaviour). */
     val music = GameMusic(deps.scope, deps.songs, deps.songPlayers)
 
-    /** Selene's background music (UniPlaySong's default track) whenever no game song or trailer sound plays (D-4). */
+    /** Selene's background music (UniPlaySong's default track) whenever no game song plays (D-4). */
     val ambient = AmbientMusic(deps.scope, deps.ambientPlayers)
 
     /** From Play until Lumen leaves the front: the background music fades out under the loading screen. */
     private var holdMusicForLaunch by mutableStateOf(false)
-    /** Every Steam game's achievements together (Selene's Achievements card and hub). */
-    val achievementsHub = dev.odinportal.lumen.home.screens.AchievementsHubData(deps.scope, deps.steam, deps.achievementsSeen, games = {
-        deps.library.games.value
-            .mapNotNull { game ->
-                dev.odinportal.lumen.home.screens.achievementAppIdOf(game.id, deps.metadata.all.value[game.id])
-                    ?.let { Triple(game.id, it, game.title) to (game.lastPlayedAtMillis ?: 0L) }
-            }
-            .sortedByDescending { it.second }
-            .map { it.first }
-            .distinctBy { it.second }
+    /** RetroAchievements progress for the achievements card and hub. */
+    val achievementsHub = dev.odinportal.lumen.home.screens.AchievementsHubData(deps.scope, deps.retro, roms = {
+        deps.library.games.value.mapNotNull(dev.odinportal.lumen.core.retro.RomRef::of)
     })
 
     /** The player's own collections (the home's filters after the built-in ones). */
@@ -345,8 +327,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     /** Selene's profiles: who's playing on this device. */
     val profiles = ProfileManager(deps, collections = { collections.all.value }) { profile ->
-        val wallpaper = shuffledWallpaper(profile.id, profile.wallpaper) ?: profile.wallpaper
-        deps.uiSettingsRepository.update { it.copy(themeId = profile.themeId, wallpaper = wallpaper, homeBackground = profile.homeBackground) }
+        deps.uiSettingsRepository.update { it.copy(homeBackground = profile.homeBackground) }
         deps.preferences.setHomeMode(profile.homeMode)
         deps.library.games.value.forEach { game ->
             val wanted = game.id in profile.favourites
@@ -355,10 +336,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         collections.replaceAll(profile.collections)
     }
     val captures = CaptureLibrary(deps.scope, deps.captureStore, deps.sessions, titles = { deps.library.games.value.associate { it.id to it.title } })
-
-    val trailers = TrailerController(deps.scope, deps.trailerPlayers, deps.trailerPolicy) { request ->
-        if (request.source.format == TrailerFormat.YOUTUBE) deps.metadata.markTrailerUnplayable(request.gameId, request.source.uri)
-    }
 
     /** A move action is being handled: the focus change it causes plays the move tick. */
     private var moveInFlight = false
@@ -376,15 +353,10 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     /** Lumen is resumed (its songs may play); false while a game or another app is in front. */
     private var lumenInFront by mutableStateOf(true)
 
-    /** Battery saver on now: trailers, songs and ambient motion rest, 60 Hz, downloads wait for the charger. */
+    /** Battery saver on now: songs and ambient motion rest, 60 Hz, downloads wait for the charger. */
     var batterySaving by mutableStateOf(false)
         private set
 
-    /** The background the look picker is trying out (Selene's live background preview), or null. */
-    var backdropPreview by mutableStateOf<dev.odinportal.lumen.home.screens.ShellBackdropPreview?>(null)
-
-    /** Whether Home has a game's art up (Selene's backdrop shows behind everything else, and its video rests meanwhile). */
-    var homeArtShown by mutableStateOf(false)
     private var batteryPercent: Int? = null
     private var batteryCharging = false
 
@@ -435,26 +407,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 known = ids
             }
         }
-        deps.scope.launch {
-            val current = deps.uiSettingsRepository.settings.first().wallpaper
-            shuffledWallpaper(profiles.active?.id, current)?.let { next ->
-                deps.uiSettingsRepository.update { if (it.wallpaper == current) it.copy(wallpaper = next) else it }
-            }
-        }
-        // one of the user's own wallpapers that can't be read any more (another folder picked, the file gone, a backup
-        // from another install): back to the theme's own, as Selene does for a missing file
-        deps.scope.launch {
-            combine(deps.uiSettingsRepository.settings.map { it.wallpaper }.distinctUntilChanged(), deps.ownWallpapers.folder) { wallpaper, _ -> wallpaper }
-                .collect { wallpaper ->
-                    if (wallpaper != null && SeleneWallpapers.isOwn(wallpaper) && !deps.ownWallpapers.readable(wallpaper)) {
-                        deps.uiSettingsRepository.update { if (it.wallpaper == wallpaper) it.copy(wallpaper = null) else it }
-                    }
-                }
-        }
-        trailers.setPreviewSound(deps.preferences.trailerSound.value)
-        deps.scope.launch { deps.preferences.trailerSound.collect { trailers.setPreviewSound(it) } }
-        // Settings > Spotlight's Trailer delay and Idle screen
-        deps.scope.launch { deps.uiSettings.map { it.spotlight.trailerDelay }.distinctUntilChanged().collect(trailers::setAutoplayDelay) }
         deps.scope.launch { deps.uiSettings.map { it.spotlight.idleScreen }.distinctUntilChanged().collect(deps.idle::setIdleScreenAfter) }
         deps.scope.launch { deps.uiSettings.map { it.buttonGuide }.distinctUntilChanged().collect(deps.idle::setButtonGuide) }
         deps.scope.launch {
@@ -479,24 +431,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             }
         }
         deps.scope.launch { deps.preferences.batterySaver.collect { onBattery(batteryPercent, batteryCharging) } }
+        // Retire old opt-ins so a saved preference cannot turn game music back on.
+        deps.preferences.setGameSongs(false)
         deps.scope.launch {
-            combine(deps.preferences.gameSongs, deps.preferences.songsWithoutTrailers, deps.preferences.musicVolume) { songs, alone, volume ->
-                Triple(songs, alone, volume)
-            }.collect { (songs, alone, volume) -> music.setPreferences(songs, alone, volume) }
+            deps.preferences.musicVolume.collect { volume -> music.setPreferences(songs = false, volume = volume) }
         }
-        deps.scope.launch {
-            snapshotFlow {
-                val playing = trailers.state as? TrailerState.Playing
-                val card = playing != null && playing.showingFrames && playing.request.slot != TrailerSlot.VIEWER
-                // a card trailer on its way (its delay, or loading): the song starts silent now, to begin with its picture
-                val request = (trailers.state as? TrailerState.Waiting)?.request ?: playing?.request
-                val coming = request != null && request.slot != TrailerSlot.VIEWER
-                // a trailer with sound gets no song from the moment it is on its way (the song would take its audio focus)
-                Triple(card, request != null && trailers.withSound, coming)
-            }.collect { (card, sound, coming) -> music.setTrailer(card, sound, coming) }
-        }
-        // the trailer's picture waits for the game's song to start, so the two begin together (user, 2026-12-07)
-        deps.scope.launch { snapshotFlow { music.songStarting }.collect { trailers.holdFrames(it) } }
         deps.scope.launch {
             combine(deps.preferences.backgroundMusic, deps.preferences.musicVolume) { on, volume -> on to volume }
                 .collect { (on, volume) -> ambient.update { it.copy(enabled = on, volume = volume) } }
@@ -514,17 +453,14 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
         deps.scope.launch {
             snapshotFlow {
-                // any trailer heard (a card, the viewer, a Store page): Selene's music pauses under a trailer's sound, from
-                // its first sound on (its picture may still wait), so it never takes the trailer's audio focus
-                val heard = trailers.state is TrailerState.Playing && trailers.soundOn
                 AmbientInputs(
-                    inFront = lumenInFront, launching = holdMusicForLaunch, gameSong = music.songPlaying, trailerSound = heard,
+                    inFront = lumenInFront, launching = holdMusicForLaunch, gameSong = music.songPlaying,
                     batterySaving = batterySaving,
                 )
             }.collect { now ->
                 ambient.update {
                     it.copy(
-                        inFront = now.inFront, launching = now.launching, gameSong = now.gameSong, trailerSound = now.trailerSound,
+                        inFront = now.inFront, launching = now.launching, gameSong = now.gameSong,
                         batterySaving = now.batterySaving,
                     )
                 }
@@ -665,10 +601,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         if (dialog === open) dialog = null
     }
 
-    /**
-     * Selene's "Download game media?" (GamesSetup.Question): what is downloaded with rough sizes, a switch for art and
-     * one for trailers, Download or Not now. [unasked] when it comes up on its own on the first home with games.
-     */
+    /** Ask before downloading media; [unasked] means this is the first automatic prompt. */
     fun askMediaDownloads(unasked: Boolean) {
         val current = deps.mediaStorage.downloads.value ?: return
         if (current.allowed) return
@@ -676,7 +609,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             ShellDialog(
                 icon = LumenIcon.INSTALL,
                 title = "Download game media?",
-                body = "Art, details and trailers from Steam, IGDB, RAWG and SteamGridDB.",
+                body = "Art and details from Steam, IGDB, RAWG and SteamGridDB.",
                 yesLabel = "Download",
                 noLabel = "Not now",
                 warning = false,
@@ -684,13 +617,12 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 scrimAlpha = if (unasked) ShellDialog.DEEP_SCRIM else ShellDialog.SCRIM,
                 switches = listOf(
                     DialogSwitch("Game art", GAME_ART_ABOUT, current.gameArt),
-                    DialogSwitch("Trailers", trailersAbout(current.trailerCache), current.trailers),
                 ),
                 startOnYes = true,
                 unasked = unasked,
                 onYes = { choices ->
                     sounds.play(UiSound.SUCCESS)
-                    updateDownloads { it.copy(consent = MediaConsent.ALLOWED, gameArt = choices[0], trailers = choices[1], paused = false) }
+                    updateDownloads { it.copy(consent = MediaConsent.ALLOWED, gameArt = choices[0], paused = false) }
                 },
                 onNo = {
                     sounds.play(UiSound.BACK)
@@ -727,7 +659,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             ShellDialog(
                 icon = LumenIcon.DELETE,
                 title = "Clear downloaded media?",
-                body = "Removes ${amount}art and cached trailers.",
+                body = "Removes ${amount}downloaded media.",
                 yesLabel = "Clear",
                 noLabel = "Keep",
                 warning = true,
@@ -827,7 +759,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         if (handled) return
         when (action) {
             InputAction.BACK -> if (!isRepeat) back()
-            InputAction.STICK_PRESS -> if (!isRepeat && trailers.toggleSound()) sounds.play(UiSound.MOVE)
             else -> Unit
         }
     }
@@ -1270,7 +1201,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     private fun keepServiceOn(thenLaunch: (() -> Unit)? = null): Boolean {
         val cover = deps.launchCover
         if (dialog != null || serviceRestore?.isActive == true) return false
-        if (!deps.preferences.loadingScreen.value || cover.isTurnedOn()) return false
+        if (cover.isTurnedOn()) return false
         val tryItself = cover.mayTurnOnItself() && serviceTriedAt != serviceChance
         val mayAsk = cover.serviceLost()
         if (!tryItself && !mayAsk) return false
@@ -1326,7 +1257,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         deps.scope.launch {
             repeat(SHIZUKU_ALLOW_LOOKS) {
                 delay(SHIZUKU_ALLOW_LOOK_MILLIS)
-                if (!deps.preferences.loadingScreen.value) return@launch
                 if (cover.isTurnedOn() || cover.turnOn() == ServiceTurnOn.ON) {
                     serviceChecksFlow.value++
                     return@launch
@@ -1370,10 +1300,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     private fun play(game: GameEntry, resume: Boolean) {
         sounds.play(UiSound.GAME_STARTING)
         holdMusicForLaunch = true
-        trailers.setResumed(false)
         val view = GameView(game, deps.metadata.all.value[game.id])
         // the service on but not bound yet (Lumen just started): the cover waits a moment for it
-        if (deps.preferences.loadingScreen.value && !deps.launchCover.canCoverGames() && deps.launchCover.isTurnedOn()) {
+        if (!deps.launchCover.canCoverGames() && deps.launchCover.isTurnedOn()) {
             if (waitingForCover) return
             waitingForCover = true
             deps.scope.launch {
@@ -1393,8 +1322,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     private var waitingForCover = false
 
     private fun launchBehindCover(game: GameEntry, view: GameView, resume: Boolean, covers: Boolean) {
-        // the player turned the loading screen off in Settings: no cover even with the service on
-        if (deps.preferences.loadingScreen.value && covers) {
+        if (covers) {
             deps.launchCover.show(view, launch = { startGame(game, resume).also { started -> chimeWhenStopped = !started } }) {
                 sounds.play(UiSound.GAME_READY)
                 deps.gameNativeDetection.launched(game)
@@ -1428,7 +1356,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     private fun bringBack(game: GameEntry) {
         sounds.play(UiSound.CONFIRM)
-        trailers.setResumed(false)
         chimeWhenStopped = false
         val hosted = GameExit.isHosted(game.source, runningPackage ?: game.packageName)
         if (!deps.gamePause.paused.value && !hosted) {
@@ -1439,7 +1366,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             if (deps.gamePause.paused.value) {
                 when (deps.gamePause.resume()) {
                     PauseResume.STILL_FROZEN -> {
-                        trailers.setResumed(lumenInFront)
                         showNotice(game.title, "Couldn't resume", art = tileArtOf(game))
                         return@launch
                     }
@@ -1597,13 +1523,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         val pkg = runningPackage
         if (entry == null || pkg == null) return
         sounds.play(UiSound.CONFIRM)
-        trailers.setResumed(false)
         // a frozen game can't be closed: it is unfrozen (and no longer watched) first
         deps.scope.launch {
             // already gone (it quit while Lumen was in front): nothing to close
             if (privilegedLook(pkg) == false) {
                 if (runningGameId == id) endRunningGame()
-                trailers.setResumed(lumenInFront)
                 return@launch
             }
             deps.gamePause.end()
@@ -1613,14 +1537,13 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     private fun closeGame(entry: GameEntry, pkg: String, then: (() -> Unit)? = null) {
         val view = GameView(entry, deps.metadata.all.value[entry.id])
-        val closed = { ok: Boolean ->
+        val closed: (Boolean) -> Unit = { ok ->
             if (ok) {
                 if (runningGameId == entry.id) endRunningGame()
                 then?.invoke()
             } else {
                 showNotice(entry.title, "Close it from Recents", art = view.tileArt)
             }
-            trailers.setResumed(lumenInFront)
         }
         if (deps.closer.canClose()) {
             deps.closer.close(view, pkg, closed)
@@ -1795,12 +1718,10 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 deps.gamePause.watch(game.packageName, game.source, game.title, game.id)
                 launchedSinceResume = true
                 onGameStarted()
-                trailers.setResumed(false)
-                deps.metadata.setPaused(true, "A game is running")
+                        deps.metadata.setPaused(true, "A game is running")
                 true
             }
             is LaunchResult.Failed -> {
-                trailers.setResumed(true)
                 holdMusicForLaunch = false
                 showLaunchFailure(game, result)
                 false
@@ -1997,7 +1918,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     }
 
     /**
-     * Lumen is in front again: trailers may play and metadata ingest resumes. The game launched last stops counting play
+     * Lumen is in front again and metadata ingest resumes. The game launched last stops counting play
      * time, and its session ends if Android says it is gone (looked at again a moment later: its last event can come late).
      */
     fun onLumenResumed() {
@@ -2009,7 +1930,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         // asked before the cover goes: still up means the player saw nothing of the game
         val coverUp = deps.launchCover.covering()
         deps.launchCover.dismissNow()
-        trailers.setResumed(true)
         applyMetadataPause()
         serviceChance++
         if (firstFrameDrawn) keepServiceOn()
@@ -2050,20 +1970,18 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         showSessionEnded(ended)
     }
 
-    /** Lumen lost the foreground: the trailer stops (the player is freed once Lumen is hidden) and media downloads wait. */
+    /** Lumen lost the foreground: media downloads wait. */
     fun onLumenPaused() {
         lumenInFront = false
         asleep = !deps.systemActions.screenOn()
         runningWatch?.cancel()
-        trailers.setResumed(false)
         // media downloads wait while Lumen is away (a game, another app) and look again on its return; asleep they go on
         applyMetadataPause()
     }
 
     /**
      * Lumen is no longer visible. After a launch without the loading screen that means the game is in front (Selene's
-     * GameReady); with the loading screen the chime waits until the game itself is on screen. The trailer and song
-     * players are freed.
+     * GameReady); with the loading screen the chime waits until the game itself is on screen. The song player is freed.
      */
     fun onLumenStopped() {
         if (launchedSinceResume) {
@@ -2073,14 +1991,13 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         releaseMediaPlayers()
     }
 
-    /** The system's memory pressure: from TRIM_MEMORY_UI_HIDDEN up, the trailer and song players are freed. */
+    /** The system's memory pressure: from TRIM_MEMORY_UI_HIDDEN up, the song player is freed. */
     fun onTrimMemory(level: Int) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) releaseMediaPlayers()
     }
 
-    /** Lumen is out of sight: ExoPlayer, the trailer WebView and the song WebView go; the next trailer or song makes new ones. */
+    /** Lumen is out of sight: the song player is freed. */
     private fun releaseMediaPlayers() {
-        trailers.releasePlayer()
         // out of sight at once: the browsing flow that turns the music off arrives a moment later, and in between the
         // release would start the song again in a new player
         if (!lumenInFront) music.setActive(false)
@@ -2143,11 +2060,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             homeMode = prefs.homeMode.value,
             interfaceSounds = prefs.interfaceSounds.value,
             soundVolume = prefs.soundVolume.value,
-            trailerSound = prefs.trailerSound.value,
-            storeTrailers = prefs.storeTrailers.value,
             storeStartTab = prefs.storeStartTab.value,
             gameSongs = prefs.gameSongs.value,
-            songsWithoutTrailers = prefs.songsWithoutTrailers.value,
             musicVolume = prefs.musicVolume.value,
             backgroundMusic = prefs.backgroundMusic.value,
             spotlightOrder = prefs.spotlightOrder.value,
@@ -2205,11 +2119,8 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         prefs.setHomeMode(backup.homeMode)
         prefs.setInterfaceSounds(backup.interfaceSounds)
         prefs.setSoundVolume(backup.soundVolume)
-        prefs.setTrailerSound(backup.trailerSound)
-        prefs.setStoreTrailers(backup.storeTrailers)
         prefs.setStoreStartTab(backup.storeStartTab)
-        prefs.setGameSongs(backup.gameSongs)
-        prefs.setSongsWithoutTrailers(backup.songsWithoutTrailers)
+        prefs.setGameSongs(false)
         prefs.setMusicVolume(backup.musicVolume)
         prefs.setBackgroundMusic(backup.backgroundMusic)
         prefs.setSpotlightOrder(backup.spotlightOrder)
@@ -2513,7 +2424,10 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     fun signOutOfRetroAchievements() {
         sounds.play(UiSound.CONFIRM)
-        runLibraryAction("Couldn't sign out of RetroAchievements") { deps.retro.signOut() }
+        runLibraryAction("Couldn't sign out of RetroAchievements") {
+            deps.retro.signOut()
+            achievementsHub.forget()
+        }
     }
 
     /**
@@ -2524,6 +2438,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         deps.scope.launch {
             val error = try {
                 deps.retro.signIn(username, key)
+                achievementsHub.forget()
                 null
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -2906,47 +2821,6 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         deps.scope.launch { deps.metadata.clearUserArt(game.id) }
     }
 
-    /** Selene's "Your wallpapers" folder: its pictures join the background picker. */
-    /** Settings > Look > Choose a picture: one picture as the background now, kept among the player's own wallpapers. */
-    fun chooseWallpaperPicture() {
-        sounds.play(UiSound.CONFIRM)
-        val opened = deps.picturePicker.pickPicture { uri ->
-            deps.scope.launch {
-                val kept = deps.ownWallpapers.addPicture(uri)
-                if (kept == null) {
-                    showNotice("Couldn't use the picture", "")
-                } else {
-                    updateSettings { it.copy(wallpaper = kept) }
-                    showNotice("Wallpaper set", "", NoticeKind.DONE)
-                }
-            }
-        }
-        if (!opened) showNotice("No picture picker", "")
-    }
-
-    fun pickWallpapersFolder() {
-        pickFolder(refresh = false) { treeUri -> deps.ownWallpapers.setFolder(treeUri) }
-    }
-
-    /** No own wallpapers any more; a background that was one of them goes back to the theme's own. */
-    fun clearWallpapersFolder() {
-        sounds.play(UiSound.CONFIRM)
-        runLibraryAction("Couldn't clear the folder") {
-            deps.ownWallpapers.clearFolder()
-        }
-    }
-
-    /**
-     * Selene's wallpaper shuffle (`Profiles.ShuffleWallpaper`): once per start for each person, another of their own
-     * wallpapers when "Shuffle my wallpapers" is on and [current] is one of them; null keeps [current].
-     */
-    private suspend fun shuffledWallpaper(profileId: String?, current: String?): String? {
-        if (current == null || !SeleneWallpapers.isOwn(current)) return null
-        if (!deps.uiSettingsRepository.settings.first().shuffleWallpapers) return null
-        if (!WallpaperShuffle.shuffled.add(profileId.orEmpty())) return null
-        return SeleneWallpapers.shuffled(current, deps.ownWallpapers.pictures())
-    }
-
     private fun pickFolder(
         initialUri: String? = null,
         refresh: Boolean = true,
@@ -3169,16 +3043,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
         const val GAME_ART_ABOUT = "Covers, backgrounds, logos and screenshots · a few MB per game"
 
-        fun trailersAbout(cache: TrailerCacheSize): String =
-            if (cache == TrailerCacheSize.OFF) "Streamed while you browse · nothing kept" else "Streamed while you browse · cached up to ${cache.label()}"
     }
-}
-
-fun TrailerCacheSize.label(): String = when (this) {
-    TrailerCacheSize.OFF -> "Off"
-    TrailerCacheSize.MB_150 -> "150 MB"
-    TrailerCacheSize.MB_300 -> "300 MB"
-    TrailerCacheSize.GB_1 -> "1 GB"
 }
 
 /** Storage in Selene's words: "1.2 GB", "340 MB", "4.5 MB". */
@@ -3194,8 +3059,3 @@ fun formatBytes(bytes: Long): String {
 
 /** The session card's game ([gameId]) and how long this session was. */
 data class SessionCard(val id: Long, val gameId: String, val playedMillis: Long)
-
-/** The people whose wallpaper was shuffled since Lumen started (the process, not each screen rebuild). */
-private object WallpaperShuffle {
-    val shuffled: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
-}

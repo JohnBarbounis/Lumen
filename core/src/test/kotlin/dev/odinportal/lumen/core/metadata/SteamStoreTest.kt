@@ -31,30 +31,6 @@ class SteamStoreTest {
     }
 
     @Test
-    fun currentMovieFormatYieldsDashAndHlsManifests() {
-        val trailers = SteamStore.parseAppDetails(1687950, fixture("appdetails-1687950.json"))!!.trailers
-
-        assertEquals(2, trailers.size)
-        val first = trailers.first()
-        assertEquals("Launch Trailer (Unrated)", first.title)
-        assertTrue(first.dashUrl!!.endsWith("dash_h264.mpd?t=1722428147"))
-        assertTrue(first.hlsUrl!!.contains("hls_264_master.m3u8"))
-        assertNull(first.mp4Url)
-        assertTrue(first.posterUri!!.contains("movie.293x165.jpg"))
-    }
-
-    @Test
-    fun legacyMovieFormatYieldsHttpsMp4AndHighlightComesFirst() {
-        val details = SteamStore.parseAppDetails(413150, fixture("appdetails-legacy-movies.json"))!!
-
-        assertEquals(listOf("1.6 Update", "Stardew Valley Trailer"), details.trailers.map { it.title })
-        val update = details.trailers[0]
-        assertEquals("https://cdn.akamai.steamstatic.com/steam/apps/256815000/movie480.mp4?t=1711128146", update.mp4Url)
-        assertNull(update.dashUrl)
-        assertEquals("https://cdn.akamai.steamstatic.com/steam/apps/256660296/movie_max.mp4?t=1454099186", details.trailers[1].mp4Url)
-    }
-
-    @Test
     fun shortDescriptionHtmlAndEntitiesAreStripped() {
         val details = SteamStore.parseAppDetails(413150, fixture("appdetails-legacy-movies.json"))!!
 

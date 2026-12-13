@@ -76,8 +76,8 @@ class EmulatorAndEsDeTest {
     fun aSystemsChoiceCountsAsChanged() {
         val d = ShellPreferenceDefaults
         val changed = changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
             systemEmulators = mapOf("psx" to retro),
         )
         assertEquals(setOf(SettingsKeys.emulator("psx")), changed)

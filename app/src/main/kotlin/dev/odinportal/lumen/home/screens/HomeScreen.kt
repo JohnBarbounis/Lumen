@@ -46,8 +46,6 @@ import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.settings.MediaConsent
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.media.SongGame
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
@@ -781,9 +779,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val artBookSettings = uiSettings.artBook
     val artSections = remember(views, platforms, chosenMode, collectionOrder, artBookSettings, pinnedApps) {
         if (chosenMode != HomeMode.ART_BOOK) return@remember emptyList()
-        // Game art on every panel: no panel leaves its game's picture to the others for the theme's own
-        val shipped = if (artBookSettings.panelArt == dev.odinportal.lumen.core.settings.ArtBookPanelArt.GAMES) emptySet() else ArtBookAssets.art
-        artBookSections(views, platforms, shipped, collectionOrder, sources = artBookSettings.sources, systems = artBookSettings.systems, pinnedApps = pinnedApps)
+        artBookSections(views, platforms, collectionOrder, sources = artBookSettings.sources, systems = artBookSettings.systems, pinnedApps = pinnedApps)
     }
     val artEntries = remember(artSections) { artSections.map { it.entry } }
     val artGames = remember(artSections) { artSections.associate { it.entry.key to it.games } }
@@ -810,7 +806,6 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
             sourcePackage = controller.deps.sourceApps::packageName,
             isRunning = { controller.isRunning(it.entry) },
             achievements = { game, modifier -> LibraryAchievements(controller, game, modifier) },
-            trailer = { game -> ArtBookTrailer(controller, game) },
         )
     }
 
@@ -1384,16 +1379,13 @@ private fun HomeHints(
     sortHint: Boolean = false,
 ) {
     val key = focus.focusedKey
-    // Selene's R3 hint (`HomeHints`, `LibraryStage`): shown while a trailer plays, naming what R3 does next.
-    val trailer = (controller.trailers.state as? TrailerState.Playing)?.takeIf { it.showingFrames }
-    val soundHint = trailer?.let { listOf(Hint(InputAction.STICK_PRESS, if (controller.trailers.soundOn) "Trailer sound off" else "Trailer sound")) }.orEmpty()
     val right = when {
         key == null || key == HomeKeys.HOLD || HomeKeys.isGame(key) ->
             if (hasGames) {
                 val focusedId = key?.substringAfter(':')
                 val running = focusedId != null && (focusedId == controller.runningGameId || controller.suspendedGames.any { it.gameId == focusedId })
                 val install = !running && library.firstOrNull { it.id == focusedId }?.installState == InstallState.NOT_INSTALLED
-                soundHint + listOfNotNull(
+                listOfNotNull(
                     Hint(InputAction.LEFT_STICK_PRESS, "Sort").takeIf { sortHint },
                     // While running, Resume and Close game live on the focusable pills (press Up), so their hints are
                     // dropped here (user, 2026-12-08); Game options stays.
@@ -1404,14 +1396,14 @@ private fun HomeHints(
             } else {
                 emptyList()
             }
-        key.startsWith("run:") -> soundHint + listOf(Hint(InputAction.ALT, "Game options"))
+        key.startsWith("run:") -> listOf(Hint(InputAction.ALT, "Game options"))
         key.startsWith("shot:") -> listOf(Hint(InputAction.CONFIRM, "View"))
         key.startsWith(HomeKeys.LIBRARY_SORT) -> listOf(Hint(InputAction.BACK, "Close"), Hint(InputAction.CONFIRM, "Select"))
         key.startsWith("pic:") -> listOf(Hint(InputAction.CONFIRM, "Open"))
         // Selene's card hints: "Y Move · A Open"
         key.startsWith("card:") -> listOf(Hint(InputAction.ALT, "Move"), Hint(InputAction.CONFIRM, "Open"))
         key.startsWith("tab:") -> listOf(Hint(InputAction.CONFIRM, "Browse"))
-        key == ART_BOOK_FOCUS_KEY -> soundHint + artBookHints
+        key == ART_BOOK_FOCUS_KEY -> artBookHints
         key == HomeKeys.EMPTY_ACTION && emptyAction?.label != null -> listOf(Hint(InputAction.CONFIRM, emptyAction.label))
         key == HomeKeys.EMPTY_SECONDARY && emptyAction?.secondaryLabel != null ->
             listOf(Hint(InputAction.CONFIRM, emptyAction.secondaryLabel))

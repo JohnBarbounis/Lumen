@@ -146,7 +146,6 @@ fun GameOptionsScreen(controller: ShellController, entry: BackStackEntry, gameId
     val game = games.firstOrNull { it.id == gameId } ?: hidden.firstOrNull { it.id == gameId }
     val emulatorChoices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val offHome by deps.preferences.offHomeGames.collectAsStateWithLifecycle()
-    val userArt by deps.metadata.userArt.collectAsStateWithLifecycle()
 
     LaunchedEffect(game == null) {
         if (game == null && controller.navigator.current == entry) controller.navigator.back()
@@ -175,7 +174,7 @@ fun GameOptionsScreen(controller: ShellController, entry: BackStackEntry, gameId
         OptionLevel.MAIN -> GameCopies.copiesOf(game, games).let { copies ->
             gameOptions(controller, game, emulatorChoices.games[game.id], copies.any { it.id in offHome }, copies.size) { levels.add(it) }
         }
-        OptionLevel.ARTWORK -> artworkOptions(controller, game, userArt[game.id].orEmpty())
+        OptionLevel.ARTWORK -> artworkOptions(controller, game)
         OptionLevel.METADATA -> metadataOptions(controller, game)
         OptionLevel.EMULATOR -> emulatorOptions(controller, game, emulatorChoices.games[game.id])
         OptionLevel.RUNNER -> emulatorChoices.runners.let { runnerOptions(controller, game, games) }
@@ -410,7 +409,7 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
             controller.openPulse()
         })
     }
-    if (achievementAppIdOf(game.id, controller.deps.metadata.all.value[game.id]) != null) {
+    if (achievementAppIdOf(game.id) != null || dev.odinportal.lumen.core.retro.RomRef.of(game) != null) {
         add(GameOption("Achievements", null, LumenIcon.ACHIEVEMENTS, opens = true) {
             controller.navigate(Destination.Achievements(game.id))
         })
@@ -738,27 +737,13 @@ private fun sourceOptions(controller: ShellController, game: GameEntry, library:
         }
     }
 
-/**
- * Artwork: a picture of the player's own for the cover, tile, Spotlight artwork, background or logo, or one of SteamGridDB's
- * chosen from a grid or the next of them (with media downloads on); [chosen] are the kinds already the player's. Use
- * automatic art gives them all up.
- */
-private fun artworkOptions(controller: ShellController, game: GameEntry, chosen: Set<dev.odinportal.lumen.core.metadata.ArtKind>): List<GameOption> = buildList {
-    val online = controller.deps.mediaStorage.downloads.value?.allowed == true
-    dev.odinportal.lumen.core.metadata.ArtKind.entries.forEach { kind ->
-        add(GameOption("${kind.label} from device", if (kind in chosen) "Your picture" else null, LumenIcon.FOLDER) { controller.chooseGameArt(game, kind) })
-    }
-    if (online) {
-        dev.odinportal.lumen.core.metadata.ArtKind.entries.forEach { kind ->
-            add(GameOption("Choose ${kind.label.lowercase()} from SteamGridDB", null, LumenIcon.APPS, opens = true) {
+private fun artworkOptions(controller: ShellController, game: GameEntry): List<GameOption> =
+    dev.odinportal.lumen.core.metadata.ArtKind.entries.map { kind ->
+        GameOption("Choose ${kind.label.lowercase()} from SteamGridDB", null, LumenIcon.APPS, opens = true) {
+            if (controller.deps.mediaStorage.downloads.value?.allowed == true) {
                 controller.navigate(Destination.ArtworkPicker(game.id, kind))
-            })
-        }
-        dev.odinportal.lumen.core.metadata.ArtKind.entries.forEach { kind ->
-            add(GameOption("Next ${kind.label.lowercase()} from SteamGridDB", null, LumenIcon.REFRESH) { controller.nextProviderArt(game, kind) })
+            } else {
+                controller.showNotice("Artwork", "Turn on downloads in Settings.")
+            }
         }
     }
-    if (chosen.isNotEmpty()) {
-        add(GameOption("Use automatic art", "Gives up your pictures for this game.", LumenIcon.CLOSE, warn = true) { controller.useAutomaticArt(game) })
-    }
-}

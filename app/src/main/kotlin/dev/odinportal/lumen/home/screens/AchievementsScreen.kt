@@ -103,13 +103,8 @@ fun steamAppIdOf(gameId: String): Int? {
     return parts[2].toIntOrNull()
 }
 
-/**
- * The Steam app whose achievements a game has: a Steam game's own, else the Steam app its art was matched to (a PC game
- * streamed through Moonlight, an Android port), so any game also sold on Steam shows them (user, 2026-12-07: 007 First
- * Light from the PC had none).
- */
-fun achievementAppIdOf(gameId: String, meta: dev.odinportal.lumen.core.metadata.GameMetadata?): Int? =
-    steamAppIdOf(gameId) ?: meta?.steamAppId
+/** Achievement data must belong to this Steam game, not a title matched for artwork. */
+fun achievementAppIdOf(gameId: String): Int? = steamAppIdOf(gameId)
 
 /** Selene's trophy grades: the game's own, else from how rare it is (under 5 %: gold, under 25 %: silver). */
 enum class TrophyGrade(val label: String, val color: Color) {
@@ -157,7 +152,7 @@ fun AchievementsScreen(controller: ShellController, entry: BackStackEntry, gameI
     val metadata by deps.metadata.all.collectAsStateWithLifecycle()
     val account by deps.steam.state.collectAsStateWithLifecycle()
     val game = games.firstOrNull { it.id == gameId }?.let { GameView(it, metadata[it.id]) }
-    val appId = achievementAppIdOf(gameId, metadata[gameId])
+    val appId = achievementAppIdOf(gameId)
     // a ROM: RetroAchievements' achievements instead of Steam's
     val rom = remember(games, gameId) { games.firstOrNull { it.id == gameId }?.let(RomRef::of) }
     val raAccount by deps.retro.state.collectAsStateWithLifecycle()

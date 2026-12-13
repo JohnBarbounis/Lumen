@@ -15,7 +15,6 @@ import dev.odinportal.lumen.home.theme.LumenTheme
 import dev.odinportal.lumen.home.ui.ChromeState
 import dev.odinportal.lumen.home.ui.LocalChrome
 import dev.odinportal.lumen.home.ui.NowPlayingChip
-import dev.odinportal.lumen.home.ui.backdropVideoPlaying
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -156,15 +155,7 @@ class IdleFrameBudgetTest {
         press(KeyEvent.KEYCODE_DPAD_LEFT) // the first game -> the last card
         compose.mainClock.advanceTimeBy(1_000)
         compose.runOnUiThread { idle.onInput() }
-        assertEquals("Selene's backdrop video plays behind the card", true, backdropVideoPlaying)
         assertCalmCostsNothing("Spotlight card")
-        // the video holds its frame (it used to play on until the screen dimmed)
-        assertEquals(false, backdropVideoPlaying)
-        compose.runOnUiThread { idle.onInput() }
-        compose.mainClock.advanceTimeBy(FRAME_MILLIS * 2)
-        assertEquals("any input resumes it", true, backdropVideoPlaying)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertInputBringsTheMotionBack("Spotlight game")
     }
 
     @Test

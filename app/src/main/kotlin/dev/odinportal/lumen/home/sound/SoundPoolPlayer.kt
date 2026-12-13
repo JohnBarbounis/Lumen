@@ -16,8 +16,8 @@ class SoundPoolPlayer(context: Context) : SoundPlayer {
         .setMaxStreams(MAX_STREAMS)
         .setAudioAttributes(
             AudioAttributes.Builder()
-                // the media volume, like the trailers and game songs: sonification is the system stream, a second volume
-                // the volume buttons don't touch (it stayed silent while trailers played)
+                // the media volume, like game songs: sonification is the system stream, a second volume the volume
+                // buttons don't touch
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build(),

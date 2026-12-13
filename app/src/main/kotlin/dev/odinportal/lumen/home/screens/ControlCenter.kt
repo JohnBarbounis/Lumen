@@ -2,7 +2,6 @@ package dev.odinportal.lumen.home.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -58,7 +56,6 @@ import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.sound.UiSound
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.su
@@ -78,25 +75,15 @@ class MenuItem(
     val run: () -> Unit,
 )
 
-private const val VOLUME_STEP = 5
-
 /** The line under Restart? and Shut down? (Android's own power menu still asks once more). */
 internal const val POWER_BODY = "Unsaved progress is lost."
-
-/** The item the menu opens on, kept in the middle of the screen: Power, as in Selene; Search when Power can't show. */
-
-/** Selene's volume re-read while the Sound card is up (the hardware keys change it too). */
-internal const val SOUND_REFRESH_MILLIS = 500L
-
-/** The cards rise 12 su over 200 ms and fade out over 150 ms (`MenuScreen.OpenPower`, `ClosePower`). */
 
 /** One row of Selene's Power list: Sleep, Restart, Shut down; each asks first. */
 class PowerItem(val icon: LumenIcon, val label: String, val question: String, val body: String, val warning: Boolean, val run: () -> Boolean)
 
 /**
  * Selene's menu (`MenuScreen`), like a console's control center: one row of icons along the bottom over the lightly
- * shaded home. The focused icon gets a ring and its name above it; Sound and Power open a short card above their icon.
- * Menu opens it; B or Menu closes it.
+ * shaded home. The focused icon gets a ring and its name above it; Settings opens in the middle. B or Menu closes it.
  */
 @Stable
 class ControlCenter(
@@ -112,10 +99,6 @@ class ControlCenter(
         private set
     var card by mutableStateOf<String?>(null)
         private set
-    var volume by mutableIntStateOf(0)
-        private set
-    var muted by mutableStateOf(false)
-        private set
     var powerIndex by mutableIntStateOf(0)
         private set
     var status by mutableStateOf("")
@@ -130,31 +113,14 @@ class ControlCenter(
     private var layoutTo by mutableStateOf<dev.odinportal.lumen.home.shell.HomeMode?>(null)
 
     fun items(): List<MenuItem> = buildList {
-        val profile = controller.profiles.active
-        // the profile's only place on the home (no avatar in the top bar, user 2026-12-07): its menu, else who's playing
-        val profileMenu = openProfileMenu?.takeIf { profile != null }
-        add(MenuItem("profile", profile?.name ?: "Switch profile", if (profile != null && profileMenu == null) "Switch profile" else null, LumenIcon.PERSON, avatar = profile) {
-            close()
-            if (profileMenu != null) profileMenu() else controller.navigate(Destination.Who())
-        })
-        // a kids' profile has no Edit profile, Apps or Theme: only its games, Search, Settings' way out and the sound
-        val kids = profile?.kids != null
-        // Selene's Edit profile: the steps for the profile in use (with none yet, who's playing)
+        val kids = controller.profiles.activeKids != null
         if (!kids) {
-            add(MenuItem("editProfile", "Edit profile", null, LumenIcon.EDIT) {
-                close()
-                controller.navigate(profile?.let { Destination.ProfileEdit(it.id) } ?: Destination.Who())
-            })
             add(MenuItem("apps", "Apps", null, LumenIcon.APPS) {
                 close()
                 controller.navigate(Destination.Apps)
             })
         }
-        // no Search: View has it (user, 2026-12-07); Settings in the middle, where the menu opens (user, 2026-12-07)
-        add(MenuItem("captures", "Captures", null, LumenIcon.CAPTURES) {
-            close()
-            controller.navigate(Destination.Captures)
-        })
+        // Settings opens in the middle of the menu.
         add(MenuItem("settings", "Settings", null, LumenIcon.SETTINGS) {
             close()
             controller.navigate(Destination.Settings)
@@ -163,31 +129,11 @@ class ControlCenter(
             close()
             controller.navigate(Destination.AchievementsHub)
         })
-        add(MenuItem("activity", "Activity", null, LumenIcon.ACTIVITY) {
-            close()
-            controller.navigate(Destination.Activity)
-        })
-        if (!kids) {
-            add(MenuItem("theme", "Theme", SelenePalettes.byId(controller.deps.uiSettings.value.themeId).name, LumenIcon.THEME) {
-                close()
-                controller.navigate(Destination.ThemePicker())
-            })
-        }
-        val controls = controller.deps.deviceControls
-        add(MenuItem("sound", "Sound", if (controls.isMuted()) "Muted" else "${controls.volumePercent()}%", LumenIcon.SOUND) { openCard("sound") })
         val prefs = controller.deps.preferences
         // the home's layout is chosen in Settings > Home Screen > Layout only (user, 2026-12-07: not in the menu)
         val layout = layoutTo ?: prefs.homeMode.value
         // (sorting lives with the layouts themselves: the Library's sort button, Settings; not in this menu, user 2026-12-07)
         // no Power item (user, 2026-12-05): the device's own power button sleeps it
-        // one Update only: Lumen's own shows when a newer version is out (Settings > Update checks by hand)
-        val newer = controller.deps.updates?.available?.value
-        if (newer != null) {
-            add(MenuItem("update", "Update Lumen", "Lumen ${newer.version}", LumenIcon.UPDATE, badge = true) {
-                close()
-                controller.checkForUpdates()
-            })
-        }
     }
 
     /**
@@ -205,7 +151,7 @@ class ControlCenter(
 
     fun show() {
         val items = items()
-        // opens on Search, slid to the middle of the screen (user, 2026-12-05); the middle item without Search
+        // Keep Settings focused at the center of the menu.
         index = openIndex(items)
         card = null
         status = ""
@@ -219,19 +165,6 @@ class ControlCenter(
     fun close() {
         open = false
         card = null
-    }
-
-    private fun openCard(which: String) {
-        card = which
-        powerIndex = 0
-        refreshSound()
-        controller.sounds.play(UiSound.OPEN_PANEL)
-    }
-
-    /** Reads the volume and mute again (while the Sound card is up, every [SOUND_REFRESH_MILLIS]). */
-    fun refreshSound() {
-        volume = controller.deps.deviceControls.volumePercent()
-        muted = controller.deps.deviceControls.isMuted()
     }
 
     private fun askPower(item: PowerItem) {
@@ -258,31 +191,6 @@ class ControlCenter(
     fun handle(action: InputAction): Boolean {
         val items = items()
         when (card) {
-            "sound" -> when (action) {
-                InputAction.BACK -> {
-                    controller.sounds.play(UiSound.BACK)
-                    card = null
-                }
-                InputAction.MENU -> {
-                    controller.sounds.play(UiSound.BACK)
-                    close()
-                }
-                InputAction.LEFT, InputAction.RIGHT -> {
-                    val next = (volume + if (action == InputAction.RIGHT) VOLUME_STEP else -VOLUME_STEP).coerceIn(0, 100)
-                    if (next != volume) {
-                        volume = next
-                        controller.deps.deviceControls.setVolumePercent(next)
-                        controller.sounds.play(UiSound.MOVE)
-                    }
-                }
-                // Selene: A or X mutes, either way, with the Key sound
-                InputAction.CONFIRM, InputAction.INFO -> {
-                    controller.deps.deviceControls.setMuted(!muted)
-                    refreshSound()
-                    controller.sounds.play(UiSound.KEY)
-                }
-                else -> Unit
-            }
             "power" -> {
                 val power = powerItems()
                 when (action) {
@@ -321,8 +229,7 @@ class ControlCenter(
                         controller.sounds.play(UiSound.MOVE)
                     }
                 }
-                // no Confirm here: each item plays its own one sound (the screen it opens, its card, or Confirm), or two
-                // overlapped (Apps sounded twice)
+                // Each item plays its own sound when it opens; the menu adds no duplicate Confirm.
                 InputAction.CONFIRM -> items.getOrNull(index)?.run?.invoke()
                 else -> Unit
             }
@@ -349,21 +256,9 @@ class ControlCenter(
         handle(InputAction.CONFIRM)
     }
 
-    /** The Sound card's line dragged or tapped: the volume at [fraction] of it, in the buttons' steps. */
-    fun setVolumeFraction(fraction: Float) {
-        val next = ((fraction * 100f / VOLUME_STEP).roundToInt() * VOLUME_STEP).coerceIn(0, 100)
-        if (next == volume) return
-        volume = next
-        controller.deps.deviceControls.setVolumePercent(next)
-        controller.sounds.play(UiSound.MOVE)
-    }
-
     fun hints(): HintSet = HintSet(
         left = listOf(Hint(InputAction.BACK, if (card != null) "Back" else "Close")),
-        right = when (card) {
-            "sound" -> listOf(Hint(InputAction.LEFT, "Volume"), Hint(InputAction.CONFIRM, if (muted) "Unmute" else "Mute"))
-            else -> listOf(Hint(InputAction.CONFIRM, "Select"))
-        },
+        right = listOf(Hint(InputAction.CONFIRM, "Select")),
     )
 
     internal fun openIndex(items: List<MenuItem>): Int =
@@ -373,7 +268,6 @@ class ControlCenter(
 private const val CELL = 96f
 
 internal fun menuItemTag(key: String) = "menu:$key"
-internal const val MENU_VOLUME_TAG = "menu:volume"
 private const val OPEN_ON = "settings"
 internal const val SORT_ITEM = "sort"
 internal const val LAYOUT_ITEM = "layout"
@@ -391,7 +285,7 @@ fun ControlCenterOverlay(menu: ControlCenter) {
     val items = menu.items()
     Box(
         Modifier.fillMaxSize().modalFade(modal)
-            // a tap on the shade is B: the card closes, or the menu
+            // A tap on the shade closes the menu.
             .then(if (menu.open) Modifier.tapOutside() else Modifier)
             .background(
             Brush.verticalGradient(
@@ -409,7 +303,7 @@ fun ControlCenterOverlay(menu: ControlCenter) {
                 color = colors.inkAt(0.75f),
             )
         }
-        // the row slides so the item it opens on (Search) sits exactly in the middle of the screen
+        // Center the item opened by default (Settings) in the row.
         val shift = ((items.size - 1) / 2f - menu.openIndex(items)) * CELL * k
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = (70f * k).su).offset(x = shift.su), verticalAlignment = Alignment.Bottom) {
             items.forEachIndexed { i, item ->
@@ -425,14 +319,6 @@ fun ControlCenterOverlay(menu: ControlCenter) {
         val lastCard = remember { mutableStateOf<Pair<String, Int>?>(null) }
         if (openCard != null) lastCard.value = openCard to menu.index
         val cardModal = dev.odinportal.lumen.home.ui.rememberModalState(openCard != null)
-        if (openCard == "sound") {
-            LaunchedEffect(Unit) {
-                while (true) {
-                    delay(SOUND_REFRESH_MILLIS)
-                    menu.refreshSound()
-                }
-            }
-        }
         lastCard.value?.takeIf { cardModal.visible }?.let { (card, at) ->
             val center = (at - (items.size - 1) / 2f) * CELL * k + shift
             Box(
@@ -443,10 +329,7 @@ fun ControlCenterOverlay(menu: ControlCenter) {
                     .modalPanel(cardModal, fade = true),
             ) {
                 androidx.compose.runtime.key(menu.openedAt, card) {
-                    when (card) {
-                        "power" -> PowerCard(menu.powerItems(), menu.powerIndex, k, menu::tapPower)
-                        else -> SoundCard(menu.volume, menu.muted, k, menu::setVolumeFraction)
-                    }
+                    if (card == "power") PowerCard(menu.powerItems(), menu.powerIndex, k, menu::tapPower)
                 }
             }
         }
@@ -492,7 +375,7 @@ private fun MenuCell(item: MenuItem, focused: Boolean, k: Float, modifier: Modif
             val avatar = item.avatar
             if (avatar != null) ProfileAvatar(avatar, (RING - 12f) * k) else LumenIconImage(item.icon, colors.ink, Modifier.size((40f * k).su))
             if (item.badge) {
-                // the red of a console's notice dot, ringed in the dark so it reads over any wallpaper
+                // the red of a console's notice dot, ringed in the dark so it reads over any backdrop
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(top = (4f * k).su, end = (4f * k).su).size((16f * k).su)
                         .background(Color(0xFFFF453A), CircleShape)
@@ -514,7 +397,6 @@ private fun Modifier.layoutCentredUnbounded(): Modifier = layout { measurable, c
 
 @Composable
 private fun CardFrame(k: Float, content: @Composable () -> Unit) {
-    val colors = Lumen.colors
     Box(
         Modifier
             // taps on the card stay on it (the shade around closes it)
@@ -523,33 +405,6 @@ private fun CardFrame(k: Float, content: @Composable () -> Unit) {
             .lumenGlassPanel(RoundedCornerShape((18f * k).su))
             .padding((8f * k).su),
     ) { content() }
-}
-
-@Composable
-private fun SoundCard(volume: Int, muted: Boolean, k: Float, onVolume: (Float) -> Unit) {
-    val colors = Lumen.colors
-    val type = Lumen.typography
-    val scale = Lumen.scale
-    val fill by animateFloatAsState(volume / 100f, tween(160, easing = LumenEasing.CubicOut), label = "menuVolume")
-    CardFrame(k) {
-        Row(
-            Modifier.width((440f * k).su)
-                .background(colors.focus.copy(alpha = 0.12f), RoundedCornerShape((12f * k).su))
-                .padding(start = (16f * k).su, end = (12f * k).su, top = (12f * k).su, bottom = (12f * k).su),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LText("Volume", type.label.copy(fontSize = scale.sp(18f * k)), Modifier.padding(start = (8f * k).su))
-            Box(Modifier.weight(1f))
-            LText(if (muted) "Muted" else "$volume%", type.bodyStrong.copy(fontSize = scale.sp(17f * k), fontWeight = FontWeight.SemiBold), Modifier.padding(end = (18f * k).su).widthIn(min = (56f * k).su), textAlign = TextAlign.End)
-            Canvas(Modifier.width((220f * k).su).height((24f * k).su).testTag(MENU_VOLUME_TAG).sliderDrag(onVolume)) {
-                val h = 6f * k * scale.pxPerSu
-                val y = (size.height - h) / 2f
-                drawRoundRect(colors.inkAt(0.2f), Offset(0f, y), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-                drawRoundRect(colors.accentInk, Offset(0f, y), Size(size.width * fill, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-                drawCircle(colors.ink, radius = 10f * k * scale.pxPerSu, center = Offset(size.width * fill, size.height / 2f))
-            }
-        }
-    }
 }
 
 /** Selene's Power list: rows of a 24 su icon and an 18 su name, the focused one filled with the focus colour. */

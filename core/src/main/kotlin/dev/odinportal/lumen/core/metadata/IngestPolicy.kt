@@ -8,8 +8,6 @@ import dev.odinportal.lumen.core.library.Integrations
 
 object IngestPolicy {
     const val NOT_FOUND_RETRY_MS = 14L * 24 * 60 * 60 * 1000
-    const val TRAILER_LOOKUP_MS = 30L * 24 * 60 * 60 * 1000
-    private const val TRAILER_RETRY_MS = 24L * 60 * 60 * 1000
     private const val ERROR_RETRY_BASE_MS = 15L * 60 * 1000
     private const val ERROR_RETRY_MAX_MS = 24L * 60 * 60 * 1000
     private const val LOGO_RETRY_BASE_MS = 24L * 60 * 60 * 1000
@@ -93,20 +91,6 @@ object IngestPolicy {
         for (i in 0..attempts.coerceAtLeast(0)) at += minOf(LOGO_RETRY_MAX_MS, LOGO_RETRY_BASE_MS shl i.coerceAtMost(10))
         return at
     }
-
-    /**
-     * Whether a game with metadata needs a YouTube trailer lookup: it matched a provider, Steam gave it no trailer, and
-     * the last lookup is 30 days old. [trailers] are the row's decoded trailers.
-     */
-    fun isTrailerLookupDue(row: MetadataEntity, trailers: List<Trailer>, now: Long): Boolean {
-        if (row.status != MetadataStatus.OK || row.artEvicted) return false
-        if (row.source == null || row.source == MetadataProviders.LOCAL) return false
-        if (trailers.any { it.youtubeId == null }) return false
-        return now - row.trailerCheckedAt >= TRAILER_LOOKUP_MS
-    }
-
-    /** The lookup time to record after a failed lookup, so the next try comes a day later rather than in 30 days. */
-    fun failedTrailerLookupStamp(now: Long): Long = now - TRAILER_LOOKUP_MS + TRAILER_RETRY_MS
 
     /** Failed fetches of a row waiting for its art: how many in a row, and when the last one was. */
     data class PendingFailure(val attempts: Int, val atMillis: Long)

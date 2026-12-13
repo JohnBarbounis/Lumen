@@ -20,7 +20,6 @@ import dev.odinportal.lumen.home.screens.onHome
 import dev.odinportal.lumen.home.screens.settingsGroupOf
 import dev.odinportal.lumen.home.screens.settingsSectionOf
 import dev.odinportal.lumen.home.screens.orderedTabs
-import dev.odinportal.lumen.home.theme.SeleneWallpapers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -34,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The 2.1 fixes: the GitHub issues (RetroAchievements sign-in, copies in several sources, Android wallpaper, curating the home). */
+/** The 2.1 fixes: RetroAchievements sign-in, copies in several sources and curating the home. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class IssueFixesTest {
@@ -108,16 +107,6 @@ class IssueFixesTest {
         controller.launch(games[0])
         runCurrent()
         assertEquals(listOf("g1"), shell.launcher.launched.map { it.id })
-    }
-
-    // issue 5
-
-    @Test
-    fun androidsWallpaperIsAChoiceOfItsOwnThatStaysUnderEveryTheme() {
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", SeleneWallpapers.SYSTEM)))
-        assertTrue(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("selene", SeleneWallpapers.SYSTEM)))
-        assertFalse(SeleneWallpapers.isSystem(SeleneWallpapers.resolve("nord", null)))
-        assertFalse(SeleneWallpapers.isOwn(SeleneWallpapers.SYSTEM))
     }
 
     // issues 1 and 2
@@ -234,9 +223,8 @@ class IssueFixesTest {
 
     @Test
     fun whatTheHomeShowsIsUnderHomeScreen() {
-        // user, 2026-12-10: settings looked for under Home Screen were elsewhere (Play trailers was under System > More)
         for (key in listOf(
-            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS, "play_trailers",
+            SettingsKeys.HIDE_NOT_INSTALLED, SettingsKeys.HIDDEN_GAMES, SettingsKeys.PLATFORMS, SettingsKeys.COLLECTIONS,
             SettingsKeys.TOP_BAR_CLOCK, SettingsKeys.TOP_BAR_BATTERY, SettingsKeys.TAB_ORDER,
         )) {
             assertEquals(key, SettingsGroup.START_UP, settingsGroupOf(key))

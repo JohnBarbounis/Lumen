@@ -60,7 +60,7 @@ tools/qa/qa compare DIR [--fail 8]     # per-screen scores vs the baselines; dif
 | Name | Checks |
 |---|---|
 | `filter_after_scroll [depths] [R2]` | **Deterministic repro of "D-pad dead / focus on the filter after L2/R2"**: Right N tiles, R2, is the focus on the strip ("A Browse" alone in the hint bar) and does Right move it |
-| `focus_on_strip [n] [tabs|filters|mixed]` | random-ish L1/R1 and L2/R2 changes (with the trailer card open or not); flags focus on the strip |
+| `focus_on_strip [n] [tabs|filters|mixed]` | random-ish L1/R1 and L2/R2 changes; flags focus on the strip |
 | `filter_dpad [n] [physical|keyevent]` | 1-3 trigger pulls at random gaps, then Right at 50-1200 ms: does the D-pad still move |
 | `tabs_stress`, `triggers_stress` | fast L1/R1 or L2/R2 bursts then D-pad; Lumen alive, screenshots per round |
 | `rapid_lr [presses] [gap]` | rapid Left/Right with frame stats |
@@ -79,7 +79,7 @@ warnings (`Log.w`; this device drops Lumen's `Log.i`/`Log.d`).
 2. `tools/qa/qa screens --dest /tmp/run1` captures every screen in `screens.RECIPES` (about 12 minutes).
 3. `tools/qa/qa compare /tmp/run1` prints mean diff, changed % (pixels > 24 levels apart) and SSIM per screen and
    writes `out/compare/<screen>-diff.jpg` (baseline | current | heat map) and `report.json`.
-4. Investigate every FAIL; artwork, trailers, clock and battery are masked in `masks.json`, the rest should match.
+4. Investigate every FAIL; artwork, clock and battery are masked in `masks.json`, the rest should match.
    Only after review: `tools/qa/qa screens --baseline` (or `--baseline --only <screen>`) to accept new baselines.
 The 2026-12-05 baselines (build `5e4c89b`) record two known bugs on purpose: `home-spotlight-source-droiddeck` and
 `-gamenative` show the focus stuck on the source strip (finding B1 in `docs/qa/findings/device-qa.md`); after the fix

@@ -38,14 +38,11 @@ import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.core.metadata.IngestState
-import dev.odinportal.lumen.core.metadata.Trailer
 import dev.odinportal.lumen.home.fakes.FakeMediaStorage
 import dev.odinportal.lumen.home.fakes.FakeMetadataRepository
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.FakeSourceApps
-import dev.odinportal.lumen.home.fakes.FakeTrailerPlayers
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.media.TrailerPolicy
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.images.PackageIconFetcher
 import dev.odinportal.lumen.home.images.PackageIconKeyer
@@ -155,9 +152,6 @@ open class ScreenshotTest {
     fun spotlightScreenshotStrip() = shoot("spotlight-strip", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.DOWN, InputAction.DOWN))
 
     @Test
-    fun libraryTrailerBox() = shoot("library-trailer", trailerDelayMillis = 0L, afterSettle = listOf(InputAction.RIGHT))
-
-    @Test
     fun librarySourceTab() = shoot(
         "library-source-tab",
         afterSettle = listOf(InputAction.NEXT_TAB, InputAction.NEXT_TAB),
@@ -256,7 +250,7 @@ open class ScreenshotTest {
     @Test
     fun dialogResetSettings() = shoot("dialog-reset") {
         navigate(Destination.Settings)
-        question(LumenIcon.RESTART, "Reset Lumen settings?", "Profiles, sign-ins, theme and library stay.", "Reset", "Keep them")
+        question(LumenIcon.RESTART, "Reset Lumen settings?", "Profiles, sign-ins and library stay.", "Reset", "Keep them")
     }
 
     @Test
@@ -280,12 +274,12 @@ open class ScreenshotTest {
     }
 
     @Test
-    fun dialogThemedNord() = shoot("dialog-nord", settings = UiSettings(themeId = "nord"), afterSettle = listOf(InputAction.RIGHT)) {
+    fun dialogServiceLostCancel() = shoot("dialog-service-lost-cancel", afterSettle = listOf(InputAction.RIGHT)) {
         question(LumenIcon.ACCESSIBILITY, SERVICE_LOST_TITLE, SERVICE_LOST_BODY, "Turn on", "Not now", warning = false)
     }
 
     @Test
-    fun dialogThemedLatteDanger() = shoot("dialog-latte", settings = UiSettings(themeId = "catppuccin-latte"), afterSettle = listOf(InputAction.RIGHT)) {
+    fun dialogRemoveProfile() = shoot("dialog-remove-profile", afterSettle = listOf(InputAction.RIGHT)) {
         question(LumenIcon.PERSON, "Remove Matt?", "Their favourites and playtime are deleted.", "Remove", "Keep")
     }
 
@@ -469,9 +463,6 @@ open class ScreenshotTest {
     fun profiles() = shoot("profiles") { navigate(Destination.Who()) }
 
     @Test
-    fun themePicker() = shoot("theme-picker") { navigate(Destination.ThemePicker()) }
-
-    @Test
     fun capturesEmpty() = shoot("captures-empty") { navigate(Destination.Captures) }
 
     @Test
@@ -601,10 +592,10 @@ open class ScreenshotTest {
     /** Three players, one of them a kid, the first signed in. */
     private fun sampleProfiles(askAtStart: Boolean) = dev.odinportal.lumen.home.shell.ProfileBook(
         listOf(
-            dev.odinportal.lumen.home.shell.Profile("matt", "Matt", "selene", emptySet(), HomeMode.SPOTLIGHT),
-            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra", "nord", emptySet(), HomeMode.SHELF),
+            dev.odinportal.lumen.home.shell.Profile("matt", "Matt", emptySet(), HomeMode.SPOTLIGHT),
+            dev.odinportal.lumen.home.shell.Profile("alex", "Alexandra", emptySet(), HomeMode.SHELF),
             dev.odinportal.lumen.home.shell.Profile(
-                "kid", "Sam", "selene", emptySet(), HomeMode.SPOTLIGHT,
+                "kid", "Sam", emptySet(), HomeMode.SPOTLIGHT,
                 kids = dev.odinportal.lumen.home.shell.KidsSettings(allowedGames = setOf("celeste", "stardew")),
             ),
         ),
@@ -627,7 +618,6 @@ open class ScreenshotTest {
         scrollToKey: String? = null,
         mode: HomeMode = HomeMode.SHELF,
         installed: Set<GameSource> = emptySet(),
-        trailerDelayMillis: Long = TimeUnit.HOURS.toMillis(1),
         afterSettle: List<InputAction> = emptyList(),
         downloads: MediaDownloads = MediaDownloads(consent = MediaConsent.ALLOWED),
         ingest: IngestState = IngestState.Idle,
@@ -660,8 +650,6 @@ open class ScreenshotTest {
             capabilityProbe = SampleProbe,
             metadata = FakeMetadataRepository(sampleMetadata()),
             sourceApps = FakeSourceApps(installed),
-            trailerPolicy = TrailerPolicy(delayMillis = trailerDelayMillis),
-            trailerPlayers = FakeTrailerPlayers(autoFirstFrame = true),
             mediaStorage = FakeMediaStorage(downloads),
             profileStore = dev.odinportal.lumen.home.shell.MemoryProfileStore().apply { profiles?.let { write(it) } },
             gameNativeCompat = dev.odinportal.lumen.home.fakes.FakeGameNativeCompat(
@@ -850,7 +838,6 @@ open class ScreenshotTest {
             publisher: String,
             released: String,
             description: String,
-            trailer: Boolean,
         ) = id to GameMetadata(
             gameId = id,
             description = description,
@@ -863,11 +850,6 @@ open class ScreenshotTest {
             heroUri = art("$id-meta-hero", 1920, 1080, hueA, hueB),
             logoUri = logo("$id-logo", title),
             screenshotUris = (0 until 6).map { art("$id-shot$it", 896, 504, hueA + it * 24f, hueB - it * 18f) },
-            trailers = if (trailer) {
-                listOf(Trailer("Launch trailer", art("$id-poster", 896, 504, hueB, hueA), "https://example.test/$id.mpd", null, null))
-            } else {
-                emptyList()
-            },
             heroBrightness = brightness,
         )
         return mapOf(
@@ -877,19 +859,16 @@ open class ScreenshotTest {
                 "<p>Forge your own path in Hollow Knight! An epic action adventure through a vast ruined kingdom of " +
                     "insects and heroes. Explore twisting caverns, battle tainted creatures and befriend bizarre bugs, " +
                     "all in a classic, hand-drawn 2D style.</p><p>Brave the depths of a forgotten kingdom.</p>",
-                trailer = true,
             ),
             meta(
                 "celeste", "CELESTE", 320f, 260f, 0.55f, listOf("Platformer", "Indie"),
                 "Maddy Makes Games", "Maddy Makes Games", "2018-01-25",
                 "Help Madeline survive her inner demons on her journey to the top of Celeste Mountain.",
-                trailer = true,
             ),
             meta(
                 "eldenring", "ELDEN RING", 40f, 20f, 0.7f, listOf("Action RPG", "Open world"),
                 "FromSoftware", "Bandai Namco", "2022-02-25",
                 "Rise, Tarnished, and be guided by grace to brandish the power of the Elden Ring.",
-                trailer = false,
             ),
         )
     }

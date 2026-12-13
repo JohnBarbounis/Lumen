@@ -1,7 +1,6 @@
 package dev.odinportal.lumen.home.screens
 
 import androidx.compose.runtime.DisposableEffect
-import android.content.res.AssetManager
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -38,15 +37,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -61,10 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.em
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import dev.odinportal.lumen.core.library.InstallState
-import dev.odinportal.lumen.core.settings.ArtBookPanelArt
 import dev.odinportal.lumen.core.settings.ArtBookSettings
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.CollectionOrder
@@ -86,11 +79,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * The Art Book layout: a native recreation of Art Book Next's system view (Anthony Caccese's ES-DE theme, see
- * .agent/RESEARCH.md "Art Book Next"). A full-screen carousel of slanted panels, one per library section, the selected one
- * centred under its white logo. The theme's panel art and logos ship in assets/artbook under their own licence
- * (CC BY-NC-SA 2.0, assets/artbook/LICENSE.txt, [ArtBookAssets]); sections it has none for show a game's art and a
- * wordmark. A opens the home's own browsing on that section ([ArtBookTarget]); B there comes back here, on the same panel.
+ * The Art Book layout: a full-screen carousel of slanted panels, one per library section, with a game's artwork and a
+ * generated wordmark. A opens the home's own browsing on that section ([ArtBookTarget]); B there comes back here.
  */
 
 /** What a panel opens: the home's tab ([HomeTab.name]) and row filter ([RowFilter.key]). */
@@ -99,7 +89,7 @@ data class ArtBookTarget(val tabName: String, val filterKey: String)
 /** The groups panels come in, in carousel order (L1 / R1 jump between them). */
 enum class ArtBookGroup { COLLECTIONS, SOURCES, SYSTEMS, PLATFORMS }
 
-/** One panel: [art] is a representative game's picture (null: the theme's default panel), drawn when [asset] has none. */
+/** One panel with a representative game's picture, if available. */
 data class ArtBookEntry(
     val key: String,
     val label: String,
@@ -110,70 +100,7 @@ data class ArtBookEntry(
     val source: SourceTab? = null,
     /** The same game's other pictures, tried in order when [art] doesn't load. */
     val moreArt: List<String> = emptyList(),
-    /** Art Book Next's name for this section ([ArtBookAssets.nameFor]): its shipped panel art and logo. */
-    val asset: String? = null,
 )
-
-/**
- * Art Book Next's files in assets/artbook (their own licence, not Lumen's MIT: assets/artbook/LICENSE.txt), made by
- * ~/lumen-scripts/artbook_assets.py: `art/<name>.webp` (the "screenshots" set, 454 x 1080 parallelograms on transparency)
- * and `logos/<name>.webp` (white).
- */
-internal object ArtBookAssets {
-    const val DIR = "artbook"
-
-    /** Lumen's emulator platforms ([dev.odinportal.lumen.core.library.Emulation.systems] ids) to the theme's names. */
-    val SYSTEMS: Map<String, String> = mapOf(
-        "windows" to "windows", "nes" to "nes", "snes" to "snes", "n64" to "n64", "gb" to "gb", "gbc" to "gbc", "gba" to "gba", "nds" to "nds",
-        "switch" to "switch", "n3ds" to "n3ds", "gc" to "gc", "wii" to "wii", "psx" to "psx", "ps2" to "ps2", "ps3" to DEFAULT, "psp" to "psp",
-        "megadrive" to "megadrive", "mastersystem" to "mastersystem", "gamegear" to "gamegear", "segacd" to "segacd",
-        "dreamcast" to "dreamcast", "pcengine" to "pcengine", "atari2600" to "atari2600", "arcade" to "arcade",
-        "ngp" to "ngp", "wonderswan" to "wonderswan",
-    )
-
-    /** All games, Favourites and Recently played: the theme's auto-collections. */
-    val COLLECTIONS: Map<String, String> = mapOf("all" to "auto-allgames", "favourites" to "auto-favorites", "recent" to "auto-lastplayed")
-
-    /** Sources: GameNative plays Steam games, DroidDeck Windows ones, Moonlight streams a PC's desktop. */
-    val SOURCES: Map<SourceTab, String> = mapOf(
-        SourceTab.GAMENATIVE to "steam", SourceTab.DROIDDECK to "windows", SourceTab.MOONLIGHT to "desktop",
-        SourceTab.ANDROID to "android", SourceTab.EMULATION to "emulators",
-    )
-
-    /** The panel for a section with no picture at all (the theme's `_default`). */
-    const val DEFAULT = "default"
-
-    /**
-     * These show the source app's own logo ([SourceLogoGlyph]) instead: the theme's Steam, Windows and desktop logos would
-     * mislabel the source, and its Emulators logo is plain text (user, 2026-12-07: no text wordmarks).
-     */
-    private val GLYPH = setOf("steam", "windows", "desktop", "emulators")
-
-    val art: Set<String> = (SYSTEMS.values + COLLECTIONS.values + SOURCES.values).toSet() + DEFAULT
-    val logos: Set<String> = art - GLYPH - DEFAULT
-
-    /** The theme's name for the panel [key] ([ArtBookEntry.key]); null for the player's own platforms. */
-    fun nameFor(key: String): String? = when {
-        key.startsWith(SOURCE_KEY) -> SourceTab.entries.firstOrNull { it.name == key.removePrefix(SOURCE_KEY) }?.let(SOURCES::get)
-        key.startsWith(SystemFilter.KEY_PREFIX) -> SYSTEMS[key.removePrefix(SystemFilter.KEY_PREFIX)]
-        else -> COLLECTIONS[key]
-    }
-
-    fun artPath(name: String) = "$DIR/art/$name.webp"
-    fun logoPath(name: String) = "$DIR/logos/$name.webp"
-    fun model(path: String) = "file:///android_asset/$path"
-
-    /** The names actually in the APK: panel art and logos. */
-    data class Shipped(val art: Set<String>, val logos: Set<String>)
-
-    fun shipped(assets: AssetManager): Shipped {
-        fun names(dir: String) = runCatching { assets.list("$DIR/$dir") }.getOrNull().orEmpty()
-            .filter { it.endsWith(".webp") }.map { it.removeSuffix(".webp") }.toSet()
-        return Shipped(names("art"), names("logos"))
-    }
-
-    private const val SOURCE_KEY = "source:"
-}
 
 /** A panel and its games, in the order its game list shows them ([ArtBookGames]). */
 class ArtBookSection(val entry: ArtBookEntry, val games: List<GameView>)
@@ -186,14 +113,12 @@ class ArtBookSection(val entry: ArtBookEntry, val games: List<GameView>)
 fun artBookEntries(
     games: List<GameView>,
     platforms: List<GameCollection> = emptyList(),
-    shipped: Set<String> = ArtBookAssets.art,
-): List<ArtBookEntry> = artBookSections(games, platforms, shipped).map { it.entry }
+): List<ArtBookEntry> = artBookSections(games, platforms).map { it.entry }
 
 /** [artBookEntries] with each panel's games, sorted by [order] (the Library's sort; Recently played newest first). */
 fun artBookSections(
     games: List<GameView>,
     platforms: List<GameCollection> = emptyList(),
-    shipped: Set<String> = ArtBookAssets.art,
     order: CollectionOrder = CollectionOrder.NAME,
     /** Settings > Home Screen > Art Book: a panel per game source, and per console. */
     sources: Boolean = true,
@@ -206,12 +131,10 @@ fun artBookSections(
     val out = ArrayList<ArtBookSection>()
     fun add(key: String, label: String, target: ArtBookTarget, group: ArtBookGroup, members: List<GameView>, source: SourceTab? = null) {
         if (members.isEmpty()) return
-        val asset = ArtBookAssets.nameFor(key)
         val arts = panelArts(members, used)
-        // a panel with the theme's own art leaves its game's picture to the panels without
-        if (asset == null || asset !in shipped) arts.firstOrNull()?.let { used += it }
+        arts.firstOrNull()?.let { used += it }
         val sorted = collectionSorted(members, order).let { if (key == "recent") HomeFilter.RECENT.order(it) else it }
-        out += ArtBookSection(ArtBookEntry(key, label, target, group, arts.firstOrNull(), source, arts.drop(1), asset), sorted)
+        out += ArtBookSection(ArtBookEntry(key, label, target, group, arts.firstOrNull(), source, arts.drop(1)), sorted)
     }
     val all = oneCopyPerGame(games)
     add("all", HomeFilter.ALL.label, ArtBookTarget(SourceTab.ALL.name, HomeFilter.ALL.key), ArtBookGroup.COLLECTIONS, all)
@@ -610,9 +533,6 @@ fun ArtBookMode(
     val currentEntries by rememberUpdatedState(entries)
     val currentOpen by rememberUpdatedState(onOpen)
     val artAlpha = if (oled) ArtBookGeometry.OLED_ART_ALPHA else ArtBookGeometry.DARK_ART_ALPHA
-    val context = LocalContext.current
-    val shipped = remember(context) { ArtBookAssets.shipped(context.assets) }
-    val gamesFirst = settings.panelArt == ArtBookPanelArt.GAMES
     // the game list opening (0: the carousel, 1: the list); with reduced motion only a crossfade
     val open = remember { Animatable(if (state.gamesOpen) 1f else 0f) }
     LaunchedEffect(state.gamesOpen, reduced) {
@@ -633,8 +553,6 @@ fun ArtBookMode(
         val count = entries.size
         val window by remember(count, reach) { derivedStateOf { artBookWindow(state.position, count, reach) } }
         val decodeHeight = (heightPx * ArtBookGeometry.DECODE).roundToInt().coerceAtLeast(1)
-        // the theme's panels are drawn whole at full height
-        val panelDecodeHeight = heightPx.roundToInt().coerceAtLeast(1)
 
         Box(
             Modifier
@@ -660,7 +578,7 @@ fun ArtBookMode(
                 val item = entries[index]
                 androidx.compose.runtime.key(item.key) {
                     val selected = item.key == state.selectedKey
-                    val pictures = remember(item, shipped, gamesFirst) { artBookPanelPictures(item, shipped.art, gamesFirst) }
+                    val pictures = remember(item) { artBookPanelPictures(item) }
                     Box(
                         Modifier
                             .width(with(density) { boxPx.toDp() })
@@ -681,7 +599,7 @@ fun ArtBookMode(
                                 this.selected = selected
                             },
                     ) {
-                        PanelPictures(pictures, 0, panelDecodeHeight, decodeHeight)
+                        PanelPictures(pictures, 0, decodeHeight)
                     }
                 }
             }
@@ -715,7 +633,7 @@ fun ArtBookMode(
             // the selected panel as the spine: where the carousel shows it, narrowing to the left edge as the list opens
             ArtBookSpine(
                 selected,
-                picturesFor = { artBookPanelPictures(it, shipped.art, gamesFirst) },
+                picturesFor = { artBookPanelPictures(it) },
                 list = list,
                 boxPx = boxPx,
                 slantPx = slantPx,
@@ -734,7 +652,6 @@ fun ArtBookMode(
                     }
                 },
                 crossfade = state.gamesOpen && !reduced,
-                panelDecodeHeight = panelDecodeHeight,
                 gameDecodeHeight = decodeHeight,
             )
         }
@@ -789,7 +706,7 @@ fun ArtBookMode(
                 // every logo in the same box, centred: a Crossfade lays its children out from the top left, so a smaller
                 // one sat high while both showed (the upward flicker on GameNative, Moonlight and the other wordmarks)
                 Box(Modifier.size(with(density) { logoW.toDp() }, with(density) { logoH.toDp() }), contentAlignment = Alignment.Center) {
-                    ArtBookLogo(shown, if (settings.logos) artBookLogo(shown, shipped.logos) else null, logoW, logoH, glyphs = settings.logos, logoPackage = logoPackage)
+                    ArtBookLogo(shown, logoW, logoH, glyphs = settings.logos, logoPackage = logoPackage)
                 }
             }
         }
@@ -825,7 +742,6 @@ private fun ArtBookSpine(
     startX: () -> Float,
     alpha: () -> Float,
     crossfade: Boolean,
-    panelDecodeHeight: Int,
     gameDecodeHeight: Int,
 ) {
     val shape = remember(slantPx) { SlantShape(slantPx) }
@@ -861,7 +777,7 @@ private fun ArtBookSpine(
                         layout(constraints.maxWidth, placeable.height) { placeable.place((constraints.maxWidth - width) / 2, 0) }
                     },
             ) {
-                PanelPictures(pictures, 0, panelDecodeHeight, gameDecodeHeight)
+                PanelPictures(pictures, 0, gameDecodeHeight)
             }
         }
         // as the list opens the panel's picture gives way to dark glass over the game's art (the spine is no separate
@@ -885,80 +801,37 @@ private fun ArtBookSpine(
 private const val SPINE_GLASS = 0.45f
 private const val SPINE_EDGE_ALPHA = 0.25f
 
-/** A picture a panel can show: the theme's own (already the cut-out panel) or a game's (cut to the panel's shape). */
-internal data class PanelPicture(val model: String, val theme: Boolean)
+/** A panel picture from game artwork. */
+internal data class PanelPicture(val model: String)
 
-/**
- * [entry]'s pictures in the order tried (each one that fails to load gives way to the next): the theme's panel for it,
- * its game's pictures, then the theme's default panel. [shippedArt]: the theme's panels in the APK.
- */
-internal fun artBookPanelPictures(entry: ArtBookEntry, shippedArt: Set<String>, gamesFirst: Boolean = false): List<PanelPicture> = buildList {
-    fun theme(name: String) = PanelPicture(ArtBookAssets.model(ArtBookAssets.artPath(name)), theme = true)
-    val own = entry.asset?.takeIf { it in shippedArt }?.let(::theme)
-    // Settings > Art Book > Panel art: Game art tries the games' pictures before the theme's panel
-    if (!gamesFirst) own?.let(::add)
-    (listOfNotNull(entry.art) + entry.moreArt).forEach { add(PanelPicture(it, theme = false)) }
-    if (gamesFirst) own?.let(::add)
-    if (ArtBookAssets.DEFAULT in shippedArt) add(theme(ArtBookAssets.DEFAULT))
-}
-
-/** The theme's logo for [entry] when the APK has it ([shippedLogos]), else null (the wordmark). */
-internal fun artBookLogo(entry: ArtBookEntry, shippedLogos: Set<String>): String? =
-    entry.asset?.takeIf { it in shippedLogos }?.let { ArtBookAssets.model(ArtBookAssets.logoPath(it)) }
+/** Game artwork in priority order; a missing image falls through to the next image. */
+internal fun artBookPanelPictures(entry: ArtBookEntry): List<PanelPicture> =
+    (listOfNotNull(entry.art) + entry.moreArt).map(::PanelPicture)
 
 /** [pictures] from [from] on: the first that loads; a dark grey panel when none does. */
 @Composable
-private fun PanelPictures(pictures: List<PanelPicture>, from: Int, themeDecodeHeight: Int, gameDecodeHeight: Int) {
+private fun PanelPictures(pictures: List<PanelPicture>, from: Int, decodeHeight: Int) {
     val picture = pictures.getOrNull(from)
     if (picture == null) {
         Box(Modifier.fillMaxSize().clip(ArtBookPanelShape).background(EMPTY_PANEL))
         return
     }
-    val next: @Composable () -> Unit = { PanelPictures(pictures, from + 1, themeDecodeHeight, gameDecodeHeight) }
-    if (picture.theme) {
-        // already the slanted panel on transparency: drawn as it is, at full height
-        ArtImage(picture.model, Modifier.fillMaxSize(), decodeHeight = themeDecodeHeight, contentScale = ContentScale.FillHeight, fallback = next)
-    } else {
-        Box(Modifier.fillMaxSize().clip(ArtBookPanelShape).background(EMPTY_PANEL)) {
-            ArtImage(picture.model, Modifier.fillMaxSize(), decodeHeight = gameDecodeHeight, fallback = next)
-        }
+    val next: @Composable () -> Unit = { PanelPictures(pictures, from + 1, decodeHeight) }
+    Box(Modifier.fillMaxSize().clip(ArtBookPanelShape).background(EMPTY_PANEL)) {
+        ArtImage(picture.model, Modifier.fillMaxSize(), decodeHeight = decodeHeight, fallback = next)
     }
 }
 
-/**
- * The selected panel's logo, centred in Art Book's logo box of [maxWidthPx] by [maxHeightPx]: the theme's [logo] (white)
- * fitted in it; for a source without one (GameNative, DroidDeck, Moonlight, Emulators) Lumen's glyph for it beside its
- * name, as the theme's ALL GAMES (the glyph drawn at its size: the apps' icon bitmaps blurred this large, user
- * 2026-12-07); else (the player's own platforms, or a logo that fails to load) the name alone. Names are set as a bold,
- * slanted, tracked capitals wordmark, as wide as the theme's logos.
- */
+/** The selected panel's generated wordmark, with a source glyph when enabled. */
 @Composable
 private fun ArtBookLogo(
     entry: ArtBookEntry,
-    logo: String?,
     maxWidthPx: Float,
     maxHeightPx: Float,
     glyphs: Boolean = true,
     logoPackage: (SourceTab) -> String? = { null },
 ) {
     val density = LocalDensity.current
-    var failed by remember(logo) { mutableStateOf(false) }
-    if (logo != null && !failed) {
-        val context = LocalContext.current
-        val request = remember(logo) { ImageRequest.Builder(context).data(logo).build() }
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            modifier = Modifier
-                .size(with(density) { maxWidthPx.toDp() }, with(density) { maxHeightPx.toDp() })
-                .testTag(ART_BOOK_LOGO_TAG)
-                .semantics { contentDescription = entry.label },
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(LOGO_COLOR),
-            onError = { failed = true },
-        )
-        return
-    }
     val source = entry.source?.takeIf { glyphs }
     val text = entry.label.uppercase()
     val measurer = rememberTextMeasurer()

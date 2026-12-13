@@ -117,8 +117,6 @@ class MainActivity : ComponentActivity() {
         systemReducedMotion.value = !ValueAnimator.areAnimatorsEnabled()
         if (savedInstanceState == null) {
             controller.playBoot()
-            if (controller.profiles.askAtStart) controller.navigate(dev.odinportal.lumen.home.shell.Destination.Who(atStart = true))
-            deps.updates?.later(allowed = { deps.uiSettingsRepository.settings.first().notifications.updateChecks }) { release -> controller.showNotice("Lumen ${release.version}", "Update available", dev.odinportal.lumen.home.shell.NoticeKind.INFO, open = dev.odinportal.lumen.home.shell.Destination.Update) }
             // square tile art needs the player's own SteamGridDB key (user, 2026-12-07): said at each start until there is one
             lifecycleScope.launch {
                 kotlinx.coroutines.delay(SGDB_REMINDER_DELAY_MILLIS)
@@ -265,12 +263,10 @@ class MainActivity : ComponentActivity() {
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         graph.idleController.onAnyInput = voteOnInput
         controller.onGameStarted = refreshVoter::pause
-        val preferences = graph.shellDependencies.preferences
-        // Battery saver holds 60 Hz; otherwise the Refresh rate setting decides.
         lifecycleScope.launch {
-            combine(preferences.refreshPolicy, snapshotFlow { controller.batterySaving }) { policy, saving ->
-                if (saving) RefreshPolicy.ALWAYS_LOW else policy
-            }.collect { refreshVoter.setPolicy(it) }
+            snapshotFlow { controller.batterySaving }.collect { saving ->
+                refreshVoter.setPolicy(if (saving) RefreshPolicy.ALWAYS_LOW else RefreshPolicy.ALWAYS_HIGH)
+            }
         }
         lifecycleScope.launch {
             snapshotFlow { controller.navigator.current.id to controller.notice?.id }.collect { refreshVoter.onActivity() }

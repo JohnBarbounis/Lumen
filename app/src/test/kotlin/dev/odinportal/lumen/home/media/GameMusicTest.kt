@@ -48,31 +48,25 @@ class GameMusicTest {
     private val player = FakeSongPlayer()
     private val source = FakeSource(mapOf("a" to listOf("songAAAAAAA", "songAAAAAA2"), "b" to listOf("songBBBBBBB")))
 
-    private fun TestScope.music(withoutTrailers: Boolean = false) = GameMusic(this, source) { player }.apply {
-        setPreferences(songs = true, withoutTrailers = withoutTrailers, volume = 50)
+    private fun TestScope.music() = GameMusic(this, source) { player }.apply {
+        setPreferences(songs = true, volume = 50)
         setActive(true)
     }
 
     @Test
-    fun theSongComesWithTheTrailerCardByDefault() = runTest {
+    fun theSongStartsAfterSelectionSettles() = runTest {
         val music = music()
         music.select(SongGame("a", "A"))
-        advanceTimeBy(5_000)
+        advanceTimeBy(500)
         assertTrue(player.played.isEmpty())
-
-        music.setTrailer(cardShowing = true, soundOn = false)
-        runCurrent()
+        advanceTimeBy(600)
         assertEquals(listOf("songAAAAAAA"), player.played)
         assertEquals(50, player.level)
-
-        music.setTrailer(cardShowing = true, soundOn = true)
-        runCurrent()
-        assertEquals(1, player.stops)
     }
 
     @Test
-    fun withoutTrailersTheSongWaitsForTheSelectionToRest() = runTest {
-        val music = music(withoutTrailers = true)
+    fun theSongWaitsForTheLatestSelectionToRest() = runTest {
+        val music = music()
         music.select(SongGame("a", "A"))
         advanceTimeBy(500)
         music.select(SongGame("b", "B"))
@@ -84,7 +78,7 @@ class GameMusicTest {
 
     @Test
     fun leavingTheHomeOrAGameStartingStopsTheSong() = runTest {
-        val music = music(withoutTrailers = true)
+        val music = music()
         music.select(SongGame("a", "A"))
         advanceTimeBy(1_100)
         music.setActive(false)
@@ -97,7 +91,7 @@ class GameMusicTest {
 
     @Test
     fun anUnplayableVideoIsSkippedForTheNext() = runTest {
-        val music = music(withoutTrailers = true)
+        val music = music()
         music.select(SongGame("a", "A"))
         advanceTimeBy(1_100)
         player.listener!!.onUnplayable("songAAAAAAA")
@@ -108,12 +102,12 @@ class GameMusicTest {
 
     @Test
     fun volumeChangesFollowAndOffStops() = runTest {
-        val music = music(withoutTrailers = true)
+        val music = music()
         music.select(SongGame("a", "A"))
         advanceTimeBy(1_100)
-        music.setPreferences(songs = true, withoutTrailers = true, volume = 75)
+        music.setPreferences(songs = true, volume = 75)
         assertEquals(75, player.level)
-        music.setPreferences(songs = true, withoutTrailers = true, volume = 0)
+        music.setPreferences(songs = true, volume = 0)
         runCurrent()
         assertEquals(1, player.stops)
     }
@@ -122,15 +116,14 @@ class GameMusicTest {
     fun theSongCountsAsPlayingOnlyOnceItIsHeardUntilItStops() = runTest {
         val music = music()
         music.select(SongGame("a", "A"))
-        music.setTrailer(cardShowing = true, soundOn = false)
-        runCurrent()
+        advanceTimeBy(1_100)
         // asked for, not heard yet: the background music carries on
         assertEquals(listOf("songAAAAAAA"), player.played)
         assertEquals(false, music.songPlaying)
         player.listener!!.onPlaying("songAAAAAAA")
         assertEquals(true, music.songPlaying)
 
-        music.setTrailer(cardShowing = false, soundOn = false)
+        music.setActive(false)
         runCurrent()
         assertEquals(false, music.songPlaying)
     }
@@ -139,8 +132,7 @@ class GameMusicTest {
     fun aGameWithNoPlayableSongLeavesTheBackgroundMusic() = runTest {
         val music = music()
         music.select(SongGame("b", "B"))
-        music.setTrailer(cardShowing = true, soundOn = false)
-        runCurrent()
+        advanceTimeBy(1_100)
         player.listener!!.onPlaying("songBBBBBBB")
         assertEquals(true, music.songPlaying)
         // the only song stops playing in the embed: none is left

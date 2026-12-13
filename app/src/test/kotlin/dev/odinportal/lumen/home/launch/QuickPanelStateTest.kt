@@ -220,11 +220,8 @@ class FakeQuickLumen : QuickLumen {
     val calls = mutableListOf<String>()
     var layout: HomeMode? = null
     var background: HomeBackground? = null
-    var themeList: List<Pair<String, String>> = emptyList()
-    var themeNow: String? = null
     var size: UiSize? = null
     var motion: Boolean? = null
-    var tilt: Boolean? = null
     var display: ExternalDisplayInfo? = null
     var second: Boolean? = null
     var access: Boolean? = null
@@ -242,12 +239,6 @@ class FakeQuickLumen : QuickLumen {
         calls += "background $background"
         this.background = background
     }
-    override fun themes() = themeList
-    override fun themeId() = themeNow
-    override fun setTheme(id: String) {
-        calls += "theme $id"
-        themeNow = id
-    }
     override fun uiSize() = size
     override fun setUiSize(size: UiSize) {
         calls += "size $size"
@@ -257,11 +248,6 @@ class FakeQuickLumen : QuickLumen {
     override fun setReducedMotion(on: Boolean) {
         calls += "motion $on"
         motion = on
-    }
-    override fun parallax() = tilt
-    override fun setParallax(on: Boolean) {
-        calls += "parallax $on"
-        tilt = on
     }
     override fun externalDisplay() = display
     override fun secondScreen() = second
@@ -762,7 +748,7 @@ class QuickPanelStateTest {
             QuickTab.PERFORMANCE to listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE),
             QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER),
             QuickTab.APPEARANCE to listOf(
-                QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION, QuickItem.PARALLAX,
+                QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
             ),
             QuickTab.EXTERNAL_DISPLAY to listOf(QuickItem.SECOND_SCREEN),
             QuickTab.NOTIFICATIONS to listOf(QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS),
@@ -1657,15 +1643,12 @@ class QuickPanelStateTest {
     fun appearanceRowsSetLumensSettingsAndShowWhatItReadsBack() {
         lumen.layout = HomeMode.SPOTLIGHT
         lumen.background = HomeBackground.GAME_ART
-        lumen.themeList = listOf("selene" to "Selene", "deck" to "Deck")
-        lumen.themeNow = "selene"
         lumen.size = UiSize.DEFAULT
         lumen.motion = false
-        lumen.tilt = true
         val panel = state(QuickItem.HOME_LAYOUT)
         assertEquals(QuickTab.APPEARANCE, panel.tab)
         assertEquals(
-            listOf(QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.THEME, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION, QuickItem.PARALLAX),
+            listOf(QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION),
             panel.items,
         )
         assertEquals("Spotlight", rowLook(panel, QuickItem.HOME_LAYOUT).value)
@@ -1673,24 +1656,15 @@ class QuickPanelStateTest {
         assertEquals(HomeMode.LIBRARY, panel.homeLayout)
         assertEquals("Library", rowLook(panel, QuickItem.HOME_LAYOUT).value)
         panel.press(InputAction.DOWN, InputAction.CONFIRM)
-        assertEquals("Wallpaper", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
-        assertEquals("Selene", rowLook(panel, QuickItem.THEME).value)
-        panel.press(InputAction.DOWN, InputAction.RIGHT)
-        assertEquals("Deck", rowLook(panel, QuickItem.THEME).value)
+        assertEquals("Backdrop", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
         panel.choose(QuickItem.UI_SIZE, 2)
         assertEquals("Large", rowLook(panel, QuickItem.UI_SIZE).value)
         panel.tap(QuickItem.REDUCED_MOTION)
         assertEquals(true, rowLook(panel, QuickItem.REDUCED_MOTION).switchOn)
-        panel.tap(QuickItem.PARALLAX)
-        assertEquals(false, rowLook(panel, QuickItem.PARALLAX).switchOn)
         assertEquals(
-            listOf("layout LIBRARY", "background BACKGROUND_ONLY", "theme deck", "size LARGE", "motion true", "parallax false"),
+            listOf("layout LIBRARY", "background BACKGROUND_ONLY", "size LARGE", "motion true"),
             lumen.calls,
         )
-        // changed in Lumen while the panel is open: shown as read
-        lumen.themeNow = "selene"
-        panel.refreshLumen()
-        assertEquals("Selene", rowLook(panel, QuickItem.THEME).value)
     }
 
     /** Airplane mode and battery saver go through root: the switch moves only once root has read the new value. */
@@ -1731,12 +1705,8 @@ class QuickPanelStateTest {
         plain.tapTab(QuickTab.SETTINGS)
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertTrue(QuickItem.HAPTICS in plain.items)
-        // a theme without the list, or the list without a theme: no Theme row
+        // Appearance rows only appear when Lumen can read a value.
         lumen.layout = HomeMode.SPOTLIGHT
-        lumen.themeNow = "selene"
-        assertEquals(listOf(QuickItem.HOME_LAYOUT), state(QuickItem.HOME_LAYOUT).items)
-        lumen.themeList = listOf("selene" to "Selene")
-        lumen.themeNow = null
         assertEquals(listOf(QuickItem.HOME_LAYOUT), state(QuickItem.HOME_LAYOUT).items)
         // nothing of Appearance at all: no page
         lumen.layout = null

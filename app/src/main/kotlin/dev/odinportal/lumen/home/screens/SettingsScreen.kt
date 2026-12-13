@@ -33,7 +33,6 @@ import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.home.shell.mediaCount
 import dev.odinportal.lumen.core.settings.ButtonGuide
 import dev.odinportal.lumen.core.settings.TextSize
-import dev.odinportal.lumen.core.settings.TrailerCacheSize
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSize
 import dev.odinportal.lumen.core.steam.SteamAccountManager
@@ -55,11 +54,9 @@ import dev.odinportal.lumen.home.shell.ShellPreferenceDefaults
 import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.formatBytes
-import dev.odinportal.lumen.home.shell.label
 import dev.odinportal.lumen.home.shell.rememberScreenFocus
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.theme.Lumen
-import dev.odinportal.lumen.home.theme.SelenePalettes
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.SettingsItem
@@ -76,7 +73,7 @@ private fun UiSize.label(): String = when (this) {
 
 private fun TextSize.label(): String = "${(multiplier * 100).toInt()}%"
 
-private fun HomeMode.label(): String = label
+private fun HomeMode.label(): String = this.label
 
 private fun RefreshPolicy.label(): String = when (this) {
     RefreshPolicy.DYNAMIC -> "Dynamic"
@@ -92,19 +89,16 @@ object SettingsKeys {
     const val SOURCE_LOGOS = "source_logos"
     const val STICK_LIGHT_FADE = "stick_light_fade"
     const val STICK_LIGHT_DELAY = "stick_light_delay"
-    const val PARALLAX = "parallax"
-    const val PARALLAX_STRENGTH = "parallax_strength"
-    const val HINTS_AUTO_HIDE = "button_guide"
     const val HIGH_CONTRAST = "high_contrast"
     const val HIDDEN_GAMES = "hidden_games"
     const val INTERFACE_SOUNDS = "interface_sounds"
     const val SOUND_VOLUME = "sound_volume"
-    const val TRAILER_SOUND = "trailer_sound"
     const val BACKGROUND_MUSIC = "background_music"
     const val STEAMGRIDDB_KEY = "steamgriddb_key"
     const val STEAMGRIDDB_REMOVE = "steamgriddb_remove"
     const val ART_SERVER = "art_server"
     const val SYSTEM_STATUS = "system_status"
+    const val CHECK_UPDATES = "check_updates"
     const val STEAM_ACCOUNT = "steam_account"
     const val STEAM_FAMILY = "steam_family"
     const val STEAM_SIGN_OUT = "steam_sign_out"
@@ -233,17 +227,15 @@ object DownloadSettingsKeys {
     const val MEDIA = "media_downloads"
     const val PAUSE = "media_pause"
     const val GAME_ART = "media_game_art"
-    const val TRAILERS = "media_trailers"
     const val INSTALLED_ONLY = "media_installed_only"
-    const val TRAILER_CACHE = "media_trailer_cache"
     const val CLEAR = "media_clear"
 }
 
 /**
  * Settings > Downloads: while downloads are on, how far the background pass is (Downloading / Paused · 12 of 40, or Up
  * to date); Selene's "Download game media" row (the consent prompt when off, "Stop downloads?" when on); Pause / Resume
- * (the queue holds, consent and switches stay); a switch per kind of media, the trailer cache's size, and clearing what
- * was downloaded. Empty until the choices are read.
+ * (the queue holds, consent and switches stay); artwork and installed-only choices, and clearing what was downloaded.
+ * Empty until the choices are read.
  */
 @Composable
 private fun downloadItems(controller: ShellController, downloads: MediaDownloads?, usedBytes: Long?): List<SettingsItem> {
@@ -282,25 +274,11 @@ private fun downloadItems(controller: ShellController, downloads: MediaDownloads
             onToggle = { on -> controller.updateDownloads { it.copy(gameArt = on) } },
         ),
         SettingsItem.Toggle(
-            key = DownloadSettingsKeys.TRAILERS,
-            label = "Trailers",
-            checked = current.trailers,
-            onToggle = { on -> controller.updateDownloads { it.copy(trailers = on) } },
-        ),
-        SettingsItem.Toggle(
             key = DownloadSettingsKeys.INSTALLED_ONLY,
             label = "Installed games only",
-            about = "Art and trailers download only for games you have installed.",
+            about = "Art downloads only for games you have installed.",
             checked = current.installedOnly,
             onToggle = { on -> controller.updateDownloads { it.copy(installedOnly = on) } },
-        ),
-        SettingsItem.Choice(
-            key = DownloadSettingsKeys.TRAILER_CACHE,
-            label = "Trailer cache",
-            about = "Keeps watched trailers so they start faster.",
-            options = TrailerCacheSize.entries.map { it.label() },
-            selected = current.trailerCache.ordinal,
-            onSelect = { i -> controller.updateDownloads { it.copy(trailerCache = TrailerCacheSize.entries[i]) } },
         ),
         SettingsItem.Action(
             key = DownloadSettingsKeys.CLEAR,
@@ -375,11 +353,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val libraryFolder by deps.libraryActions.libraryFolder.collectAsStateWithLifecycle()
     val interfaceSounds by deps.preferences.interfaceSounds.collectAsStateWithLifecycle()
     val soundVolume by deps.preferences.soundVolume.collectAsStateWithLifecycle()
-    val trailerSound by deps.preferences.trailerSound.collectAsStateWithLifecycle()
-    val storeTrailers by deps.preferences.storeTrailers.collectAsStateWithLifecycle()
     val storeStartTab by deps.preferences.storeStartTab.collectAsStateWithLifecycle()
-    val gameSongs by deps.preferences.gameSongs.collectAsStateWithLifecycle()
-    val songsWithoutTrailers by deps.preferences.songsWithoutTrailers.collectAsStateWithLifecycle()
     val musicVolume by deps.preferences.musicVolume.collectAsStateWithLifecycle()
     val backgroundMusic by deps.preferences.backgroundMusic.collectAsStateWithLifecycle()
     val spotlightOrder by deps.preferences.spotlightOrder.collectAsStateWithLifecycle()
@@ -401,16 +375,11 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     val steamWebApiKey by deps.steam.webApiKey.collectAsStateWithLifecycle()
     val raAccount by deps.retro.state.collectAsStateWithLifecycle()
     var homeAliasEnabled by remember { mutableStateOf(deps.homeAlias.isHome()) }
-    var launchCoverOn by remember { mutableStateOf(deps.launchCover.isTurnedOn()) }
     var downloadAlertsOn by remember { mutableStateOf(deps.gameDownloads.hasAccess()) }
     OnResume {
         downloadAlertsOn = deps.gameDownloads.hasAccess()
         homeAliasEnabled = deps.homeAlias.isHome()
-        launchCoverOn = deps.launchCover.isTurnedOn()
     }
-    // Lumen turned the service on itself (Shizuku) while the screen is up
-    val serviceChecks by controller.loadingScreenChecks.collectAsStateWithLifecycle()
-    LaunchedEffect(serviceChecks) { launchCoverOn = deps.launchCover.isTurnedOn() }
     val downloads by deps.mediaStorage.downloads.collectAsStateWithLifecycle()
     OnResume { controller.refreshMediaBytes() }
     val focus = rememberScreenFocus(entry)
@@ -435,14 +404,10 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     }
     val emulatorChoices by deps.libraryActions.emulatorChoices.collectAsStateWithLifecycle()
     val installedEmulators = remember(sourceChecks) { Emulation.systems.associate { it.id to deps.libraryActions.installedEmulators(it.id) } }
-    val wallpapersFolder by deps.ownWallpapers.folder.collectAsStateWithLifecycle()
-    val secondDisplay by deps.secondDisplay.collectAsStateWithLifecycle()
-    val wallpapersLabel = wallpapersFolder?.let(::treeFolderLabel)
     val steamSignedIn = steamAccount as? SteamAccountState.SignedIn
     val openSteamSignIn = { controller.navigate(Destination.SteamSignIn) }
     val changed = changedSettings(
-        settings, downloads, swap, interfaceSounds, soundVolume, trailerSound, storeTrailers.takeIf { deps.store != null },
-        gameSongs, songsWithoutTrailers, musicVolume, spotlightOrder, batterySaver, refreshPolicy, homeMode,
+        settings, downloads, swap, interfaceSounds, soundVolume, musicVolume, spotlightOrder, batterySaver, refreshPolicy, homeMode,
         askAtStart = controller.profiles.book.askAtStart,
         backgroundMusic = backgroundMusic,
         systemEmulators = emulatorChoices.systems,
@@ -454,75 +419,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         loadingScreen = loadingScreen,
     )
     val items = listOfNotNull(
-        SettingsItem.Choice(
-            key = "ui_size",
-            label = "UI size",
-            options = UiSize.entries.map { it.label() },
-            selected = settings.uiSize.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(uiSize = UiSize.entries[i]) } },
-        ),
-        SettingsItem.Choice(
-            key = "text_size",
-            label = "Text size",
-            options = TextSize.entries.map { it.label() },
-            selected = settings.textSize.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(textSize = TextSize.entries[i]) } },
-            slider = true,
-        ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.HIGH_CONTRAST,
-            label = "High contrast",
-            checked = settings.highContrast,
-            onToggle = { on -> controller.updateSettings { it.copy(highContrast = on) } },
-        ),
-        SettingsItem.Action(
-            key = "theme",
-            label = "Theme",
-            onActivate = { controller.navigate(Destination.ThemePicker()) },
-            trailingText = SelenePalettes.byId(settings.themeId).name,
-        ),
-        SettingsItem.Action(
-            key = "wallpaper_picture",
-            label = "Choose a picture",
-            about = "Your own picture as the background.",
-            onActivate = controller::chooseWallpaperPicture,
-        ),
-        SettingsItem.Action(
-            key = "wallpapers_folder",
-            label = "Wallpapers folder",
-            onActivate = controller::pickWallpapersFolder,
-            trailingText = wallpapersLabel ?: "Not set",
-            trailingColor = if (wallpapersLabel == null) Lumen.colors.ink60 else Lumen.colors.ink85,
-        ),
-        wallpapersLabel?.let { label ->
-            SettingsItem.Action(
-                key = "wallpapers_clear",
-                label = "Clear",
-                onActivate = controller::clearWallpapersFolder,
-                chevron = false,
-            )
-        },
-        SettingsItem.Toggle(
-            key = "shuffle_wallpapers",
-            label = "Shuffle my wallpapers",
-            about = "Starts with a different one of your own wallpapers each time.",
-            checked = settings.shuffleWallpapers,
-            onToggle = { on -> controller.updateSettings { it.copy(shuffleWallpapers = on) } },
-        ),
-        SettingsItem.Toggle(
-            key = "reduced_motion",
-            label = "Reduce motion",
-            about = "Also on when Android's Remove animations is on.",
-            checked = settings.reducedMotion,
-            onToggle = { on -> controller.updateSettings { it.copy(reducedMotion = on) } },
-        ),
-        SettingsItem.Toggle(
-            key = "oled_black",
-            label = "OLED black",
-            about = "Pure black behind the menus instead of the wallpaper.",
-            checked = settings.oledBlack,
-            onToggle = { on -> controller.updateSettings { it.copy(oledBlack = on) } },
-        ),
         SettingsItem.Toggle(
             key = SettingsKeys.TOP_BAR_CLOCK,
             label = "Clock",
@@ -569,58 +465,14 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             checked = settings.batteryPercent,
             onToggle = { on -> controller.updateSettings { it.copy(batteryPercent = on) } },
         ),
-        SettingsItem.Toggle(
-            key = "play_trailers",
-            label = "Play trailers",
-            about = "Autoplay trailers in Shelf and Art Book. Off keeps the art still.",
-            checked = settings.playTrailers,
-            onToggle = { on -> controller.updateSettings { it.copy(playTrailers = on) } },
-        ),
-        SettingsItem.Toggle(
-            key = SettingsKeys.PARALLAX,
-            label = "Parallax",
-            about = "The background art shifts a little as you tilt the device.",
-            checked = settings.parallax,
-            onToggle = { on -> controller.updateSettings { it.copy(parallax = on) } },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.PARALLAX_STRENGTH,
-            label = "Parallax strength",
-            options = dev.odinportal.lumen.core.settings.ParallaxStrength.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) },
-            selected = settings.parallaxStrength.ordinal,
-            onSelect = { i -> controller.updateSettings { it.copy(parallaxStrength = dev.odinportal.lumen.core.settings.ParallaxStrength.entries[i]) } },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.HINTS_AUTO_HIDE,
-            label = "Button guide",
-            options = listOf("Always on", "Hide after 2.5 seconds", "Off"),
-            selected = ButtonGuide.entries.indexOf(settings.buttonGuide),
-            onSelect = { i -> controller.updateSettings { it.copy(buttonGuide = ButtonGuide.entries[i]) } },
-        ),
         SettingsItem.Choice(
             key = "battery_saver",
             label = "Battery saver",
-            about = "Pauses trailers, songs, effects and downloads, and keeps 60 Hz. When low: ${BatterySaver.LOW_PERCENT}% or less, unplugged.",
+            about = "Pauses songs, effects and downloads, and keeps 60 Hz. When low: ${BatterySaver.LOW_PERCENT}% or less, unplugged.",
             options = BatterySaver.entries.map { it.label },
             selected = batterySaver.ordinal,
             onSelect = { i -> deps.preferences.setBatterySaver(BatterySaver.entries[i]) },
         ),
-        SettingsItem.Choice(
-            key = "refresh_rate",
-            label = "Refresh rate",
-            about = "Dynamic drops to 60 Hz while Lumen is still; games aren't affected.",
-            options = RefreshPolicy.entries.map { it.label() },
-            selected = refreshPolicy.ordinal,
-            onSelect = { i -> deps.preferences.setRefreshPolicy(RefreshPolicy.entries[i]) },
-        ),
-        // only on a handheld with a second screen (the AYN Thor) or with one plugged in
-        SettingsItem.Toggle(
-            key = SettingsKeys.SECOND_SCREEN,
-            label = "Second screen",
-            about = "Shows the selected game's art on the other screen.",
-            checked = settings.secondScreen,
-            onToggle = { on -> controller.updateSettings { it.copy(secondScreen = on) } },
-        ).takeIf { secondDisplay },
         SettingsItem.Toggle(
             key = SettingsKeys.INTERFACE_SOUNDS,
             label = "Interface sounds",
@@ -648,44 +500,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             onToggle = { on -> deps.preferences.setBackgroundMusic(on) },
         ),
         SettingsItem.Choice(
-            key = SettingsKeys.TRAILER_SOUND,
-            label = "Trailer audio",
-            about = "Game music is streamed from YouTube, never saved.",
-            options = TrailerAudio.entries.map { it.label },
-            selected = TrailerAudio.of(trailerSound, gameSongs).ordinal,
-            onSelect = { i ->
-                val audio = TrailerAudio.entries[i]
-                deps.preferences.setTrailerSound(audio.trailerSound)
-                deps.preferences.setGameSongs(audio.gameSongs)
-            },
-        ),
-        SettingsItem.Toggle(
-            key = "songs_without_trailers",
-            label = "Game music without trailers",
-            checked = songsWithoutTrailers,
-            onToggle = { on -> deps.preferences.setSongsWithoutTrailers(on) },
-        ),
-        SettingsItem.Choice(
             key = "music_volume",
             label = "Music volume",
             options = volumeOptions(MUSIC_VOLUME_STEP),
             selected = volumeIndex(musicVolume, MUSIC_VOLUME_STEP),
             onSelect = { i -> deps.preferences.setMusicVolume(i * MUSIC_VOLUME_STEP) },
             slider = true,
-        ),
-        SettingsItem.Toggle(
-            key = "swap_ab",
-            label = "Swap A and B",
-            about = "Leave off if Android already swaps them.",
-            checked = swap,
-            onToggle = { on -> deps.preferences.setSwapConfirmBack(on) },
-        ),
-        SettingsItem.Toggle(
-            key = "launch_cover",
-            label = "Loading screen over games",
-            about = "Also B to cancel a launch, and Close game. Turns on by itself with Shizuku, otherwise in Accessibility.",
-            checked = loadingScreen && launchCoverOn,
-            onToggle = { on -> if (on) controller.turnOnLoadingScreen() else deps.preferences.setLoadingScreen(false) },
         ),
         SettingsItem.Choice(
             key = "home_view",
@@ -753,28 +573,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 if (on) controller.openSystemScreen(deps.systemActions::openHomeSettings)
             },
         ),
-        // Selene's "Who's playing?" (`login`): only where more than one person has a profile
-        if (controller.profiles.book.profiles.size > 1) {
-            SettingsItem.Toggle(
-                key = SettingsKeys.WHO_AT_START,
-                label = "Who's playing?",
-                about = "Each time Lumen starts. Off: the last player signs in.",
-                checked = controller.profiles.book.askAtStart,
-                onToggle = { on -> controller.profiles.setAskAtStart(on) },
-            )
-        } else {
-            null
-        },
-        if (deps.store != null) {
-            SettingsItem.Toggle(
-                key = "store_trailers",
-                label = "Store trailers",
-                checked = storeTrailers,
-                onToggle = { on -> deps.preferences.setStoreTrailers(on) },
-            )
-        } else {
-            null
-        },
         if (deps.store != null) {
             SettingsItem.Choice(
                 key = SettingsKeys.STORE_START_TAB,
@@ -997,22 +795,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             null
         },
         SettingsItem.Action(
-            key = SettingsKeys.PROFILES,
-            label = "Profiles",
-            onActivate = { controller.navigate(Destination.Who()) },
-            trailingText = controller.profiles.book.profiles.size.let { if (it == 1) "1 player" else "$it players" },
-            trailingColor = Lumen.colors.ink70,
-        ),
-        controller.profiles.active?.let { active ->
-            SettingsItem.Action(
-                key = SettingsKeys.PROFILE_EDIT,
-                label = "Your profile",
-                onActivate = { controller.navigate(Destination.ProfileEdit(active.id)) },
-                trailingText = active.name,
-                trailingColor = Lumen.colors.ink85,
-            )
-        },
-        SettingsItem.Action(
             key = SettingsKeys.GAME_SOURCES,
             label = "Game sources",
             onActivate = { controller.navigate(Destination.GameSources) },
@@ -1042,12 +824,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             // the removed games are put back from the same screen
             trailingText = (hiddenGames.size + removedGames.size).let { if (it == 0) "None" else it.toString() },
             trailingColor = Lumen.colors.ink70,
-        ),
-        SettingsItem.Action(
-            key = SettingsKeys.IMPORT_ES_DE,
-            label = "Import from ES-DE",
-            about = "Adds its favourites and hidden games to your ROMs.",
-            onActivate = controller::importFromEsDe,
         ),
         SettingsItem.Action(
             key = SettingsKeys.CUSTOM_EMULATORS,
@@ -1109,6 +885,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         ),
         *downloadItems(controller, downloads, controller.mediaBytes).toTypedArray(),
         SettingsItem.Action(
+            key = SettingsKeys.CHECK_UPDATES,
+            label = "Check for updates",
+            onActivate = { controller.checkForUpdates() },
+            chevron = false,
+        ).takeIf { deps.updates != null },
+        SettingsItem.Action(
             key = SettingsKeys.SYSTEM_STATUS,
             label = "System status",
             about = "Device features and Shizuku.",
@@ -1139,11 +921,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             onActivate = { controller.restoreSettings() },
         ),
         SettingsItem.Action(
-            key = "check_updates",
-            label = "Check for updates",
-            onActivate = { controller.checkForUpdates() },
-        ),
-        SettingsItem.Action(
             key = SettingsKeys.REPORT_PROBLEM,
             label = "Report a problem",
             onActivate = { controller.reportProblem(changed) },
@@ -1167,12 +944,13 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
 
     // reopened, Settings goes back to the group and row it was on (Selene's lastGroup / lastKey)
     val reopen = remember { SettingsPlace.decode(controller.lastSettingsKey) }
-    val startRow = entry.focusKey?.takeIf { SettingsGroup.fromKey(it) == null } ?: reopen?.row?.takeIf { entry.focusKey == null }
+    val startRow = (entry.focusKey?.takeIf { SettingsGroup.fromKey(it) == null }
+        ?: reopen?.row?.takeIf { entry.focusKey == null })?.takeIf { row -> items.any { it.key == row } }
     var groupName by rememberSaveable {
         mutableStateOf(
             (
-                SettingsGroup.fromKey(entry.focusKey)
-                    ?: reopen?.group?.takeIf { startRow == null || startRow in settingsRowsFor(it, items, changed).map(SettingsItem::key) }
+                SettingsGroup.fromKey(entry.focusKey)?.takeIf { it in visibleGroups }
+                    ?: reopen?.group?.takeIf { it in visibleGroups && (startRow == null || startRow in settingsRowsFor(it, items, changed).map(SettingsItem::key)) }
                     ?: startRow?.let(::settingsGroupOf)
                     ?: SettingsGroup.START_UP
                 ).name,
@@ -1399,7 +1177,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     /** Where the focus goes when the row it was on is gone: its replacement (Clear's folder row), the first row, or the group. */
     fun focusCandidates(previous: String?, rowsFocused: Boolean): List<String> {
         val replacement = when (previous) {
-            "wallpapers_clear" -> "wallpapers_folder"
             SettingsKeys.STEAMGRIDDB_REMOVE -> SettingsKeys.STEAMGRIDDB_KEY
             SettingsKeys.STEAM_SIGN_OUT -> SettingsKeys.STEAM_ACCOUNT
             SettingsKeys.STEAM_WEB_API_KEY_REMOVE -> SettingsKeys.STEAM_WEB_API_KEY
@@ -1615,7 +1392,7 @@ private fun askResetSettings(controller: ShellController) {
         ShellDialog(
             icon = LumenIcon.RESTART,
             title = "Reset Lumen settings?",
-            body = "Profiles, sign-ins, theme and library stay.",
+            body = "Profiles, sign-ins and library stay.",
             yesLabel = "Reset",
             noLabel = "Keep them",
             warning = true,
@@ -1631,8 +1408,8 @@ private fun askResetSettings(controller: ShellController) {
 
 /**
  * Every switch and choice back to how Lumen ships (what [changedSettings] compares with). Profiles, sign-ins and keys, the
- * library's folders and hidden games, each game's own emulator, the theme and background, the download consent and
- * Android's own settings stay.
+ * library's folders and hidden games, each game's own emulator, the home background, the download consent and Android's
+ * own settings stay.
  */
 internal fun resetLumenSettings(controller: ShellController) {
     val ui = UiSettings()
@@ -1649,11 +1426,8 @@ internal fun resetLumenSettings(controller: ShellController) {
             sourceLogos = ui.sourceLogos,
             stickLightFade = ui.stickLightFade,
             stickLightWakeDelayMs = ui.stickLightWakeDelayMs,
-            parallax = ui.parallax,
-            parallaxStrength = ui.parallaxStrength,
             clock24Hour = ui.clock24Hour,
             buttonGuide = ui.buttonGuide,
-            shuffleWallpapers = ui.shuffleWallpapers,
             startUpSound = ui.startUpSound,
             spotlight = ui.spotlight,
             library = ui.library,
@@ -1668,17 +1442,14 @@ internal fun resetLumenSettings(controller: ShellController) {
         )
     }
     val media = MediaDownloads()
-    controller.updateDownloads { it.copy(gameArt = media.gameArt, trailers = media.trailers, trailerCache = media.trailerCache, paused = media.paused, installedOnly = media.installedOnly) }
+    controller.updateDownloads { it.copy(gameArt = media.gameArt, paused = media.paused, installedOnly = media.installedOnly) }
     val defaults = ShellPreferenceDefaults
     with(controller.deps.preferences) {
         setSwapConfirmBack(defaults.SWAP_CONFIRM_BACK)
         setInterfaceSounds(defaults.INTERFACE_SOUNDS)
         setSoundVolume(defaults.SOUND_VOLUME)
-        setTrailerSound(defaults.TRAILER_SOUND)
-        setStoreTrailers(defaults.STORE_TRAILERS)
         setStoreStartTab(defaults.STORE_START_TAB)
         setGameSongs(defaults.GAME_SONGS)
-        setSongsWithoutTrailers(defaults.SONGS_WITHOUT_TRAILERS)
         setMusicVolume(defaults.MUSIC_VOLUME)
         setBackgroundMusic(defaults.BACKGROUND_MUSIC)
         setSpotlightOrder(defaults.SPOTLIGHT_ORDER)
@@ -1701,8 +1472,7 @@ private const val SEARCH_MAX_LENGTH = 30
 
 /**
  * The settings that differ from how Lumen ships (Selene's `IsChanged`): switches and choices only. Rows that open something
- * or mirror an Android setting (Use Lumen as home) never count; the loading screen counts when Lumen's own switch for it is off. [storeTrailers] is null
- * without the Store.
+ * or mirror an Android setting (Use Lumen as home) never count; the loading screen counts when Lumen's own switch for it is off.
  */
 internal fun changedSettings(
     settings: UiSettings,
@@ -1710,10 +1480,6 @@ internal fun changedSettings(
     swap: Boolean,
     interfaceSounds: Boolean,
     soundVolume: Int,
-    trailerSound: Boolean,
-    storeTrailers: Boolean?,
-    gameSongs: Boolean,
-    songsWithoutTrailers: Boolean,
     musicVolume: Int,
     spotlightOrder: SpotlightOrder,
     batterySaver: BatterySaver,
@@ -1741,20 +1507,13 @@ internal fun changedSettings(
     if (settings.sourceLogos != ui.sourceLogos) add(SettingsKeys.SOURCE_LOGOS)
     if (settings.stickLightFade != ui.stickLightFade) add(SettingsKeys.STICK_LIGHT_FADE)
     if (settings.stickLightWakeDelayMs != ui.stickLightWakeDelayMs) add(SettingsKeys.STICK_LIGHT_DELAY)
-    if (settings.parallax != ui.parallax) add(SettingsKeys.PARALLAX)
-    if (settings.parallaxStrength != ui.parallaxStrength) add(SettingsKeys.PARALLAX_STRENGTH)
     if (settings.clock24Hour != ui.clock24Hour) add(SettingsKeys.CLOCK_24_HOUR)
-    if (settings.buttonGuide != ui.buttonGuide) add(SettingsKeys.HINTS_AUTO_HIDE)
-    if (settings.shuffleWallpapers != ui.shuffleWallpapers) add("shuffle_wallpapers")
     addAll(changedSpotlightAndNotifications(settings))
     val defaults = ShellPreferenceDefaults
     if (swap != defaults.SWAP_CONFIRM_BACK) add("swap_ab")
     if (interfaceSounds != defaults.INTERFACE_SOUNDS) add(SettingsKeys.INTERFACE_SOUNDS)
     if (soundVolume != defaults.SOUND_VOLUME) add(SettingsKeys.SOUND_VOLUME)
-    if (TrailerAudio.of(trailerSound, gameSongs) != TrailerAudio.of(defaults.TRAILER_SOUND, defaults.GAME_SONGS)) add(SettingsKeys.TRAILER_SOUND)
-    if (storeTrailers != null && storeTrailers != defaults.STORE_TRAILERS) add("store_trailers")
     if (storeStartTab != null && storeStartTab != defaults.STORE_START_TAB) add(SettingsKeys.STORE_START_TAB)
-    if (songsWithoutTrailers != defaults.SONGS_WITHOUT_TRAILERS) add("songs_without_trailers")
     if (musicVolume != defaults.MUSIC_VOLUME) add("music_volume")
     if (backgroundMusic != defaults.BACKGROUND_MUSIC) add(SettingsKeys.BACKGROUND_MUSIC)
     if (spotlightOrder != defaults.SPOTLIGHT_ORDER) add("spotlight_order")
@@ -1771,9 +1530,7 @@ internal fun changedSettings(
     if (downloads != null) {
         val media = MediaDownloads()
         if (downloads.gameArt != media.gameArt) add(DownloadSettingsKeys.GAME_ART)
-        if (downloads.trailers != media.trailers) add(DownloadSettingsKeys.TRAILERS)
         if (downloads.installedOnly != media.installedOnly) add(DownloadSettingsKeys.INSTALLED_ONLY)
-        if (downloads.trailerCache != media.trailerCache) add(DownloadSettingsKeys.TRAILER_CACHE)
         if (downloads.paused != media.paused) add(DownloadSettingsKeys.PAUSE)
     }
 }
@@ -1789,26 +1546,6 @@ internal data class SettingsPlace(val group: SettingsGroup, val row: String?) {
             val name = value?.substringBefore('/', missingDelimiterValue = "") ?: return null
             val group = SettingsGroup.entries.firstOrNull { it.name == name } ?: return null
             return SettingsPlace(group, value.substringAfter('/').ifEmpty { null })
-        }
-    }
-}
-
-/**
- * What plays while a card trailer is up: its game's song with the trailer muted, the trailer's own sound, or neither (Lumen's
- * Background music, its own switch, still plays).
- * Kept as the two stored switches (trailer sound, game songs) so backups and older settings still read.
- */
-internal enum class TrailerAudio(val label: String, val trailerSound: Boolean, val gameSongs: Boolean) {
-    GAME_MUSIC("Game music", trailerSound = false, gameSongs = true),
-    TRAILER_SOUND("Trailer sound", trailerSound = true, gameSongs = true),
-    MUTED("Muted", trailerSound = false, gameSongs = false),
-    ;
-
-    companion object {
-        fun of(trailerSound: Boolean, gameSongs: Boolean): TrailerAudio = when {
-            trailerSound -> TRAILER_SOUND
-            gameSongs -> GAME_MUSIC
-            else -> MUTED
         }
     }
 }

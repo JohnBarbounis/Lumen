@@ -71,14 +71,13 @@ object MetadataProviders {
  * Keyless-first metadata and artwork ingest (ADR-0008, ADR-0015, ADR-0017). One low-priority background worker
  * resolves each game to a Steam app (known appid, else a title search), else to an exactly named IGDB game; a Steam
  * game missing a hero or logo gets IGDB's, SteamGridDB (the user's own key, else the artwork server) fills what is still
- * missing, and the game's own icon is the last resort. Games without a Steam trailer get a YouTube one (looked up at most every 30 days).
+ * missing, and the game's own icon is the last resort.
  * Derivatives are WebP files in `filesDir/art/<gameId>/`, the result is stored in Room, and the UI only ever reads
  * local files. New and never-fetched games are queued automatically, recently played first. A matched game left
  * without a logo looks for one again on a growing backoff ([IngestPolicy.isLogoRetryDue]), so no state is permanent.
  *
  * Nothing reaches a provider until [mediaDownloads] allows it (Selene's DownloadConsent): with Game art off no image is
- * downloaded (the game's own icon still makes its art) and the row is fetched again once art is wanted; with Trailers
- * off there is no YouTube lookup and [all] carries no trailers, so nothing plays. Withdrawn consent drops the queue and
+ * downloaded (the game's own icon still makes its art). Withdrawn consent drops the queue and
  * stops the game in progress at its next request; what was downloaded stays.
  */
 class SteamMetadataRepository(
@@ -104,7 +103,6 @@ class SteamMetadataRepository(
     private val ingestDispatcher: CoroutineDispatcher = lowPriorityDispatcher(),
     private val autoIngest: Boolean = true,
     igdbProvider: (MetadataHttp) -> IgdbProvider = { GameInfoRelay(it, ArtServer.normalize(gameInfoServer), clock = clock) },
-    trailerSearchProvider: (MetadataHttp) -> TrailerSearch = { YouTubeTrailerSearch(it) },
 ) : MetadataRepository {
     private val gameDao = database.gameDao()
     private val metadataDao = database.metadataDao()
@@ -127,10 +125,9 @@ class SteamMetadataRepository(
 
     override val all: StateFlow<Map<String, GameMetadata>> = combine(
         metadataDao.observeAll(),
-        mediaDownloads.map { it?.trailersAllowed == true }.distinctUntilChanged(),
         metadataDao.observeSteamMatches(),
         userUris,
-    ) { rows, trailers, steamMatches, chosen ->
+    ) { rows, steamMatches, chosen ->
         val steamApps = steamMatches.mapNotNull { m -> m.providerId.toIntOrNull()?.takeIf { it > 0 }?.let { m.gameId to it } }.toMap()
         val downloaded = rows.filter { it.status == MetadataStatus.OK }.associate { row ->
             val wide = File(gameDir(row.gameId), WIDE_GRID_FILE).takeIf { !row.artEvicted && it.isFile }
@@ -138,7 +135,7 @@ class SteamMetadataRepository(
                 steamAppId = steamApps[row.gameId],
                 wideGridUri = wide?.let { Uri.fromFile(it).buildUpon().appendQueryParameter("v", it.lastModified().toString()).build().toString() },
             )
-            row.gameId to if (trailers) metadata else metadata.copy(trailers = emptyList())
+            row.gameId to metadata
         }
         if (chosen.isEmpty()) {
             downloaded
@@ -205,7 +202,6 @@ class SteamMetadataRepository(
         }
     }
     private val igdb: IgdbProvider = igdbProvider(pausingHttp)
-    private val trailerSearch: TrailerSearch = trailerSearchProvider(pausingHttp)
     private val steamAppInfo = SteamAppInfoSource(pausingHttp, clock)
 
     init {
@@ -215,7 +211,7 @@ class SteamMetadataRepository(
         }
         if (autoIngest) {
             scope.launch {
-                val kinds = mediaDownloads.map { it?.takeIf(MediaDownloads::allowed)?.let { d -> Triple(d.gameArt, d.trailers, d.installedOnly) } }.distinctUntilChanged()
+                val kinds = mediaDownloads.map { it?.takeIf(MediaDownloads::allowed)?.let { d -> Pair(d.gameArt, d.installedOnly) } }.distinctUntilChanged()
                 combine(library.games, kinds) { games, wanted -> games to wanted }
                     .collect { (games, wanted) ->
                         if (wanted != null) {
@@ -528,21 +524,6 @@ class SteamMetadataRepository(
     suspend fun clearManualMatch(gameId: String) {
         metadataDao.deleteMatch(gameId)
         requestIngest(listOf(gameId), force = true)
-    }
-
-    override fun markTrailerUnplayable(gameId: String, youtubeId: String) {
-        scope.launch(ingestDispatcher) {
-            val row = metadataDao.get(gameId) ?: return@launch
-            val trailers = MetadataMapping.decodeTrailers(row.trailersJson)
-            if (trailers.none { it.youtubeId == youtubeId }) return@launch
-            LumenLog.w(TAG, "YouTube trailer cannot be embedded; dropped", "$youtubeId of $gameId")
-            metadataDao.upsert(
-                row.copy(
-                    trailersJson = MetadataMapping.encodeTrailers(trailers.filterNot { it.youtubeId == youtubeId }),
-                    trailerCheckedAt = clock(),
-                ),
-            )
-        }
     }
 
     /**
@@ -1001,15 +982,11 @@ class SteamMetadataRepository(
         }
     }
 
-    private fun isTrailerLookupDue(row: MetadataEntity?, now: Long): Boolean =
-        row != null && IngestPolicy.isTrailerLookupDue(row, MetadataMapping.decodeTrailers(row.trailersJson), now)
-
     private fun isDueFor(row: MetadataEntity?, now: Long, wanted: MediaDownloads, roomForEvicted: Boolean): Boolean =
         IngestPolicy.isDue(row, now, wanted.gameArt, roomForEvicted, row?.let { pendingFailures[it.gameId] }) ||
             (wanted.gameArt && row != null && IngestPolicy.isLogoRetryDue(row, now)) ||
             (wanted.gameArt && wideGridAccessAvailable && row?.status == MetadataStatus.OK && !row.artEvicted && wideGridDue(row.gameId) &&
-                pendingFailures[row.gameId]?.let { now - it.atMillis >= IngestPolicy.errorBackoff(it.attempts) } != false) ||
-            (wanted.trailers && isTrailerLookupDue(row, now))
+                pendingFailures[row.gameId]?.let { now - it.atMillis >= IngestPolicy.errorBackoff(it.attempts) } != false)
 
     private fun wideGridDue(gameId: String): Boolean {
         val dir = gameDir(gameId)
@@ -1105,14 +1082,13 @@ class SteamMetadataRepository(
         val squareUrls: List<String> = emptyList(),
         val headerUrl: String? = null,
         val screenshotUrls: List<String> = emptyList(),
-        val trailers: List<Trailer> = emptyList(),
         val sgdbGameId: Long? = null,
         val criticScore: Int? = null,
         val communityScore: Int? = null,
         /** The Steam app the game is (or IGDB links it to), whose app info can name art the store doesn't. */
         val steamAppId: Int? = null,
     ) {
-        /** The text and trailer streams without a single image URL: what is kept with Game art off. */
+        /** The text without a single image URL: what is kept with Game art off. */
         fun withoutImages(): Collected = copy(
             coverUrls = emptyList(),
             heroUrls = emptyList(),
@@ -1120,7 +1096,6 @@ class SteamMetadataRepository(
             squareUrls = emptyList(),
             headerUrl = null,
             screenshotUrls = emptyList(),
-            trailers = trailers.map { it.copy(posterUri = null) },
             sgdbGameId = null,
             steamAppId = null,
         )
@@ -1135,10 +1110,6 @@ class SteamMetadataRepository(
         if (!force && !staleHostApp && !IngestPolicy.isDue(existing, clock(), wanted.gameArt, roomForEvicted())) {
             if (wanted.gameArt && existing != null && IngestPolicy.isLogoRetryDue(existing, clock())) {
                 refreshLogo(existing, game, title, sgdbAccess())
-            }
-            val current = metadataDao.get(gameId)
-            if (wanted.trailers && current != null && isTrailerLookupDue(current, clock())) {
-                refreshYoutubeTrailer(current, title, posters = wanted.gameArt)
             }
             if (wanted.gameArt) {
                 val latest = metadataDao.get(gameId)
@@ -1162,13 +1133,6 @@ class SteamMetadataRepository(
             collected = collect(match, title, sgdb)
         }
         if (!wanted.gameArt) collected = collected?.withoutImages()
-        var trailerCheckedAt = 0L
-        if (collected != null && collected.trailers.isEmpty() && wanted.trailers) {
-            val lookup = youtubeTrailers(title, existing)
-            trailerCheckedAt = lookup.checkedAt
-            val found = if (wanted.gameArt) lookup.trailers else lookup.trailers.map { it.copy(posterUri = null) }
-            collected = collected.copy(trailers = found)
-        }
         val igdbGap = if (wanted.gameArt && collected?.source == MetadataProviders.STEAM) steamGapFiller(gameId, title, match.igdbId) else null
 
         val local = localArt.load(game)
@@ -1214,7 +1178,6 @@ class SteamMetadataRepository(
             logoUri = built.logo,
             screenshotUris = built.screenshots,
             screenshotFullUris = built.screenshotsFull,
-            trailers = built.trailers,
             dominantColor = built.dominantColor,
             heroBrightness = built.heroBrightness,
             source = collected?.source ?: MetadataProviders.LOCAL,
@@ -1222,7 +1185,7 @@ class SteamMetadataRepository(
             criticScore = collected?.criticScore,
             communityScore = collected?.communityScore,
         )
-        metadataDao.upsert(MetadataMapping.toEntity(metadata, built.bytes + wideBytes, trailerCheckedAt = trailerCheckedAt))
+        metadataDao.upsert(MetadataMapping.toEntity(metadata, built.bytes + wideBytes))
         gameDir.listFiles()?.filter { it.isDirectory && it.name != stamp }?.forEach { it.deleteRecursively() }
         if (wanted.gameArt) metadataDao.get(gameId)?.let { refreshWideGrid(it, game, title) }
     }
@@ -1268,7 +1231,6 @@ class SteamMetadataRepository(
             MetadataMapping.localFile(u)?.let { Uri.fromFile(File(dir, it.name)).toString() } ?: u
         }
         fun movedList(json: String) = MetadataMapping.encodeStrings(MetadataMapping.decodeStrings(json).map { moved(it) ?: it })
-        val trailers = MetadataMapping.decodeTrailers(row.trailersJson).map { it.copy(posterUri = moved(it.posterUri)) }
         evictFor(game.id, row.artBytes)
         metadataDao.upsert(
             row.copy(
@@ -1280,7 +1242,6 @@ class SteamMetadataRepository(
                 logoUri = moved(row.logoUri),
                 screenshotsJson = movedList(row.screenshotsJson),
                 screenshotsFullJson = movedList(row.screenshotsFullJson),
-                trailersJson = MetadataMapping.encodeTrailers(trailers),
             ),
         )
         metadataDao.match(siblingId)?.let { metadataDao.upsertMatch(it.copy(gameId = game.id, updatedAt = clock())) }
@@ -1381,62 +1342,6 @@ class SteamMetadataRepository(
         }
     }
 
-    private class TrailerLookup(val trailers: List<Trailer>, val checkedAt: Long)
-
-    /** The stored YouTube trailer while its lookup is under 30 days old, else a new lookup. */
-    private suspend fun youtubeTrailers(title: String, existing: MetadataEntity?): TrailerLookup {
-        val now = clock()
-        if (existing != null && now - existing.trailerCheckedAt < IngestPolicy.TRAILER_LOOKUP_MS) {
-            val kept = MetadataMapping.decodeTrailers(existing.trailersJson)
-                .mapNotNull { trailer -> trailer.youtubeId?.let { trailer.copy(posterUri = YouTubeTrailers.posterUrl(it)) } }
-            return TrailerLookup(kept, existing.trailerCheckedAt)
-        }
-        return try {
-            TrailerLookup(listOfNotNull(trailerSearch.find(title)), now)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            reportSideFailure("YouTube trailer for $title", e)
-            TrailerLookup(emptyList(), IngestPolicy.failedTrailerLookupStamp(now))
-        } catch (e: JSONException) {
-            reportSideFailure("YouTube trailer for $title", e)
-            TrailerLookup(emptyList(), IngestPolicy.failedTrailerLookupStamp(now))
-        }
-    }
-
-    /**
-     * A trailer-only pass for a game whose metadata is current: the art stays, the trailer is replaced, and its poster
-     * too when [posters] (Game art on).
-     */
-    private suspend fun refreshYoutubeTrailer(row: MetadataEntity, title: String, posters: Boolean) {
-        val lookup = youtubeTrailers(title, row.copy(trailerCheckedAt = 0))
-        val artDir = (row.heroUri ?: row.coverUri)?.takeIf { posters }
-            ?.let { Uri.parse(it).path }?.let { File(it).parentFile }?.takeIf { it.isDirectory }
-        var bytes = row.artBytes
-        val trailers = lookup.trailers.mapIndexed { index, trailer ->
-            val bitmap = if (artDir != null) trailer.posterUri?.let { downloadFirst(listOf(it), Derivative.TRAILER_POSTER) } else null
-            val poster = bitmap?.let {
-                val file = File(artDir, "trailer_yt_$index.webp")
-                bytes -= file.length()
-                bytes += ArtProcessor.writeWebp(
-                    ArtProcessor.centerCropTo(it, Derivative.TRAILER_POSTER.width, Derivative.TRAILER_POSTER.height),
-                    file,
-                    false,
-                )
-                Uri.fromFile(file).toString()
-            }
-            trailer.copy(posterUri = poster)
-        }
-        val current = metadataDao.get(row.gameId) ?: return
-        metadataDao.upsert(
-            current.copy(
-                trailersJson = MetadataMapping.encodeTrailers(trailers),
-                trailerCheckedAt = lookup.checkedAt,
-                artBytes = bytes,
-            ),
-        )
-    }
-
     private fun reportSideFailure(what: String, e: Exception) {
         LumenLog.w(TAG, "Side lookup failed", what, e)
         failure.value = "$what: ${e.message ?: e.javaClass.simpleName}"
@@ -1486,7 +1391,6 @@ class SteamMetadataRepository(
             squareUrls = squares.map { it.url }.take(MAX_ART_CHOICES),
             headerUrl = details?.headerUrl ?: SteamStore.assetCandidates(appId, assets, listOf("header"), listOf("header.jpg")).first(),
             screenshotUrls = details?.screenshots.orEmpty(),
-            trailers = details?.trailers.orEmpty(),
             sgdbGameId = sgdbGameId,
             criticScore = details?.metacritic,
             steamAppId = appId,
@@ -1562,7 +1466,7 @@ class SteamMetadataRepository(
         optional("SteamGridDB images") { sgdbImages(url, sgdb) }.orEmpty()
 
     /**
-     * [block], or null when it fails for any reason but the network being down: an extra (a screenshot, a trailer poster,
+     * [block], or null when it fails for any reason but the network being down: an extra (a screenshot,
      * a SteamGridDB gap fill) that fails once never costs the game its cover. The network being down still stops the
      * game, so the queue waits for it instead of storing a game without its pictures.
      */
@@ -1587,7 +1491,6 @@ class SteamMetadataRepository(
         val logo: String?,
         val screenshots: List<String>,
         val screenshotsFull: List<String>,
-        val trailers: List<Trailer>,
         val dominantColor: Int?,
         val heroBrightness: Float?,
         val bytes: Long,
@@ -1700,14 +1603,6 @@ class SteamMetadataRepository(
             shot.recycle()
         }
 
-        val trailers = c?.trailers.orEmpty().mapIndexed { index, trailer ->
-            val poster = trailer.posterUri
-                ?.takeIf { index < MAX_TRAILER_POSTERS }
-                ?.let { optional("Trailer poster") { downloadFirst(listOf(it), Derivative.TRAILER_POSTER) } }
-                ?.let { write(ArtProcessor.centerCropTo(it, Derivative.TRAILER_POSTER.width, Derivative.TRAILER_POSTER.height), "trailer_$index.webp") }
-            trailer.copy(posterUri = poster)
-        }
-
         return BuiltArt(
             cover = cover,
             square = square,
@@ -1716,7 +1611,6 @@ class SteamMetadataRepository(
             logo = logo,
             screenshots = thumbs,
             screenshotsFull = fulls,
-            trailers = trailers,
             dominantColor = tint,
             heroBrightness = heroBrightness,
             bytes = bytes,
@@ -1877,7 +1771,6 @@ class SteamMetadataRepository(
         private const val WIDE_GRID_CHECKED = ".wide_grid_checked"
         private const val MAX_SCREENSHOTS = 8
         private const val MAX_FULL_SCREENSHOTS = 8
-        private const val MAX_TRAILER_POSTERS = 3
         private const val MAX_CANDIDATES = 3
 
         /** SteamGridDB's pictures of a kind that Next art goes through (and Choose shows), best first. */

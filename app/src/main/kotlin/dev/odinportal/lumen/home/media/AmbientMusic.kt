@@ -32,24 +32,22 @@ data class AmbientInputs(
     val gamePaused: Boolean = false,
     /** The selected game's song is playing: it takes over (Selene's UniPlaySong plays the default track only without one). */
     val gameSong: Boolean = false,
-    /** A trailer is playing with its sound (Selene's VideoIsPlaying pause). */
-    val trailerSound: Boolean = false,
     /** The screen is dimmed or shows the idle screen. */
     val idle: Boolean = false,
-    /** Settings > Battery saver is saving now ("Pauses trailers, songs, ..."). */
+    /** Settings > Battery saver is saving now. */
     val batterySaving: Boolean = false,
 ) {
     val wanted: Boolean
-        get() = enabled && volume > 0 && inFront && !launching && !gamePaused && !gameSong && !trailerSound && !idle &&
+        get() = enabled && volume > 0 && inFront && !launching && !gamePaused && !gameSong && !idle &&
             !batterySaving
 }
 
 /**
  * Selene's background music (UniPlaySong's default track, Selene OST) in Lumen: it plays whenever Lumen is in front and
- * nothing else should be heard, at the music volume. A game's song or a trailer's sound takes over and it comes back
+ * nothing else should be heard, at the music volume. A game's song takes over and it comes back
  * after them; Play, a game paused behind Lumen, Lumen leaving the front (a game, another app, the screen off), the
  * screen dimming and the battery saver pause it. It fades in once it has been wanted for [SETTLE_MS] (so a quick change between two songs,
- * or a press through a trailer, doesn't bring it in for a moment) and fades out at once. A pause longer than
+ * or a quick press through the home, doesn't bring it in for a moment) and fades out at once. A pause longer than
  * [RELEASE_AFTER_MS] releases the player, so nothing is held while a game runs or the screen is off. Main thread.
  */
 class AmbientMusic(
@@ -117,7 +115,7 @@ class AmbientMusic(
         /** Long enough for the next game's song to start (GameMusic waits 1 s) before the background track comes in. */
         const val SETTLE_MS = 1_200L
 
-        /** A trailer's length or a quick look away keeps the player (and its place in the track); longer releases it. */
+        /** A quick look away keeps the player (and its place in the track); longer releases it. */
         const val RELEASE_AFTER_MS = 30_000L
     }
 }

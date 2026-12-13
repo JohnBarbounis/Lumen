@@ -16,32 +16,11 @@ import java.nio.file.Files
 @Config(sdk = [35])
 class MetadataMappingTest {
     @Test
-    fun steamAndYouTubeTrailersSurviveTheDatabaseRoundTrip() {
-        val metadata = GameMetadata(
-            gameId = "android:a",
-            trailers = listOf(
-                Trailer("Launch", "file:///p.webp", "https://cdn/x.mpd", "https://cdn/x.m3u8", "https://cdn/x.mp4"),
-                Trailer("Genshin Impact - Official Launch Trailer", null, null, null, null, youtubeId = "HLUY1nICQRY"),
-            ),
-            source = MetadataProviders.IGDB,
-            fetchedAtMillis = 9,
-        )
-
-        val row = MetadataMapping.toEntity(metadata, artBytes = 1, trailerCheckedAt = 7)
-        val back = MetadataMapping.toMetadata(row)
-
-        assertEquals(metadata.trailers, back.trailers)
-        assertEquals(7L, row.trailerCheckedAt)
-        assertEquals(null, back.trailers.first().youtubeId)
-        assertEquals(listOf(Trailer("Old", null, "https://cdn/o.mpd", null, null)), MetadataMapping.decodeTrailers("""[{"title":"Old","dash":"https://cdn/o.mpd"}]"""))
-    }
-
-    @Test
     fun artWithEveryFilePresentIsNotMissing() {
         val dir = Files.createTempDirectory("art").toFile()
         try {
             val row = artRow(dir)
-            assertEquals(6, MetadataMapping.artFiles(row).size)
+            assertEquals(5, MetadataMapping.artFiles(row).size)
             assertFalse(MetadataMapping.hasMissingArt(row))
         } finally {
             dir.deleteRecursively()
@@ -81,7 +60,6 @@ class MetadataMappingTest {
 
             assertTrue(MetadataMapping.artFiles(cleared).isEmpty())
             assertEquals("ATLUS", cleared.developer)
-            assertEquals(listOf("Launch"), MetadataMapping.decodeTrailers(cleared.trailersJson).map { it.title })
             assertEquals(null, cleared.dominantColor)
             assertEquals(0L, cleared.artBytes)
             assertEquals(IngestPolicy.ART_PENDING_FETCHED_AT, cleared.fetchedAtMillis)
@@ -91,7 +69,7 @@ class MetadataMappingTest {
         }
     }
 
-    /** A row whose cover, hero, logo, screenshot thumb and full and trailer poster exist in [dir]. */
+    /** A row whose cover, hero, logo, screenshot thumb and full image exist in [dir]. */
     private fun artRow(dir: File): MetadataEntity {
         fun file(name: String): File = File(dir, name).apply { writeBytes(byteArrayOf(1)) }
         fun uri(name: String): String = Uri.fromFile(file(name)).toString()
@@ -102,10 +80,9 @@ class MetadataMappingTest {
             logoUri = uri("logo.webp"),
             screenshotUris = listOf(uri("shot_0.webp")),
             screenshotFullUris = listOf(uri("shot_0_full.webp")),
-            trailers = listOf(Trailer("Launch", uri("trailer_0.webp"), "https://cdn/x.mpd", null, null)),
             source = MetadataProviders.STEAM,
             fetchedAtMillis = 9,
         )
-        return MetadataMapping.toEntity(metadata, artBytes = 6)
+        return MetadataMapping.toEntity(metadata, artBytes = 5)
     }
 }

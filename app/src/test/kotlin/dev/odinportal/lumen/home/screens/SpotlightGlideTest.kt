@@ -117,7 +117,7 @@ class SpotlightGlideTest {
     @Test
     fun theSectionCardsAreSeeThrough() {
         assertTrue(compose.onAllNodesWithTag(SPOTLIGHT_CARD_FACE_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        val fill = spotlightCardFill(LumenColors.Selene)
+        val fill = spotlightCardFill(LumenColors.Vantablack)
         assertEquals(Color.Black.copy(alpha = SPOTLIGHT_CARD_FILL_ALPHA), fill)
         assertTrue("the backdrop shows through: ${fill.alpha}", fill.alpha in 0.35f..0.45f)
     }

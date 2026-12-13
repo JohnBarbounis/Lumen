@@ -15,7 +15,6 @@ enum class Derivative(val width: Int, val height: Int, val fit: Boolean = false)
     LOGO(1280, 720, fit = true),
     SCREENSHOT_THUMB(480, 270),
     SCREENSHOT_FULL(1920, 1080),
-    TRAILER_POSTER(480, 270),
 }
 
 /**

@@ -4,16 +4,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class Trailer(
-    val title: String,
-    val posterUri: String?,
-    val dashUrl: String?,
-    val hlsUrl: String?,
-    val mp4Url: String?,
-    /** A YouTube video played through the official IFrame embed; Steam trailers use the stream URLs instead. */
-    val youtubeId: String? = null,
-)
-
 data class GameMetadata(
     val gameId: String,
     val description: String? = null,
@@ -28,7 +18,6 @@ data class GameMetadata(
     val logoUri: String? = null,
     val screenshotUris: List<String> = emptyList(),
     val screenshotFullUris: List<String> = emptyList(),
-    val trailers: List<Trailer> = emptyList(),
     val dominantColor: Int? = null,
     val heroBrightness: Float? = null,
     val source: String? = null,
@@ -88,9 +77,6 @@ interface MetadataRepository {
 
     /** Looks for games that are due again (a failure past its backoff, art waiting after a clear) and fetches them. */
     fun retryDue() = Unit
-
-    /** The embed refused to play [youtubeId] (removed, or embedding disabled): drop it from the game's trailers. */
-    fun markTrailerUnplayable(gameId: String, youtubeId: String)
 
     /** Forgets art whose local files are gone and fetches it again; returns the affected games. */
     suspend fun recoverMissingArt(): List<String> = emptyList()

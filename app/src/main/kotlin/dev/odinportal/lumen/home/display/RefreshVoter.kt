@@ -10,15 +10,16 @@ enum class RefreshPolicy { DYNAMIC, ALWAYS_HIGH, ALWAYS_LOW }
 
 data class DisplayModeSpec(val id: Int, val width: Int, val height: Int, val refreshHz: Float)
 
-/** The slowest and fastest modes at the current resolution. */
+/** The slowest mode and the mode nearest 120 Hz at the current resolution. */
 data class RefreshModes(val lowId: Int, val highId: Int) {
     companion object {
         /** Null when the current resolution offers a single refresh rate: there is nothing to vote. */
         fun pick(current: DisplayModeSpec, supported: List<DisplayModeSpec>): RefreshModes? {
             val sameSize = supported.filter { it.width == current.width && it.height == current.height }
             val low = sameSize.minByOrNull { it.refreshHz } ?: return null
-            val high = sameSize.maxByOrNull { it.refreshHz } ?: return null
-            if (high.refreshHz - low.refreshHz < MIN_RATE_GAP_HZ) return null
+            val high = sameSize.minByOrNull { kotlin.math.abs(it.refreshHz - 120f) } ?: return null
+            val fastest = sameSize.maxOf { it.refreshHz }
+            if (fastest - low.refreshHz < MIN_RATE_GAP_HZ) return null
             return RefreshModes(lowId = low.id, highId = high.id)
         }
 
@@ -34,7 +35,7 @@ fun interface RefreshWindow {
 /**
  * Lumen's frontend refresh vote. Input and navigation clear the vote at once (the system rate, 120 Hz on the
  * Odin); after [idleDelayMillis] without either, it votes the low mode. The delay covers every interactive
- * transition (the longest, the backdrop crossfade, is 700 ms). Trailers do not hold 120 Hz. The window is
+ * transition (the longest, the backdrop crossfade, is 700 ms). The window is
  * written only when the wanted mode changes, and the vote is cleared whenever Lumen is not in front.
  */
 class RefreshVoter(

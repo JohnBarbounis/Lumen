@@ -1,6 +1,7 @@
 package dev.odinportal.lumen.home.screens
 
 import dev.odinportal.lumen.home.shell.LocalInputDispatch
+import dev.odinportal.lumen.home.shell.ProfileManager
 import dev.odinportal.lumen.home.shell.swipeSteps
 import dev.odinportal.lumen.home.shell.tapToFocus
 import androidx.compose.ui.platform.testTag
@@ -113,8 +114,14 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
 
     fun use(avatar: String) {
         manager.setAvatar(profileId, avatar)
-        // the next step on top: B there comes back here (Selene's steps go back one at a time)
-        controller.navigate(Destination.ThemePicker(profileId))
+        if (profileId == ProfileManager.DRAFT_ID) {
+            controller.deps.scope.launch {
+                manager.createFromDraft()
+                controller.leaveProfileSteps()
+            }
+        } else {
+            controller.leaveProfileSteps()
+        }
     }
 
     fun addPicture(path: String) {
@@ -244,7 +251,10 @@ fun AvatarPickerScreen(controller: ShellController, entry: BackStackEntry, profi
     val k = scale.seleneFit
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.TopCenter).padding(top = (110f * k).su)) {
-            StepHeader("Choose your avatar", k)
+            LText(
+                "Choose your avatar",
+                Lumen.typography.screenTitle.copy(fontSize = scale.sp(40f * k)),
+            )
             AvatarGrid(choices, index, k, Modifier.padding(top = (60f * k).su)) {
                 moved = true
                 index = it

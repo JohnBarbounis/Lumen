@@ -4,8 +4,6 @@ import androidx.compose.runtime.Immutable
 import dev.odinportal.lumen.core.library.GameEntry
 import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.home.images.LumenImages
-import dev.odinportal.lumen.home.media.TrailerSource
-import dev.odinportal.lumen.home.media.pickTrailerSource
 
 private val LocalSchemes = setOf("file", "content", "android.resource", LumenImages.ICON_SCHEME)
 
@@ -37,12 +35,8 @@ data class GameView(val entry: GameEntry, val meta: GameMetadata?) {
         val full = meta?.screenshotFullUris.orEmpty()
         meta?.screenshotUris.orEmpty().mapIndexedNotNull { index, thumb -> localArt(full.getOrNull(index)) ?: localArt(thumb) }
     }
-    val trailer: TrailerSource? = meta?.trailers?.firstNotNullOfOrNull(::pickTrailerSource)
-    val trailerPoster: String? = localArt(meta?.trailers?.firstOrNull()?.posterUri) ?: screenshots.firstOrNull() ?: heroArt
     val heroBrightness: Float? get() = meta?.heroBrightness
 
-    /** Viewer items: the trailer first when there is one, then the screenshots. */
-    val mediaCount: Int get() = (if (trailer != null) 1 else 0) + screenshots.size
 }
 
 /** Pairs every game with its metadata, reusing the previous [GameView] when neither changed. */

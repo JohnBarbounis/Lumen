@@ -9,7 +9,7 @@ import androidx.room.TypeConverters
 @Database(
     entities = [GameEntity::class, SessionEntity::class, MetadataEntity::class, MetadataMatchEntity::class],
     views = [PlayStats::class],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

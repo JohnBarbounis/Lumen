@@ -30,9 +30,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The native-heap leak of 2026-12-06: Compose's `Modifier.dropShadow` caches a shadow bitmap per size and per Shadow
- * (alpha included) for the window's lifetime, so animated focus glows and the growing trailer card added a bitmap every
- * frame (about 1.5 MB per trailer start, never freed). [lumenDropShadow] keeps one bitmap per modifier.
+ * Compose's `Modifier.dropShadow` caches a shadow bitmap per size and per Shadow (alpha included) for the window's
+ * lifetime. [lumenDropShadow] keeps one bitmap per modifier.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w400dp-h400dp-mdpi")

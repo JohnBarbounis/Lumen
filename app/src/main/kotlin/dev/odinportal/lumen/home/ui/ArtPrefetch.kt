@@ -82,7 +82,7 @@ fun ArtPrefetch(
     LaunchedEffect(selectedId, mode, games.size, scale, window) {
         delay(ART_PREFETCH_SETTLE_MS)
         // the art on screen first: the decoder takes a few pictures at a time, and four neighbours' backgrounds queued
-        // ahead of the selection's held it back (it came in about when the trailer started, user 2026-12-07)
+        // ahead of the selection's held it back (user 2026-12-07)
         if (mode == HomeMode.SPOTLIGHT || mode == HomeMode.SHELF) {
             withTimeoutOrNull(ART_PREFETCH_BACKDROP_WAIT_MS) { snapshotFlow { backdropLoaded() }.first { it == selectedId } }
         }

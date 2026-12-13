@@ -63,8 +63,8 @@ class BackRestoresPlaceTest {
     @Test
     fun whoComesBackToTheProfileWhoseStepsWereOpened() {
         runBlocking {
-            controller.profiles.add("Two", "selene")
-            controller.profiles.add("Three", "selene") // signed in: Who opens on them
+            controller.profiles.add("Two")
+            controller.profiles.add("Three") // signed in: Who opens on them
         }
         val first = controller.profiles.book.profiles.first()
         controller.navigate(Destination.Who())

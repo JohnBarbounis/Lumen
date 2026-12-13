@@ -7,15 +7,9 @@ import dev.odinportal.lumen.core.settings.IdleScreenAfter
 import dev.odinportal.lumen.core.settings.NoticeTime
 import dev.odinportal.lumen.core.settings.NotificationSettings
 import dev.odinportal.lumen.core.settings.SpotlightSettings
-import dev.odinportal.lumen.core.settings.TrailerDelay
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
-import dev.odinportal.lumen.home.media.TrailerFormat
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerSource
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.sound.UiSound
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -146,23 +140,6 @@ class NotificationSettingsTest {
         controller.playBoot()
         runCurrent()
         assertTrue(shell.takePlayed().isEmpty())
-    }
-
-    @Test
-    fun theTrailerDelaySettingReachesTheTrailers() = runTest {
-        val (shell, controller) = shell()
-        runCurrent()
-        val owner = Any()
-        val request = TrailerRequest(TrailerSlot.SPOTLIGHT_CARD, "g1", TrailerSource("https://example.test/g1.mpd", TrailerFormat.DASH))
-        shell.set { it.copy(spotlight = SpotlightSettings(trailerDelay = TrailerDelay.S1)) }
-        runCurrent()
-        controller.trailers.request(owner, request)
-        advance(1_000)
-        assertTrue(controller.trailers.state is TrailerState.Playing)
-
-        shell.set { it.copy(spotlight = SpotlightSettings(trailerDelay = TrailerDelay.NEVER)) }
-        runCurrent()
-        assertEquals(TrailerState.Idle, controller.trailers.state)
     }
 
     @Test

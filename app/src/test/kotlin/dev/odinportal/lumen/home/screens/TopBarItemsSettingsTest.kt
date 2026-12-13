@@ -40,7 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Settings > Theme and Display > Top bar > Clock and Battery: each can be hidden, is kept, backed up and reset. */
+/** Settings > Home Screen > Top bar > Clock and Battery: each can be hidden, is kept, backed up and reset. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
 class TopBarItemsSettingsTest {
@@ -55,8 +55,8 @@ class TopBarItemsSettingsTest {
     private fun changed(ui: UiSettings): Set<String> {
         val d = ShellPreferenceDefaults
         return changedSettings(
-            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME, d.TRAILER_SOUND, null, d.GAME_SONGS,
-            d.SONGS_WITHOUT_TRAILERS, d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
+            ui, null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
+            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, d.BATTERY_SAVER, d.REFRESH_POLICY, d.HOME_MODE,
         )
     }
 
@@ -80,8 +80,8 @@ class TopBarItemsSettingsTest {
     @Test
     fun theyRoundTripThroughABackup() {
         val backup = SettingsBackup(
-            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80, trailerSound = false,
-            gameSongs = true, songsWithoutTrailers = false, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
+            swapConfirmBack = false, homeMode = HomeMode.SPOTLIGHT, interfaceSounds = true, soundVolume = 80,
+            gameSongs = true, musicVolume = 50, spotlightOrder = SpotlightOrder.LAST_PLAYED,
             batterySaver = BatterySaver.WHEN_LOW, refreshPolicy = RefreshPolicy.DYNAMIC, ui = UiSettings(), downloads = MediaDownloads(),
             favourites = emptySet(), hidden = emptySet(),
         )

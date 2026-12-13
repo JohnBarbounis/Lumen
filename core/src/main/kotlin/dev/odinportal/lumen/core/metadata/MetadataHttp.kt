@@ -184,8 +184,6 @@ class UrlConnectionHttp(
             "cdn2.steamgriddb.com",
             Igdb.IMAGE_HOST,
             Igdb.RAWG_IMAGE_HOST,
-            YouTubeTrailers.SEARCH_HOST,
-            YouTubeTrailers.THUMBNAIL_HOST,
             SteamAppInfo.HOST,
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.HOST,
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.MEDIA_HOST,
@@ -198,7 +196,6 @@ class UrlConnectionHttp(
             SteamStore.STORE_HOST -> 1_500
             SteamStore.API_HOST -> 500
             SteamGridDb.API_HOST -> 1_000
-            YouTubeTrailers.SEARCH_HOST -> 3_000
             SteamAppInfo.HOST -> 1_000
             dev.odinportal.lumen.core.retro.RetroAchievementsApi.HOST -> 500
             dev.odinportal.lumen.core.store.StoreFeeds.CHEAPSHARK -> 1_000

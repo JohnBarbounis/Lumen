@@ -88,7 +88,7 @@ class ProfileStepsTest {
         // QA 2026-12-05: the cursor opened before the name, so typing went in front of it
         press(KeyEvent.KEYCODE_BUTTON_B)
         press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Ana", "selene") } }
+        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Ana") } }
         val ana = controller.profiles.book.profiles.first { it.name == "Ana" }
         compose.runOnUiThread { controller.navigate(Destination.ProfileEdit(ana.id)) }
         compose.waitForIdle()
@@ -102,7 +102,7 @@ class ProfileStepsTest {
     fun editingSomeoneShowsTheirPictureNotTheirInitial() {
         press(KeyEvent.KEYCODE_BUTTON_B)
         press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 1", "selene") } }
+        compose.runOnUiThread { kotlinx.coroutines.runBlocking { controller.profiles.add("Player 1") } }
         val player = controller.profiles.book.profiles.first { it.name == "Player 1" }
         compose.runOnUiThread { controller.profiles.setAvatar(player.id, "avatars/cat.gif") }
         compose.runOnUiThread { controller.navigate(Destination.ProfileEdit(player.id)) }

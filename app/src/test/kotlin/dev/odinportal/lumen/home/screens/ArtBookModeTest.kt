@@ -18,8 +18,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameArtwork
+import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.fakeGame
@@ -111,8 +111,7 @@ class ArtBookModeTest {
 
     @Test
     fun panelArtIsTheMostRecentlyPlayedGameWithArtNotShownEarlier() {
-        // as if none of the theme's panels shipped: every panel shows a game's picture
-        val byKey = artBookEntries(library, shipped = emptySet()).associateBy { it.key }
+        val byKey = artBookEntries(library).associateBy { it.key }
         // All: the most recent (g2); Recently played: the next one not shown yet (g3)
         assertEquals("/art/2.jpg", byKey.getValue("all").art)
         assertEquals("/art/3.jpg", byKey.getValue("recent").art)
@@ -123,7 +122,7 @@ class ArtBookModeTest {
 
     @Test
     fun aGameWithoutBackgroundArtShowsItsCover() {
-        val entry = artBookEntries(listOf(view(1, GameSource.ANDROID_NATIVE, hero = null, cover = "/cover/1.jpg")), shipped = emptySet()).first()
+        val entry = artBookEntries(listOf(view(1, GameSource.ANDROID_NATIVE, hero = null, cover = "/cover/1.jpg"))).first()
         assertEquals("/cover/1.jpg", entry.art)
     }
 
@@ -137,68 +136,20 @@ class ArtBookModeTest {
             view(3, GameSource.DROIDDECK, played = 10L, cover = "/cover/3.jpg"),
             view(4, GameSource.GAMENATIVE, played = 5L),
         )
-        val byKey = artBookEntries(games, shipped = emptySet()).associateBy { it.key }
+        val byKey = artBookEntries(games).associateBy { it.key }
         val shown = listOf("all", "recent", "source:GAMENATIVE", "source:DROIDDECK").map { byKey.getValue(it).art }
         assertEquals(shown.toString(), shown.size, shown.toSet().size)
         assertEquals("/cover/3.jpg", byKey.getValue("source:DROIDDECK").art)
-        // panels with the theme's own art leave the games' pictures to the rest: GameNative gets the most recent one
-        assertEquals("/art/steam.jpg", artBookEntries(games).associateBy { it.key }.getValue("source:GAMENATIVE").art)
     }
 
     @Test
-    fun lumenSectionsMapToTheThemesNames() {
-        // every emulator platform Lumen knows has a theme panel
-        for (system in Emulation.systems) {
-            val themeName = if (system.id == "ps3") ArtBookAssets.DEFAULT else system.id
-            assertEquals("console ${system.id}", themeName, ArtBookAssets.nameFor("system:${system.id}"))
-        }
-        assertEquals("n3ds", ArtBookAssets.nameFor("system:n3ds"))
-        assertEquals("megadrive", ArtBookAssets.nameFor("system:megadrive"))
-        assertEquals("auto-allgames", ArtBookAssets.nameFor("all"))
-        assertEquals("auto-favorites", ArtBookAssets.nameFor("favourites"))
-        assertEquals("auto-lastplayed", ArtBookAssets.nameFor("recent"))
-        assertEquals("steam", ArtBookAssets.nameFor("source:GAMENATIVE"))
-        assertEquals("windows", ArtBookAssets.nameFor("source:DROIDDECK"))
-        assertEquals("desktop", ArtBookAssets.nameFor("source:MOONLIGHT"))
-        assertEquals("android", ArtBookAssets.nameFor("source:ANDROID"))
-        assertEquals("emulators", ArtBookAssets.nameFor("source:EMULATION"))
-        assertNull(ArtBookAssets.nameFor("platform:p1"))
-        assertNull(ArtBookAssets.nameFor("system:unknown"))
-        // the sources that run other platforms' games keep Lumen's wordmark
-        assertTrue("steam" !in ArtBookAssets.logos && "android" in ArtBookAssets.logos)
-        // the theme's Emulators logo is plain text: the Emulators glyph instead (user, 2026-12-07)
-        assertTrue("emulators" !in ArtBookAssets.logos)
-        val byKey = artBookEntries(library).associateBy { it.key }
-        assertEquals("snes", byKey.getValue("system:snes").asset)
-        assertEquals("auto-allgames", byKey.getValue("all").asset)
-    }
-
-    @Test
-    fun aMissingThemeFileFallsBackToTheGameArtThenTheDefaultPanel() {
-        val entry = ArtBookEntry("system:snes", "SNES", ArtBookTarget("EMULATION", "system:snes"), ArtBookGroup.SYSTEMS, "/art/1.jpg", moreArt = listOf("/shot/1.jpg"), asset = "snes")
-        val theme = { name: String -> "file:///android_asset/artbook/art/$name.webp" }
+    fun panelsUseOnlyGameArtworkInFallbackOrder() {
+        val entry = ArtBookEntry("system:snes", "SNES", ArtBookTarget("EMULATION", "system:snes"), ArtBookGroup.SYSTEMS, "/art/1.jpg", moreArt = listOf("/shot/1.jpg"))
         assertEquals(
-            listOf(PanelPicture(theme("snes"), true), PanelPicture("/art/1.jpg", false), PanelPicture("/shot/1.jpg", false), PanelPicture(theme("default"), true)),
-            artBookPanelPictures(entry, setOf("snes", "default")),
+            listOf(PanelPicture("/art/1.jpg"), PanelPicture("/shot/1.jpg")),
+            artBookPanelPictures(entry),
         )
-        assertEquals(listOf(PanelPicture("/art/1.jpg", false), PanelPicture("/shot/1.jpg", false)), artBookPanelPictures(entry, emptySet()))
-        assertEquals(listOf(PanelPicture(theme("default"), true)), artBookPanelPictures(entry.copy(art = null, moreArt = emptyList(), asset = null), setOf("default")))
-        assertEquals("file:///android_asset/artbook/logos/snes.webp", artBookLogo(entry, setOf("snes")))
-        assertNull(artBookLogo(entry, emptySet()))
-        assertNull(artBookLogo(entry.copy(asset = null), setOf("snes")))
-    }
-
-    @Test
-    fun everyMappedThemeFileIsInTheApkAssets() {
-        val dir = java.io.File("src/main/assets/${ArtBookAssets.DIR}")
-        assertTrue("run from the app module: ${dir.absolutePath}", dir.isDirectory)
-        for (name in ArtBookAssets.art) assertTrue("art $name", dir.resolve("art/$name.webp").isFile)
-        for (name in ArtBookAssets.logos) assertTrue("logo $name", dir.resolve("logos/$name.webp").isFile)
-        assertTrue(dir.resolve("LICENSE.txt").readText().contains("CC BY-NC-SA 2.0"))
-        // and what the app reads at run time sees them too
-        val shipped = ArtBookAssets.shipped(androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>().assets)
-        assertEquals(ArtBookAssets.art, shipped.art)
-        assertEquals(ArtBookAssets.logos, shipped.logos)
+        assertTrue(artBookPanelPictures(entry.copy(art = null, moreArt = emptyList())).isEmpty())
     }
 
     @Test
@@ -711,18 +662,6 @@ class ArtBookModeTest {
         }
         assertTrue("cards came on screen just composed: $late", late.isEmpty())
         assertTrue("the hold went past many cards", firstSeen.size > 20)
-    }
-
-    @Test
-    fun theBackdropDriftsWithTheMoveAndSettles() {
-        // resting on the game: centred; the strip half way there: half the drift, from the side it comes from
-        assertEquals(0f, artBookDrift(5, 5f, 40f), 0f)
-        assertEquals(20f, artBookDrift(6, 5.5f, 40f), 0.001f)
-        assertEquals(-20f, artBookDrift(5, 5.5f, 40f), 0.001f)
-        // never further than the drift, however far the jump (Up / Down: ten)
-        assertEquals(40f, artBookDrift(15, 5f, 40f), 0f)
-        // reduced motion: no drift at all
-        assertEquals(0f, artBookDrift(15, 5f, 0f), 0f)
     }
 
     @Test

@@ -11,7 +11,7 @@ import dev.odinportal.lumen.home.R
 
 /**
  * Lumen's icons: Google's Material Symbols Rounded (Apache 2.0; `res/drawable/ic_sym_*`), one family for the section
- * cards, the menu, game options and the trailer's sound badge.
+ * cards, the menu and game options.
  */
 enum class LumenIcon(@DrawableRes val res: Int) {
     CAPTURES(R.drawable.ic_sym_photo_library),

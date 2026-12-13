@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** D-4: Selene OST behind the home, giving way to game songs, trailer sound, launches and Lumen leaving the front. */
+/** D-4: Selene OST behind the home, giving way to game songs, launches and Lumen leaving the front. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AmbientMusicTest {
     private class FakePlayer : AmbientPlayer {
@@ -56,7 +56,6 @@ class AmbientMusicTest {
             quiet.copy(launching = true),
             quiet.copy(gamePaused = true),
             quiet.copy(gameSong = true),
-            quiet.copy(trailerSound = true),
             quiet.copy(idle = true),
             quiet.copy(batterySaving = true),
         ).forEach { assertFalse(it.toString(), it.wanted) }
@@ -108,19 +107,6 @@ class AmbientMusicTest {
     }
 
     @Test
-    fun trailerSoundPausesItAndAMutedTrailerDoesNot() = runTest {
-        val ambient = ambient()
-        ambient.update { it.copy(volume = 50) }
-        settle()
-        ambient.update { it.copy(trailerSound = true) }
-        runCurrent()
-        assertEquals("pause", player.calls.last())
-        ambient.update { it.copy(trailerSound = false) }
-        settle()
-        assertEquals("play 50", player.calls.last())
-    }
-
-    @Test
     fun playPausesItAndItResumesWhenLumenIsBack() = runTest {
         val ambient = ambient()
         ambient.update { it.copy(volume = 50) }
@@ -159,9 +145,10 @@ class AmbientMusicTest {
         val ambient = ambient()
         ambient.update { it.copy(volume = 50) }
         settle()
-        ambient.update { it.copy(trailerSound = true) }
+        ambient.update { it.copy(inFront = false) }
         advanceTimeBy(AmbientMusic.RELEASE_AFTER_MS / 2)
-        ambient.update { it.copy(trailerSound = false) }
+        ambient.update { it.copy(inFront = true) }
+        settle()
         advanceTimeBy(AmbientMusic.RELEASE_AFTER_MS)
         runCurrent()
         assertEquals(1, players.size)

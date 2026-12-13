@@ -526,7 +526,7 @@ private const val MARGIN_NARROW_SU = 40f
 
 /**
  * The QR pages' frame (user, 2026-12-07: "improve the design"): the code and its words in one sharp glass panel with
- * a hairline edge, PS5's sign-in card, instead of a bare white square floating on the wallpaper.
+ * a hairline edge, PS5's sign-in card, instead of a bare white square floating on the backdrop.
  */
 @Composable
 internal fun QrPanel(modifier: Modifier = Modifier, lift: Float = 0f, content: @Composable () -> Unit) {

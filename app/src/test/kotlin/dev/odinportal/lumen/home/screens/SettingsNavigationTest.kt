@@ -2,7 +2,6 @@ package dev.odinportal.lumen.home.screens
 
 import android.app.Application
 import android.view.KeyEvent
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,11 +43,18 @@ class SettingsNavigationTest {
     private lateinit var shell: FakeShell
     private lateinit var controller: ShellController
     private lateinit var router: InputRouter
+    private var updateChecks = 0
 
     @Before
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope)
+        val updates = dev.odinportal.lumen.home.update.UpdateCheck(
+            scope,
+            { updateChecks++; dev.odinportal.lumen.home.update.ReleaseLookup.NothingPublished },
+            "3.0",
+            java.io.File(System.getProperty("java.io.tmpdir"), "lumen-update-test-unused"),
+        )
+        shell = FakeShell(games = (1..3).map { fakeGame(it) }, scope = scope, updates = updates)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         controller.navigate(Destination.Settings)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -90,6 +96,28 @@ class SettingsNavigationTest {
         compose.onNodeWithTag(SettingsGroup.LAYOUTS.key).assertIsFocused()
         compose.onNodeWithTag("spotlight_order").assertExists()
         compose.onNodeWithTag("use_as_home").assertDoesNotExist()
+    }
+
+    @Test
+    fun removedControlsAreAbsentFromGroupsAndSearch() {
+        compose.onNodeWithText("Theme and Display").assertDoesNotExist()
+        compose.onNodeWithTag(SettingsGroup.ACCESSIBILITY.key).assertDoesNotExist()
+        toGroup(SettingsGroup.SEARCH)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("trailer")
+        compose.mainClock.advanceTimeBy(200)
+        compose.waitForIdle()
+        compose.onNodeWithText("No setting matches that.").assertExists()
+    }
+
+    @Test
+    fun systemUpdateCheckRunsWhenSelected() {
+        toGroup(SettingsGroup.ADVANCED)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithTag(SettingsKeys.CHECK_UPDATES).assertIsFocused()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(1, updateChecks)
+        compose.onNodeWithText("No updates yet").assertExists()
     }
 
     /** QA 2026-12-05: scrolling down a group left its top row half cut off under the group's name. */
@@ -152,29 +180,22 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun changedListsWhatDiffersFromTheDefaultsUnderItsGroup() {
+    fun removedGameMusicDoesNotAppearInSettingsOrChanged() {
         shell.preferences.setHomeMode(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.HOME_MODE)
         shell.preferences.setBatterySaver(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.BATTERY_SAVER)
         shell.settings.state.value = dev.odinportal.lumen.core.settings.UiSettings()
-        shell.preferences.setGameSongs(dev.odinportal.lumen.home.shell.ShellPreferenceDefaults.GAME_SONGS)
-        shell.preferences.setSongsWithoutTrailers(true)
+        shell.preferences.setGameSongs(enabled = true)
         compose.waitForIdle()
-        toGroup(SettingsGroup.CHANGED)
-        compose.onNodeWithTag("songs_without_trailers").assertExists()
-        compose.onNodeWithTag("music_volume").assertDoesNotExist()
 
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals("songs_without_trailers", focusedTag())
-        // under its group's name
-        compose.onAllNodes(
-            androidx.compose.ui.test.hasText(SettingsGroup.SOUND.label) and
-                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG)),
-            useUnmergedTree = true,
-        ).assertCountEquals(1)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag("songs_without_trailers").assertDoesNotExist()
+        toGroup(SettingsGroup.SOUND)
+        compose.onNodeWithText("Game music").assertDoesNotExist()
+        compose.onNodeWithTag("game_songs").assertDoesNotExist()
+        compose.onNodeWithTag("music_volume").assertExists()
+        compose.onNodeWithTag("background_music").assertExists()
+
+        toGroup(SettingsGroup.CHANGED)
+        compose.onNodeWithTag("game_songs").assertDoesNotExist()
         compose.onNodeWithText("Nothing changed yet.").assertExists()
-        compose.onNodeWithTag(SettingsGroup.CHANGED.key).assertIsFocused()
     }
 
     @Test
@@ -184,17 +205,17 @@ class SettingsNavigationTest {
         compose.onNodeWithText("Find a setting").assertExists()
 
         compose.onNodeWithTag(SettingsSearchKeys.FIELD).assertIsFocused()
-        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("ol")
+        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("music volume")
         compose.mainClock.advanceTimeBy(200) // the search's settle
         compose.waitForIdle()
-        compose.onNodeWithTag(SettingsSearchKeys.hit("oled_black")).assertExists()
+        compose.onNodeWithTag(SettingsSearchKeys.hit("music_volume")).assertExists()
 
         // Down puts the keyboard away and goes into the matches, A opens the first
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText("Find a setting").assertDoesNotExist()
-        compose.onNodeWithTag("oled_black").assertIsFocused()
-        compose.onNodeWithText("Theme and wallpaper").assertExists()
+        compose.onNodeWithTag("music_volume").assertIsFocused()
+        compose.onNodeWithText("Music").assertExists()
     }
 
     /** QA 2026-12-05: a setting opened from the search left its section's title half cut off under the group's name. */
@@ -202,14 +223,14 @@ class SettingsNavigationTest {
     fun aSettingOpenedFromTheSearchLeavesNoTitleHalfCutOff() {
         toGroup(SettingsGroup.SEARCH)
         press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("trailer cache")
+        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("installed games only")
         compose.mainClock.advanceTimeBy(200) // the search's settle
         compose.waitForIdle()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
-        compose.onNodeWithTag(DownloadSettingsKeys.TRAILER_CACHE).assertIsFocused()
+        compose.onNodeWithTag(DownloadSettingsKeys.INSTALLED_ONLY).assertIsFocused()
         val list = compose.onNodeWithTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG, useUnmergedTree = true).fetchSemanticsNode()
         val top = list.positionInRoot.y
         val rows = compose.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG)), useUnmergedTree = true)
@@ -310,9 +331,9 @@ class SettingsNavigationTest {
     fun resetAsksFirstThenPutsLumensSettingsBackAndKeepsTheRest() {
         val folder = "content://com.android.externalstorage.documents/tree/primary%3AGameNative"
         shell.library.folder.value = folder
-        shell.settings.state.value = dev.odinportal.lumen.core.settings.UiSettings(themeId = "ember", oledBlack = true, reducedMotion = true)
+        shell.settings.state.value = dev.odinportal.lumen.core.settings.UiSettings(oledBlack = true, reducedMotion = true)
         shell.preferences.setMusicVolume(0)
-        shell.preferences.setGameSongs(false)
+        shell.preferences.setGameSongs(enabled = true)
         compose.waitForIdle()
 
         compose.showSettingsRow(SettingsKeys.RESET)
@@ -332,7 +353,6 @@ class SettingsNavigationTest {
         val ui = shell.settings.state.value
         assertEquals(false, ui.oledBlack)
         assertEquals(false, ui.reducedMotion)
-        assertEquals("ember", ui.themeId)
         assertEquals(folder, shell.library.folder.value)
     }
 
@@ -378,39 +398,21 @@ class SettingsNavigationTest {
         compose.onNodeWithTag(SettingsKeys.HIDDEN_GAMES).assertIsFocused()
     }
 
-    /** QA 2026-12-05: Theme opened from the search (and so back from the theme picker) had its section title scrolled away. */
+    /** A first row opened from search keeps its section title visible. */
     @Test
     fun aFirstRowOpenedFromTheSearchShowsItsSectionTitle() {
         toGroup(SettingsGroup.SEARCH)
         press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("theme")
+        compose.onNodeWithTag(SettingsSearchKeys.FIELD).performTextInput("music volume")
         compose.mainClock.advanceTimeBy(200) // the search's settle
         compose.waitForIdle()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
-        compose.onNodeWithTag("theme").assertIsFocused()
+        compose.onNodeWithTag("music_volume").assertIsFocused()
         val list = compose.onNodeWithTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val title = compose.onNodeWithText("Theme and wallpaper").fetchSemanticsNode()
-        assertTrue("the title (${title.positionInRoot.y}) shows below the list's top (${list.positionInRoot.y})", title.positionInRoot.y >= list.positionInRoot.y - 1f)
-    }
-
-    /** QA 2026-12-05: back from the theme picker, the section title above Theme was scrolled out of view. */
-    @Test
-    fun backFromTheThemePickerTheBackgroundTitleStillShows() {
-        toGroup(SettingsGroup.LOOK)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("theme").assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(Destination.ThemePicker::class, controller.navigator.current.destination::class)
-        press(KeyEvent.KEYCODE_BUTTON_B)
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithTag("theme").assertIsFocused()
-        val list = compose.onNodeWithTag(dev.odinportal.lumen.home.ui.SETTINGS_ROWS_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val title = compose.onNodeWithText("Theme and wallpaper").fetchSemanticsNode()
+        val title = compose.onNodeWithText("Music").fetchSemanticsNode()
         assertTrue("the title (${title.positionInRoot.y}) shows below the list's top (${list.positionInRoot.y})", title.positionInRoot.y >= list.positionInRoot.y - 1f)
     }
 

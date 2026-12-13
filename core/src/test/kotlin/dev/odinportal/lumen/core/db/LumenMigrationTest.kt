@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -54,7 +55,7 @@ class LumenMigrationTest {
         metadata.upsert(MetadataEntity(
             gameId = "android:com.example", description = "d", developer = null, publisher = null, releaseDate = null,
             genresJson = "[\"RPG\"]", coverUri = "file:///c.webp", squareUri = null, heroUri = null, heroBlurUri = null,
-            logoUri = null, screenshotsJson = "[]", screenshotsFullJson = "[]", trailersJson = "[]", dominantColor = 1,
+            logoUri = null, screenshotsJson = "[]", screenshotsFullJson = "[]", dominantColor = 1,
             heroBrightness = 0.5f, source = "steam", status = MetadataStatus.OK, attempts = 0, artBytes = 10,
             artEvicted = false, fetchedAtMillis = 1,
         ))
@@ -82,7 +83,7 @@ class LumenMigrationTest {
     }
 
     @Test
-    fun migrationTwoToThreeAddsTheIgdbIdAndTrailerLookupTime() = runBlocking {
+    fun migrationTwoToThreeAddsTheIgdbId() = runBlocking {
         createVersion(2)
         val db = Room.databaseBuilder(context, LumenDatabase::class.java, dbName)
             .addMigrations(*LumenMigrations.ALL)
@@ -94,10 +95,40 @@ class LumenMigrationTest {
         db.openHelper.writableDatabase.execSQL("INSERT INTO metadata (gameId, fetchedAtMillis) VALUES ('x', 3)")
 
         assertNull(db.metadataDao().match("x")!!.igdbId)
-        assertEquals(0L, db.metadataDao().get("x")!!.trailerCheckedAt)
         db.metadataDao().setIgdbId("x", 119277)
         assertEquals(119277L, db.metadataDao().match("x")!!.igdbId)
         assertEquals(true, db.metadataDao().match("x")!!.manual)
+    }
+
+    @Test
+    fun migrationElevenToTwelveRemovesTrailerFieldsAndKeepsUserData() = runBlocking {
+        createVersion(11)
+        SQLiteDatabase.openDatabase(context.getDatabasePath(dbName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("UPDATE games SET favourite = 1 WHERE id = 'android:com.example'")
+            db.execSQL(
+                "INSERT INTO metadata (gameId, coverUri, fetchedAtMillis, trailersJson, trailerCheckedAt, criticScore) " +
+                    "VALUES ('android:com.example', 'file:///cover.webp', 77, '[{}]', 123, 84)",
+            )
+        }
+
+        val db = Room.databaseBuilder(context, LumenDatabase::class.java, dbName)
+            .addMigrations(*LumenMigrations.ALL)
+            .build()
+            .also { room = it }
+
+        val metadata = db.metadataDao().get("android:com.example")!!
+        assertEquals("file:///cover.webp", metadata.coverUri)
+        assertEquals(77L, metadata.fetchedAtMillis)
+        assertEquals(84, metadata.criticScore)
+        assertEquals(true, db.gameDao().get("android:com.example")!!.favourite)
+        assertEquals(1000L, db.sessionDao().playStats("android:com.example")!!.totalPlayMillis)
+        db.openHelper.readableDatabase.query("PRAGMA table_info(`metadata`)").use { cursor ->
+            val columns = buildSet {
+                while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name")))
+            }
+            assertFalse("trailersJson" in columns)
+            assertFalse("trailerCheckedAt" in columns)
+        }
     }
 
     @Test

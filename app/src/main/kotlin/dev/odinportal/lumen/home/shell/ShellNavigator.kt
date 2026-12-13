@@ -8,7 +8,7 @@ sealed interface Destination {
     data object Home : Destination
     data class Details(val gameId: String) : Destination
 
-    /** Full-screen media of a game: its trailer (if any) first, then its screenshots. */
+    /** Full-screen screenshots of a game. */
     data class Viewer(val gameId: String, val index: Int) : Destination
     data object Settings : Destination
 
@@ -95,7 +95,7 @@ sealed interface Destination {
     /** A profile's kids' settings: allowed games, daily play time and the parent's PIN (behind the PIN once set). */
     data class KidsProfile(val profileId: String) : Destination
 
-    /** Selene's avatar step for a profile (after its name, before its look). */
+    /** A profile's avatar step (after its name). */
     data class AvatarPicker(val profileId: String) : Destination
 
     /** A newer Lumen and one press to install it (Selene's UpdateScreen). */
@@ -103,9 +103,6 @@ sealed interface Destination {
 
     /** Selene's Surprise me (its card on Spotlight). */
     data object Surprise : Destination
-
-    /** Selene's theme and background steps (the menu's Theme, Settings > Theme, a profile's Next), for the signed-in setup or (with [profileId]) one person's profile. */
-    data class ThemePicker(val profileId: String? = null) : Destination
 
     /** Find a game (Selene's search), View held on the home. */
     data object Search : Destination

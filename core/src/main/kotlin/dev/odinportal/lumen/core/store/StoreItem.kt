@@ -40,8 +40,6 @@ data class StoreDetails(
     val genres: String?,
     val score: String?,
     val shots: List<String>,
-    /** Steam's DASH trailer, when it has one. */
-    val trailer: String? = null,
 )
 
 /** A finished look for a game's details: what it found, null when there was nothing more. */

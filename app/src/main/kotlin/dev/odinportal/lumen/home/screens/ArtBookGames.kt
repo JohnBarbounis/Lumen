@@ -2,7 +2,6 @@ package dev.odinportal.lumen.home.screens
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
-import dev.odinportal.lumen.home.ui.backdropParallax
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
@@ -76,9 +75,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.CollectionOrder
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.shell.swipeSteps
@@ -112,7 +108,7 @@ import kotlin.math.roundToInt
  * closes it into a book spine: the panel slides to the left edge and narrows to a slanted strip, its logo turned to run
  * up it. Its games open beside it as a strip of cards along the bottom, cut to the same slant, coming out of the spine;
  * the focused card widens (more of its picture is uncovered, nothing zooms) and brightens. The focused game's background
- * art fills the screen behind it all (under the spine too, faded dark), then its trailer once it has rested there; at the
+ * art fills the screen behind it all (under the spine too, faded dark); at the
  * top its logo (or name), its facts beside it and its achievements on the right.
  *
  * Left / Right walk the games, Up / Down jump ten, A plays, X details, Y game options, R2 / L2 the sort and filter menu,
@@ -132,15 +128,13 @@ class ArtBookGameActions(
     val sound: (UiSound) -> Unit = {},
 )
 
-/** What the game list shows from the rest of the home: the source apps' logos, achievements, trailers. */
+/** What the game list shows from the rest of the home: the source apps' logos and achievements. */
 class ArtBookGameExtras(
     val sourcePackage: (GameSource) -> String? = { null },
     /** The game playing now, so the list shows Now Playing with Resume / Close game (user, 2026-12-08). */
     val isRunning: (GameView) -> Boolean = { false },
     /** The focused game's achievements (drawing nothing without data), top right. */
     val achievements: (@Composable (State<GameView?>, Modifier) -> Unit)? = null,
-    /** The resting game's trailer, filling the screen behind the list. */
-    val trailer: (@Composable (State<GameView?>) -> Unit)? = null,
 )
 
 /** A panel's own order and filter in the game list (the R2 menu); a null [order] is the panel's usual one. */
@@ -366,9 +360,6 @@ internal object ArtBookListGeometry {
     /** The place in the list sits this far above the cards. */
     const val COUNT_GAP = 0.02f
 
-    /** The background art drifts this far (of the screen width) as the list moves from one game to the next. */
-    const val DRIFT = 0.02f
-
     const val OPEN_MILLIS = 400
     const val REDUCED_FADE_MILLIS = 220
     const val HERO_FADE_MILLIS = 300
@@ -479,7 +470,6 @@ internal const val ART_BOOK_TITLE_TAG = "artbook:title"
 internal const val ART_BOOK_FACTS_TAG = "artbook:facts"
 internal const val ART_BOOK_COUNT_TAG = "artbook:count"
 internal const val ART_BOOK_MENU_TAG = "artbook:menu"
-internal const val ART_BOOK_TRAILER_TAG = "artbook:trailer"
 internal fun artBookCardTag(id: String) = "artbook:card:$id"
 internal fun artBookHeroTag(id: String?) = "artbook:hero:${id ?: "none"}"
 internal fun artBookMenuRowTag(index: Int) = "artbook:menu:$index"
@@ -492,7 +482,7 @@ internal fun heroArt(game: GameView): String? = game.heroArt ?: game.screenshots
 
 /**
  * Behind the list (under the spine, which sits on it): the focused game's background art filling the screen, drifting a
- * little as the list moves (the parallax), its trailer over it once it rests ([extras]), and the shades that keep the
+ * little as the list moves, and the shades that keep the
  * spine, the title at the top and the cards at the bottom readable. [shown] fades it in with the list.
  */
 @Composable
@@ -514,16 +504,12 @@ internal fun ArtBookGameBackdrop(
         value = selected
     }
     val heroState = rememberUpdatedState(hero)
-    val heroIndex = list.indexOfFirst { it.id == hero?.id }
-    val held = remember { HeldLayers(HeroKey(hero, section, heroIndex)) }
-    LaunchedEffect(hero?.id, hero?.let(::heroArt)) { held.show(HeroKey(hero, section, heroIndex)) }
-    // Settings > Theme and Display > Parallax off: the art stays still
-    val driftPx = if (reduced || !dev.odinportal.lumen.home.ui.LocalChrome.current.parallax) 0f else layout.widthPx * ArtBookListGeometry.DRIFT
+    val held = remember { HeldLayers(HeroKey(hero)) }
+    LaunchedEffect(hero?.id, hero?.let(::heroArt)) { held.show(HeroKey(hero)) }
     val decodeWidth = layout.widthPx.roundToInt().coerceAtLeast(1)
     val fadeMillis = if (reduced) 0 else ArtBookListGeometry.HERO_FADE_MILLIS
 
-    // Settings > Parallax: the art moves a little as the device tilts, as on every layout
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }.backdropParallax()) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }) {
         for (layer in held.layers) {
             key(layer) {
                 val art = layer.key.game?.let(::heroArt)
@@ -535,19 +521,7 @@ internal fun ArtBookGameBackdrop(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = layer.alpha.value
-                            // the art drifts against the move: a game coming from the right starts a little right
-                            if (driftPx > 0f) {
-                                if (layer.key.section == state.section && layer.key.index >= 0) {
-                                    layer.drift = artBookDrift(layer.key.index, state.position, driftPx)
-                                }
-                                translationX = layer.drift
-                                val zoom = 1f + 2f * driftPx / size.width.coerceAtLeast(1f)
-                                scaleX = zoom
-                                scaleY = zoom
-                            }
-                        }
+                        .graphicsLayer { alpha = layer.alpha.value }
                         .testTag(artBookHeroTag(layer.key.game?.id)),
                 ) {
                     if (art == null) {
@@ -564,7 +538,6 @@ internal fun ArtBookGameBackdrop(
                 }
             }
         }
-        extras.trailer?.invoke(heroState)
         // the spine's side, the title's top and the cards' bottom under the theme's shade (soft, no boxes)
         val shades = remember(colors) {
             listOf(
@@ -577,58 +550,12 @@ internal fun ArtBookGameBackdrop(
     }
 }
 
-/**
- * How far the art of the game at [index] sits off centre with the strip at [position]: [driftPx] towards the side it
- * comes from while the strip is a card or more away, nothing once it is there (0 with reduced motion).
- */
-internal fun artBookDrift(index: Int, position: Float, driftPx: Float): Float = (index - position).coerceIn(-1f, 1f) * driftPx
-
-/** The background art's game, and the panel and place it was in (for the drift). */
-internal class HeroKey(val game: GameView?, val section: String, val index: Int) {
+/** The background art's game. */
+internal class HeroKey(val game: GameView?) {
     // one picture per game and art: the same game in another panel stays put
     override fun equals(other: Any?): Boolean = other is HeroKey && other.game?.id == game?.id && other.art == art
     override fun hashCode(): Int = (game?.id to art).hashCode()
     private val art: String? get() = game?.let(::heroArt)
-}
-
-/**
- * The resting game's trailer over the background art, filling the screen ([TrailerSlot.LIBRARY_BOX]'s sound, R3, as
- * Shelf's box): after the Trailer delay, faded in once it shows frames and out on a move.
- */
-@Composable
-internal fun ArtBookTrailer(controller: ShellController, game: State<GameView?>) {
-    val motion = Lumen.motion
-    val owner = remember { Any() }
-    val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
-    // the global Play trailers switch gates every layout (user, 2026-12-08)
-    val trailersOn = controller.deps.uiSettings.collectAsStateWithLifecycle().value.playTrailers
-    LaunchedEffect(controller, trailersOn) {
-        if (offstage) return@LaunchedEffect
-        controller.trailers.request(owner, null)
-        if (!trailersOn) return@LaunchedEffect
-        snapshotFlow { game.value }.collect { shown ->
-            val source = shown?.trailer
-            controller.trailers.request(owner, if (shown != null && source != null) TrailerRequest(TrailerSlot.LIBRARY_BOX, shown.id, source) else null)
-        }
-    }
-    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
-    val playing by remember(controller) {
-        derivedStateOf {
-            (controller.trailers.state as? TrailerState.Playing)?.takeIf { it.request.slot == TrailerSlot.LIBRARY_BOX && it.request.gameId == game.value?.id }
-        }
-    }
-    val showing = playing?.showingFrames == true
-    val alpha by animateFloatAsState(
-        if (showing) 1f else 0f,
-        motion.fade(if (showing) motion.libraryTrailerIn else motion.libraryTrailerOut),
-        label = "artBookTrailer",
-    )
-    val player = controller.trailers.player
-    if (player != null && (playing != null || alpha > 0f)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Color.Black).testTag(ART_BOOK_TRAILER_TAG)) {
-            player.Surface(Modifier.fillMaxSize())
-        }
-    }
 }
 
 /**

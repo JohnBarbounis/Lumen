@@ -52,17 +52,14 @@ object ShellPreferenceDefaults {
     val HOME_MODE = HomeMode.SPOTLIGHT
     const val INTERFACE_SOUNDS = true
     const val SOUND_VOLUME = 100
-    const val TRAILER_SOUND = false
-    const val STORE_TRAILERS = true
     const val STORE_START_TAB = 0
-    const val GAME_SONGS = true
-    const val SONGS_WITHOUT_TRAILERS = false
+    const val GAME_SONGS = false
     const val MUSIC_VOLUME = 50
     const val BACKGROUND_MUSIC = true
     val SPOTLIGHT_ORDER = SpotlightOrder.LAST_PLAYED
     val COLLECTION_ORDER = CollectionOrder.NAME
     val BATTERY_SAVER = BatterySaver.WHEN_LOW
-    val REFRESH_POLICY = RefreshPolicy.DYNAMIC
+    val REFRESH_POLICY = RefreshPolicy.ALWAYS_HIGH
     /** The home starts on All, as it always has. */
     const val HOME_START_TAB = "ALL"
     const val HOME_START_FILTER = "ALL"
@@ -84,24 +81,16 @@ interface ShellPreferences {
 
     /** Interface sound volume, 0-100 (Selene's `soundvolume`). */
     val soundVolume: StateFlow<Int>
-    val trailerSound: StateFlow<Boolean>
-
-    /** Selene's "Store trailers": a game's trailer plays on its Store page. */
-    val storeTrailers: StateFlow<Boolean>
-
     /** Selene's "Store opens on": the store tab ([dev.odinportal.lumen.home.screens.STORE_TABS]) the Store starts on. */
     val storeStartTab: StateFlow<Int>
 
-    /** Selene's "Songs for each game": a game's song plays with its trailer card (or on its own, below). */
+    /** Legacy preference retained for backup compatibility; game-specific music is disabled. */
     val gameSongs: StateFlow<Boolean>
-
-    /** Selene's "Game music without trailers": the song starts once you rest on a game, trailer or not. */
-    val songsWithoutTrailers: StateFlow<Boolean>
 
     /** Music volume, 0-100 (Selene's `musicvolume`). */
     val musicVolume: StateFlow<Int>
 
-    /** Selene OST behind the home when no game's song or trailer sound plays (D-4; Selene's "Ambient music"). */
+    /** Selene OST behind the home when no game's song plays (D-4; Selene's "Ambient music"). */
     val backgroundMusic: StateFlow<Boolean>
 
     /** Spotlight's order (Selene's "Sort each tab"): last played, name or most played; favourites first in each. */
@@ -147,11 +136,8 @@ interface ShellPreferences {
     fun setHomeMode(mode: HomeMode)
     fun setInterfaceSounds(enabled: Boolean)
     fun setSoundVolume(percent: Int)
-    fun setTrailerSound(enabled: Boolean)
-    fun setStoreTrailers(enabled: Boolean)
     fun setStoreStartTab(tab: Int)
     fun setGameSongs(enabled: Boolean)
-    fun setSongsWithoutTrailers(enabled: Boolean)
     fun setMusicVolume(percent: Int)
     fun setBackgroundMusic(enabled: Boolean)
     fun setSpotlightOrder(order: SpotlightOrder)
@@ -535,10 +521,10 @@ interface MediaStorage {
     val downloads: StateFlow<MediaDownloads?>
     suspend fun update(transform: (MediaDownloads) -> MediaDownloads)
 
-    /** Bytes used by downloaded art, the image cache and the trailer cache. */
+    /** Bytes used by downloaded art and the image cache. */
     suspend fun usedBytes(): Long
 
-    /** Deletes downloaded art and empties both caches; details stay. */
+    /** Deletes downloaded art and clears its cache; details stay. */
     suspend fun clear()
 }
 
@@ -723,26 +709,6 @@ object NoAvatarPictures : AvatarPictures {
     override suspend fun remove(path: String): Boolean = false
 }
 
-/** Selene's "Your wallpapers": pictures in a folder the user picked, offered after the bundled wallpapers. */
-interface OwnWallpapers {
-    /** Tree URI of the chosen folder, or null when none is chosen. */
-    val folder: StateFlow<String?>
-
-    /** The folder's pictures (and its subfolders'), as `content://` document URIs in name order; empty with no folder. */
-    suspend fun pictures(): List<String>
-
-    /** Whether [uri] (one of the user's own wallpapers) can still be read: its folder kept, the file still there. */
-    suspend fun readable(uri: String): Boolean
-    suspend fun setFolder(treeUri: String)
-    suspend fun clearFolder()
-
-    /**
-     * Settings > Look > Choose a picture (user, 2026-12-07): one picture from the system picker, kept with its read access
-     * and listed first among the player's wallpapers; its `content://` URI, or null when it couldn't be kept.
-     */
-    suspend fun addPicture(uri: String): String? = null
-}
-
 /** The system's document picker for one picture (ACTION_OPEN_DOCUMENT, any image type). */
 interface PicturePicker {
     /** Opens it; [onPicked] gets the picture's URI unless the player cancels. False when none could be opened. */
@@ -751,14 +717,6 @@ interface PicturePicker {
 
 object NoPicturePicker : PicturePicker {
     override fun pickPicture(onPicked: (String) -> Unit): Boolean = false
-}
-
-object NoOwnWallpapers : OwnWallpapers {
-    override val folder: StateFlow<String?> = kotlinx.coroutines.flow.MutableStateFlow(null)
-    override suspend fun pictures(): List<String> = emptyList()
-    override suspend fun readable(uri: String): Boolean = false
-    override suspend fun setFolder(treeUri: String) = Unit
-    override suspend fun clearFolder() = Unit
 }
 
 enum class SpotlightOrder(val label: String) { LAST_PLAYED("Last played"), NAME("Name"), MOST_PLAYED("Most played"), RECENTLY_ADDED("Recently added") }

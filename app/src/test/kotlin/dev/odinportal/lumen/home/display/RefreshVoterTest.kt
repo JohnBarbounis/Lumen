@@ -21,6 +21,17 @@ class RefreshVoterTest {
 
     private val odinModes = RefreshModes(lowId = LOW, highId = HIGH)
 
+    @Test
+    fun prefers120HzOverFasterSupportedModes() {
+        val modes = listOf(
+            DisplayModeSpec(1, 1920, 1080, 60f),
+            DisplayModeSpec(2, 1920, 1080, 120f),
+            DisplayModeSpec(3, 1920, 1080, 144f),
+        )
+        assertEquals(RefreshModes(lowId = 1, highId = 2), RefreshModes.pick(modes[0], modes))
+        assertEquals(RefreshModes(lowId = 2, highId = 2), RefreshModes.pick(modes[2], modes.drop(1)))
+    }
+
     private fun TestScope.voter(window: FakeWindow, modes: RefreshModes? = odinModes): RefreshVoter =
         RefreshVoter(backgroundScope, window, modes)
 

@@ -181,16 +181,15 @@ fun BlurredBackdrop(model: String, modifier: Modifier = Modifier, darken: Float 
 /**
  * Full-bleed art for a game, decoded at the stage's size (the size [ArtPrefetch] warms, so a neighbour's art is ready).
  * A new game's picture fades in over the last one as soon as it has decoded; the last one stays whole under it until
- * then ([HeldLayers]), so a move never dips to black or to the wallpaper (the old Crossfade faded the old art out at
+ * then ([HeldLayers]), so a move never dips to black or to the base background (the old Crossfade faded the old art out at
  * once while the new one was still decoding: on a busy decoder the art came in seconds late, user 2026-12-07). No
- * game: the art fades away. [artAlpha] fades the art toward black (a trailer taking over the background).
+ * game: the art fades away.
  */
 @Composable
 fun BackgroundStage(
     game: GameView?,
     crossfadeMillis: Int,
     modifier: Modifier = Modifier,
-    artAlpha: () -> Float = { 1f },
     shades: @Composable BoxScope.() -> Unit = {},
 ) {
     val motion = Lumen.motion
@@ -199,8 +198,7 @@ fun BackgroundStage(
         val height = constraints.maxHeight.takeIf { it in 1 until Constraints.Infinity }
         val held = remember { HeldLayers(StageKey(game)) }
         LaunchedEffect(StageKey(game)) { held.show(StageKey(game)) }
-        // Settings > Parallax: the art drifts a little as the device is tilted
-        Box(Modifier.fillMaxSize().backdropParallax().graphicsLayer { alpha = artAlpha() }) {
+        Box(Modifier.fillMaxSize()) {
             val layers = held.layers
             layers.forEachIndexed { i, layer ->
                 androidx.compose.runtime.key(layer) {
@@ -608,7 +606,7 @@ private fun Modifier.tileGlint(shape: androidx.compose.ui.graphics.Shape, offset
 private fun Modifier.notInstalledDim(notInstalled: Boolean): Modifier =
     if (!notInstalled) this else graphicsLayer { alpha = LumenAlpha.NOT_INSTALLED }
 
-/** 26 su disc like the trailer sound badge, holding a download arrow: the game is owned but not installed. */
+/** 26 su disc holding a download arrow: the game is owned but not installed. */
 @Composable
 internal fun DownloadBadge(modifier: Modifier) {
     val colors = Lumen.colors
@@ -758,7 +756,7 @@ fun CoverCard(
 
 /**
  * A 16:9 media tile (Spotlight's screenshot strip, the details band): glass face r14, ring r17 at −4 and a small
- * grow on focus (`Main.xaml:1441-1456`). [overlay] draws on top (the trailer's play mark).
+ * grow on focus (`Main.xaml:1441-1456`). [overlay] draws on top.
  */
 @Composable
 fun MediaTile(

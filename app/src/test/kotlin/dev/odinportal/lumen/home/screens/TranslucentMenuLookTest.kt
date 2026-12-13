@@ -36,7 +36,7 @@ import dev.odinportal.lumen.home.shell.Profile
 import dev.odinportal.lumen.home.shell.ProfileBook
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.LumenAlpha
-import dev.odinportal.lumen.home.theme.SelenePalettes
+import dev.odinportal.lumen.home.theme.LumenColors
 import dev.odinportal.lumen.home.ui.ChoiceListKeys
 import java.io.File
 import java.io.IOException
@@ -87,21 +87,17 @@ class TranslucentMenuLookTest {
     }
 
     @Test
-    fun everyThemesFrostIsALightTintAndTheFallbackGlassNearOpaque() {
-        SelenePalettes.all.forEach { palette ->
-            val frost = palette.colors.panelFrost.alpha
-            assertTrue("${palette.id} frost: $frost", frost in 0.35f..0.55f)
-            val alpha = palette.colors.panelGlass.alpha
-            assertTrue("${palette.id} fallback: $alpha", alpha >= 0.85f && alpha < 1f)
-            assertEquals(palette.id, 1f, palette.colors.withHighContrast().panelGlass.alpha, 0f)
-        }
-        assertEquals(LumenAlpha.PANEL_GLASS, SelenePalettes.byId("selene").colors.panelGlass.alpha, 0.005f)
+    fun theFixedVantablackGlassIsTranslucentAndNearOpaqueWithoutBlur() {
+        val colors = LumenColors.Vantablack
+        val frost = colors.panelFrost.alpha
+        assertTrue("frost: $frost", frost in 0.35f..0.55f)
+        val alpha = colors.panelGlass.alpha
+        assertTrue("fallback: $alpha", alpha >= 0.85f && alpha < 1f)
+        assertEquals(1f, colors.withHighContrast().panelGlass.alpha, 0f)
+        assertEquals(LumenAlpha.PANEL_GLASS, colors.panelGlass.alpha, 0.005f)
         // a panel over other controls (a Settings dropdown) is opaque
-        SelenePalettes.all.forEach { palette ->
-            val alpha = palette.colors.panelGlassOverControls.alpha
-            assertEquals(palette.id, 1f, alpha, 0f)
-            assertEquals(palette.id, 1f, palette.colors.withHighContrast().panelGlassOverControls.alpha, 0f)
-        }
+        assertEquals(1f, colors.panelGlassOverControls.alpha, 0f)
+        assertEquals(1f, colors.withHighContrast().panelGlassOverControls.alpha, 0f)
     }
 
     /** Bright vertical stripes (yellow, cyan, white, orange) 60 px wide: art that shows whether a panel lets it through. */
@@ -154,15 +150,15 @@ class TranslucentMenuLookTest {
     }
 
     /** Opens the profile menu over the striped Spotlight art and returns the screen and the empty strip right of the name. */
-    private fun profileMenuOver(themeId: String, highContrast: Boolean, name: String): Pair<Bitmap, List<Int>> {
+    private fun profileMenuOver(highContrast: Boolean, name: String): Pair<Bitmap, List<Int>> {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val games = (1..6).map { fakeGame(it) }
         val metadata = games.associate { it.id to GameMetadata(it.id, heroUri = brightHero()) }
         val profiles = MemoryProfileStore().apply {
-            write(ProfileBook(listOf(Profile("p", "Alex", themeId, emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
+            write(ProfileBook(listOf(Profile("p", "Alex", emptySet(), HomeMode.SPOTLIGHT)), activeId = "p", askAtStart = false))
         }
         val shell = FakeShell(games = games, scope = scope, metadata = FakeMetadataRepository(metadata), profileStore = profiles)
-        shell.settings.state.value = shell.settings.state.value.copy(themeId = themeId, highContrast = highContrast)
+        shell.settings.state.value = shell.settings.state.value.copy(highContrast = highContrast)
         shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         start(shell, controller)
@@ -195,7 +191,7 @@ class TranslucentMenuLookTest {
     /** The frost needs a blur source, a device that blurs, and high contrast off. */
     @Test
     fun theFrostIsDrawnOnlyWhereItCanBlurAndNotWithHighContrast() {
-        val colors = SelenePalettes.byId("selene").colors
+        val colors = LumenColors.Vantablack
         val state = dev.chrisbanes.haze.HazeState()
         assertTrue(dev.odinportal.lumen.home.ui.panelFrosted(colors, state, supported = true))
         assertTrue(!dev.odinportal.lumen.home.ui.panelFrosted(colors, state, supported = false))
@@ -206,7 +202,7 @@ class TranslucentMenuLookTest {
     /** Without a blur the bright stripes barely tint the glass: nothing of them is legible, white words read on it. */
     @Test
     fun theProfileMenusFallbackGlassHidesTheArt() {
-        val (_, strip) = profileMenuOver("selene", highContrast = false, name = "psmenu-profile-selene-fallback")
+        val (_, strip) = profileMenuOver(highContrast = false, name = "psmenu-profile-vantablack-fallback")
         assertTrue("hardly anything shows through: spread ${spread(strip)}", spread(strip) <= 24)
         val brightest = strip.maxOf { luminance(it) }
         assertTrue("dark under white words: $brightest", brightest < 0.2f)
@@ -214,7 +210,7 @@ class TranslucentMenuLookTest {
 
     @Test
     fun aLightThemesProfileMenuFallbackIsDrawnToo() {
-        val (_, strip) = profileMenuOver("catppuccin-latte", highContrast = false, name = "psmenu-profile-latte-fallback")
+        val (_, strip) = profileMenuOver(highContrast = false, name = "psmenu-profile-vantablack-fallback-alt")
         assertTrue("hardly anything shows through: spread ${spread(strip)}", spread(strip) <= 24)
     }
 
@@ -224,7 +220,7 @@ class TranslucentMenuLookTest {
         val was = dev.odinportal.lumen.home.ui.PanelBlur.supported
         dev.odinportal.lumen.home.ui.PanelBlur.supported = true
         try {
-            profileMenuOver("selene", highContrast = false, name = "psmenu-profile-blur-on-robolectric")
+            profileMenuOver(highContrast = false, name = "psmenu-profile-blur-on-robolectric")
             compose.onNodeWithTag(profileMenuItemTag(ProfileMenu.ITEM_LOG_OUT)).assertExists()
         } finally {
             dev.odinportal.lumen.home.ui.PanelBlur.supported = was
@@ -233,7 +229,7 @@ class TranslucentMenuLookTest {
 
     @Test
     fun withHighContrastTheProfileMenuIsOpaque() {
-        val (_, strip) = profileMenuOver("selene", highContrast = true, name = "psmenu-profile-high-contrast")
+        val (_, strip) = profileMenuOver(highContrast = true, name = "psmenu-profile-high-contrast")
         assertTrue("nothing shows through: spread ${spread(strip)}", spread(strip) <= 2)
     }
 
@@ -252,7 +248,7 @@ class TranslucentMenuLookTest {
 
     /**
      * A Settings dropdown (Store > Store start tab) sits over its own rows: the controls under it (the focused row's outline,
-     * the Store trailers switch) don't show through its glass.
+     * the Store artwork switch) don't show through its glass.
      */
     @Test
     fun aSettingsChoiceListHidesTheControlsUnderIt() {

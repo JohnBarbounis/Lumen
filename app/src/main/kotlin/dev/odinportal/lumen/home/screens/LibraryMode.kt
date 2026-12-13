@@ -51,9 +51,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.ContentScale
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
@@ -104,7 +101,6 @@ private const val LIBRARY_ROW_DROP = 28f
 private const val COMPACT_LOGO_SLOT = 136f
 
 private const val LIBRARY_ROW_HEIGHT = 400f
-internal const val LIBRARY_TRAILER_TAG = "library:trailer"
 private const val LIBRARY_INFO_LEFT = 100f
 private const val LIBRARY_INFO_WIDTH = 840f
 private const val LIBRARY_LOGO_MAX_WIDTH = 600f
@@ -141,50 +137,13 @@ internal fun LibraryContent(
         derivedStateOf { currentGames.value.let { row -> row.firstOrNull { it.id == selection.value } ?: row.firstOrNull() } }
     }
     val settledGame = rememberSettledState(selectedGame) { it?.id }
-    val coverGame = remember {
-        derivedStateOf {
-            val key = focus.focusedKey
-            if (key == null || !key.startsWith("cover:")) null else currentGames.value.firstOrNull { HomeKeys.cover(it.id) == key }
-        }
-    }
-
     // Settings > Library
     val uiSettings = controller.deps.uiSettings.collectAsStateWithLifecycle().value
     val library = uiSettings.library
-    // the global Play trailers switch gates every layout (user, 2026-12-08), on top of the Shelf's own Trailers toggle
-    val trailersOn = uiSettings.playTrailers && library.trailers
-    val owner = remember { Any() }
-    // (drawn out of sight for Settings > Layout's preview: no trailer)
-    val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
-    // a new row (L2 / R2's filter) closes the playing trailer; with Trailers off none plays
-    LaunchedEffect(controller, coverGame, rowKey, trailersOn) {
-        if (offstage) return@LaunchedEffect
-        controller.trailers.request(owner, null)
-        if (!trailersOn) return@LaunchedEffect
-        snapshotFlow { coverGame.value }.collect { game ->
-            val source = game?.trailer
-            controller.trailers.request(owner, if (game != null && source != null) TrailerRequest(TrailerSlot.LIBRARY_BOX, game.id, source) else null)
-        }
-    }
-    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
-    val boxState = remember(controller) {
-        derivedStateOf {
-            val state = controller.trailers.state as? TrailerState.Playing
-            state?.takeIf { it.request.slot == TrailerSlot.LIBRARY_BOX && it.request.gameId == coverGame.value?.id }
-        }
-    }
-    val trailerShowing = boxState.value?.showingFrames == true
-    val videoAlpha = animateFloatAsState(
-        if (trailerShowing) 1f else 0f,
-        motion.fade(if (trailerShowing) motion.libraryTrailerIn else motion.libraryTrailerOut),
-        label = "libraryTrailer",
-    )
-
     Box(Modifier.fillMaxSize()) {
         val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == dev.odinportal.lumen.core.settings.HomeBackground.BACKGROUND_ONLY
         val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly) null else settledGame.value } }
-        LaunchedEffect(artGame) { if (!offstage) androidx.compose.runtime.snapshotFlow { artGame.value != null }.collect { controller.homeArtShown = it } }
-        LibraryBackdrop(artGame, controller, boxState, videoAlpha)
+        LibraryBackdrop(artGame, controller)
 
         Box(
             Modifier
@@ -268,59 +227,16 @@ internal fun LibraryContent(
     }
 }
 
-/**
- * Collection background (`Main.xaml:41-74`): the settled game's art with Selene's bottom and left shades, and the
- * 1422x800 trailer box at the top right, faded in from the left and out toward the bottom, over the art.
- */
+/** Collection background (`Main.xaml:41-74`): the settled game's art with Selene's bottom and left shades. */
 @Composable
 private fun LibraryBackdrop(
     settledGame: State<GameView?>,
     controller: ShellController,
-    boxState: State<TrailerState.Playing?>,
-    videoAlpha: State<Float>,
 ) {
     val motion = Lumen.motion
     val game = settledGame.value
-    // The art steps aside to black while the trailer plays (`LibraryStage.Fade`): a 1422 x 800 box at the top right,
-    // masked by Selene's TrailerMask.png, under Selene's two library shades (`Main.xaml` SeleneLibraryShadeBottom and
-    // SeleneLibraryShadeArt), which keep the logo side, the top and the foot dark over the trailer as over the art.
-    val showing = boxState.value?.showingFrames == true
-    val artAlpha by animateFloatAsState(
-        if (showing) 0f else 1f,
-        motion.fade(if (showing) motion.libraryTrailerIn else motion.libraryArtBack),
-        label = "libraryArt",
-    )
     Box(Modifier.fillMaxSize()) {
-        BackgroundStage(game, motion.artCrossfadeLibrary, artAlpha = { artAlpha })
-        val player = controller.trailers.player
-        // Selene's LibraryStage.Stop: a move fades the video out over 250 ms (its box stays until then) while the art comes
-        // back; the box is never cut to black at once
-        val boxShown by remember { derivedStateOf { boxState.value != null || videoAlpha.value > 0f } }
-        if (player != null && boxShown) {
-            val mask = dev.odinportal.lumen.home.ui.rememberTrailerMask()
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .size(LumenSpacing.LIBRARY_TRAILER_WIDTH.su, LumenSpacing.LIBRARY_TRAILER_HEIGHT.su)
-                    .graphicsLayer {
-                        alpha = videoAlpha.value
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        val trailerMask = mask ?: return@drawWithContent
-                        drawContent()
-                        drawImage(
-                            trailerMask,
-                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    .background(Color.Black)
-                    .testTag(LIBRARY_TRAILER_TAG),
-            ) {
-                player.Surface(Modifier.fillMaxSize())
-            }
-        }
+        BackgroundStage(game, motion.artCrossfadeLibrary)
         val scrim = Lumen.colors.scrim
         val shadeBottom = Lumen.colors.let { colors -> remember(colors) { libraryShadeBottom(colors) } }
         // Selene's Background shade setting takes both shades down with it (`Contrast.Apply`)

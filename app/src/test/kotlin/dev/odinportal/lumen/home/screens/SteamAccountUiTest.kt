@@ -154,8 +154,8 @@ class SteamAccountUiTest {
         write(
             dev.odinportal.lumen.home.shell.ProfileBook(
                 listOf(
-                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", "selene", emptySet(), mode),
-                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", "selene", emptySet(), mode),
+                    dev.odinportal.lumen.home.shell.Profile("p1", "Ana", emptySet(), mode),
+                    dev.odinportal.lumen.home.shell.Profile("p2", "Ben", emptySet(), mode),
                 ),
                 activeId = "p1",
             ),

@@ -18,9 +18,6 @@ internal class HeldLayers<T>(initial: T) {
     inner class Layer(val key: T, shown: Boolean) {
         val alpha = Animatable(if (shown) 1f else 0f)
         var ready by mutableStateOf(shown)
-
-        /** Where it last drifted to (the parallax), kept once it isn't the current panel's. */
-        var drift = 0f
     }
 
     val layers = mutableStateListOf(Layer(initial, shown = true))

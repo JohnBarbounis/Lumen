@@ -22,6 +22,7 @@ import dev.odinportal.lumen.core.steam.SteamAchievementInfo
 import dev.odinportal.lumen.home.fakes.FakeIme
 import dev.odinportal.lumen.home.fakes.FakeRetroAchievements
 import dev.odinportal.lumen.home.fakes.FakeShell
+import dev.odinportal.lumen.home.fakes.FakeSteamAccount
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.Destination
@@ -82,9 +83,10 @@ class RetroAchievementsUiTest {
         ),
     )
 
-    private fun start(retro: FakeRetroAchievements, destination: Destination, ime: FakeIme? = null) {
+    private fun start(retro: FakeRetroAchievements, destination: Destination, ime: FakeIme? = null, steam: FakeSteamAccount = FakeSteamAccount()) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val shell = FakeShell(games = listOf(rom, fakeGame(2)), scope = scope, retro = retro)
+        val steamGame = fakeGame(2, GameSource.GAMENATIVE).copy(id = "gamenative:STEAM:620")
+        val shell = FakeShell(games = listOf(rom, steamGame), scope = scope, retro = retro, steam = steam)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -218,6 +220,42 @@ class RetroAchievementsUiTest {
     }
 
     private fun signedIn() = FakeRetroAchievements(RaAccountState.SignedIn("player")).also { it.results[rom.id] = progress }
+
+    @Test
+    fun achievementsHubShowsRomProgressWithoutSteamSignIn() {
+        start(signedIn(), Destination.AchievementsHub)
+        compose.onNodeWithTag(HUB_ROW_TAG + rom.id).assertExists()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.Achievements(rom.id), controller.navigator.current.destination)
+        compose.onNodeWithText("First steps").assertExists()
+    }
+
+    @Test
+    fun achievementsHubDoesNotLoadSteamGames() {
+        val steam = FakeSteamAccount(dev.odinportal.lumen.core.steam.SteamAccountState.SignedIn("p", "1", 1))
+        val requests = mutableListOf<Int>()
+        steam.achievementsFor = { id ->
+            requests += id
+            GameAchievements(emptyList(), playerKnown = true, playerError = null)
+        }
+        start(signedIn(), Destination.AchievementsHub, steam = steam)
+        compose.runOnUiThread {
+            requests.clear()
+            controller.achievementsHub.load(force = true)
+        }
+        compose.waitForIdle()
+        assertTrue("Hub must not request Steam achievements", requests.isEmpty())
+        compose.onNodeWithTag(HUB_ROW_TAG + rom.id).assertExists()
+        compose.onNodeWithTag(HUB_ROW_TAG + "gamenative:STEAM:620").assertDoesNotExist()
+    }
+
+    @Test
+    fun steamAchievementsRequireARealSteamGameId() {
+        assertEquals(123, achievementAppIdOf("gamenative:STEAM:123"))
+        assertEquals(456, achievementAppIdOf("droiddeck:STEAM:456"))
+        assertEquals(null, achievementAppIdOf(rom.id))
+        assertEquals(null, achievementAppIdOf("android:com.example.game"))
+    }
 
     @Test
     fun aRomsDetailsShowItsRetroAchievementsProgressAndYOpensTheList() {

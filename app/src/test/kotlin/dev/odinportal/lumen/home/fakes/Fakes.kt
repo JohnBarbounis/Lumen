@@ -21,15 +21,6 @@ import dev.odinportal.lumen.core.settings.UiSettingsRepository
 import dev.odinportal.lumen.core.steam.SteamAccount
 import dev.odinportal.lumen.core.steam.SteamAccountState
 import dev.odinportal.lumen.core.steam.SteamQrState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import dev.odinportal.lumen.home.media.TrailerPlayer
-import dev.odinportal.lumen.home.media.TrailerPlayerFactory
-import dev.odinportal.lumen.home.media.TrailerPolicy
-import dev.odinportal.lumen.home.media.TrailerSource
 import dev.odinportal.lumen.home.shell.ArtworkKeys
 import dev.odinportal.lumen.home.shell.FolderPicker
 import dev.odinportal.lumen.home.shell.HomeAliasControl
@@ -349,9 +340,7 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     val mode = MutableStateFlow(HomeMode.SHELF)
     val sounds = MutableStateFlow(true)
     val volume = MutableStateFlow(100)
-    val trailerAudio = MutableStateFlow(false)
     val songs = MutableStateFlow(false)
-    val songsAlone = MutableStateFlow(false)
     val music = MutableStateFlow(50)
     val ambient = MutableStateFlow(true)
     val order = MutableStateFlow(dev.odinportal.lumen.home.shell.SpotlightOrder.LAST_PLAYED)
@@ -367,13 +356,9 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override val homeMode: StateFlow<HomeMode> = mode
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
-    override val trailerSound: StateFlow<Boolean> = trailerAudio
-    val storeVideos = MutableStateFlow(true)
-    override val storeTrailers: StateFlow<Boolean> = storeVideos
     val storeTab = MutableStateFlow(0)
     override val storeStartTab: StateFlow<Int> = storeTab
     override val gameSongs: StateFlow<Boolean> = songs
-    override val songsWithoutTrailers: StateFlow<Boolean> = songsAlone
     override val musicVolume: StateFlow<Int> = music
     override val backgroundMusic: StateFlow<Boolean> = ambient
     override val spotlightOrder: StateFlow<dev.odinportal.lumen.home.shell.SpotlightOrder> = order
@@ -421,20 +406,11 @@ class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true
     override fun setSoundVolume(percent: Int) {
         volume.value = percent.coerceIn(0, 100)
     }
-    override fun setTrailerSound(enabled: Boolean) {
-        trailerAudio.value = enabled
-    }
-    override fun setStoreTrailers(enabled: Boolean) {
-        storeVideos.value = enabled
-    }
     override fun setStoreStartTab(tab: Int) {
         storeTab.value = tab
     }
     override fun setGameSongs(enabled: Boolean) {
         songs.value = enabled
-    }
-    override fun setSongsWithoutTrailers(enabled: Boolean) {
-        songsAlone.value = enabled
     }
     override fun setMusicVolume(percent: Int) {
         music.value = percent.coerceIn(0, 100)
@@ -482,7 +458,6 @@ class FakeMetadataRepository(initial: Map<String, GameMetadata> = emptyMap()) : 
     val state = MutableStateFlow(initial)
     val ingestRequests = mutableListOf<Collection<String>>()
     val pausedChanges = mutableListOf<Boolean>()
-    val unplayableTrailers = mutableListOf<Pair<String, String>>()
     override val all: StateFlow<Map<String, GameMetadata>> = state
     val ingest = MutableStateFlow<IngestState>(IngestState.Idle)
     override val ingestState: StateFlow<IngestState> = ingest
@@ -495,9 +470,6 @@ class FakeMetadataRepository(initial: Map<String, GameMetadata> = emptyMap()) : 
     }
     val pending = MutableStateFlow<Set<String>>(emptySet())
     override val artPending: StateFlow<Set<String>> = pending
-    override fun markTrailerUnplayable(gameId: String, youtubeId: String) {
-        unplayableTrailers += gameId to youtubeId
-    }
 
     var artChoices: List<dev.odinportal.lumen.core.metadata.ArtChoice> = emptyList()
     val usedArt = mutableListOf<Triple<String, dev.odinportal.lumen.core.metadata.ArtKind, dev.odinportal.lumen.core.metadata.ArtChoice>>()
@@ -559,98 +531,6 @@ class FakeSoundPlayer : SoundPlayer {
         played += sound
     }
     override fun release() = Unit
-}
-
-/**
- * Android's audio focus as Lumen's players meet it: an audible player takes it, and the one that held it loses it for
- * good and pauses (ExoPlayer and WebView video both do on a permanent loss).
- */
-class FakeAudioFocus {
-    fun interface Holder {
-        fun onLoss()
-    }
-
-    var holder: Holder? = null
-        private set
-
-    fun request(who: Holder) {
-        if (holder === who) return
-        holder?.onLoss()
-        holder = who
-    }
-
-    fun abandon(who: Holder) {
-        if (holder === who) holder = null
-    }
-}
-
-/**
- * Records every call; the test drives first frames and endings through [listener]. With [audioFocus] it takes the focus
- * while it plays unmuted and pauses when another player takes it, as the real players do.
- */
-class FakeTrailerPlayer(private val autoFirstFrame: Boolean = false, private val audioFocus: FakeAudioFocus? = null) : TrailerPlayer {
-    override var listener: TrailerPlayer.Listener? = null
-    val played = mutableListOf<TrailerSource>()
-    var stops = 0
-        private set
-    var released = false
-        private set
-    var muted: Boolean? = null
-        private set
-    var looping: Boolean? = null
-        private set
-    val isPlaying: Boolean get() = playing
-
-    /** Times another player's audio focus paused it. */
-    var focusLosses = 0
-        private set
-
-    private var playing = false
-
-    val focusHolder = FakeAudioFocus.Holder {
-        if (playing) {
-            playing = false
-            focusLosses++
-        }
-    }
-
-    override fun play(source: TrailerSource, muted: Boolean, loop: Boolean) {
-        check(!released) { "play() after release()" }
-        played += source
-        this.muted = muted
-        looping = loop
-        playing = true
-        if (!muted) audioFocus?.request(focusHolder)
-        if (autoFirstFrame) listener?.onFirstFrame()
-    }
-
-    override fun setMuted(muted: Boolean) {
-        this.muted = muted
-        if (muted) audioFocus?.abandon(focusHolder) else if (playing) audioFocus?.request(focusHolder)
-    }
-
-    override fun stop() {
-        stops++
-        playing = false
-        audioFocus?.abandon(focusHolder)
-    }
-
-    override fun release() {
-        released = true
-        playing = false
-        audioFocus?.abandon(focusHolder)
-    }
-
-    @Composable
-    override fun Surface(modifier: Modifier) {
-        Box(modifier.background(Color.DarkGray))
-    }
-}
-
-/** With [autoFirstFrame] every player reports its first frame as soon as it plays (screenshots). */
-class FakeTrailerPlayers(private val autoFirstFrame: Boolean = false, private val audioFocus: FakeAudioFocus? = null) : TrailerPlayerFactory {
-    val created = mutableListOf<FakeTrailerPlayer>()
-    override fun create(): TrailerPlayer = FakeTrailerPlayer(autoFirstFrame, audioFocus).also { created += it }
 }
 
 class FakeHomeAlias : HomeAliasControl {
@@ -811,8 +691,6 @@ class FakeShell(
     val artworkKeys: FakeArtworkKeys = FakeArtworkKeys(),
     val mediaStorage: FakeMediaStorage = FakeMediaStorage(),
     val sourceApps: FakeSourceApps = FakeSourceApps(),
-    trailerPolicy: TrailerPolicy = TrailerPolicy(),
-    val trailerPlayers: FakeTrailerPlayers = FakeTrailerPlayers(),
     val steam: FakeSteamAccount = FakeSteamAccount(),
     val deviceControls: FakeDeviceControls = FakeDeviceControls(),
     captureStore: dev.odinportal.lumen.home.media.CaptureStore = dev.odinportal.lumen.home.media.NoCaptures,
@@ -837,6 +715,7 @@ class FakeShell(
     val pcHosts: dev.odinportal.lumen.core.pchost.PcHosts = dev.odinportal.lumen.core.pchost.NoPcHosts,
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
     val discordPresence: dev.odinportal.lumen.home.launch.DiscordPresenceController? = null,
+    val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -865,12 +744,10 @@ class FakeShell(
         systemActions = systemActions,
         sourceApps = sourceApps,
         sounds = sounds,
-        trailerPlayers = trailerPlayers,
         idle = idle,
         scope = scope,
         versionName = "test",
         clock = { now },
-        trailerPolicy = trailerPolicy,
         deviceControls = deviceControls,
         captureStore = captureStore,
         avatars = avatars,
@@ -893,6 +770,7 @@ class FakeShell(
         pcHosts = pcHosts,
         gameNativeDetection = gameNativeDetection,
         discordPresence = discordPresence,
+        updates = updates,
     )
 }
 

@@ -49,7 +49,6 @@ class DataStoreUiSettingsRepositoryTest {
             storeCard = false,
             cardPictures = false,
             expandedArtwork = false,
-            trailerDelay = TrailerDelay.NEVER,
             idleScreen = IdleScreenAfter.MIN_20,
             backgroundShade = 25,
         )
@@ -85,8 +84,8 @@ class DataStoreUiSettingsRepositoryTest {
     @Test
     fun librarySettingsStartShownAndAreKept() = runBlocking {
         repository.update { UiSettings() }
-        assertEquals(LibrarySettings(trailers = true, genres = true, achievements = true), repository.settings.first().library)
-        val library = LibrarySettings(trailers = false, genres = false, achievements = false)
+        assertEquals(LibrarySettings(genres = true, achievements = true), repository.settings.first().library)
+        val library = LibrarySettings(genres = false, achievements = false)
         repository.update { it.copy(library = library) }
         assertEquals(library, DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).settings.first().library)
         repository.update { it.copy(library = it.library.copy(genres = true)) }
@@ -108,8 +107,8 @@ class DataStoreUiSettingsRepositoryTest {
         val changed = fresh.copy(
             spotlight = fresh.spotlight.copy(achievements = false, stats = false, screenshots = false),
             library = fresh.library.copy(stats = false, logos = false),
-            gameLibrary = GameLibrarySettings(LibraryTileSize.LARGE, LibraryTileNames.OFF, LibraryBackground.GAME_ART, dimNotInstalled = false),
-            artBook = ArtBookSettings(ArtBookPanelArt.GAMES, logos = false, speed = ArtBookSpeed.SLOW, sources = false, systems = false),
+            gameLibrary = GameLibrarySettings(LibraryTileSize.LARGE, LibraryTileNames.OFF, dimNotInstalled = false),
+            artBook = ArtBookSettings(logos = false, speed = ArtBookSpeed.SLOW, sources = false, systems = false),
             steamAutoSync = false,
             storeHideOwned = true,
         )
@@ -171,13 +170,12 @@ class DataStoreUiSettingsRepositoryTest {
         assertEquals(SourceLogos.WITH_NAME, DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).settings.first().sourceLogos)
     }
 
-    /** A fresh install (no stored choice) downloads art and trailers; a stored Not now is kept as it was. */
+    /** A fresh install downloads game art; a stored Not now choice is kept as it was. */
     @Test
     fun mediaDownloadsStartAllowedAndAStoredChoiceIsKept() = runBlocking {
         val fresh = repository.mediaDownloads.first()
         assertEquals(MediaConsent.ALLOWED, fresh.consent)
         assertEquals(true, fresh.artAllowed)
-        assertEquals(true, fresh.trailersAllowed)
 
         repository.updateMediaDownloads { it.copy(consent = MediaConsent.NOT_NOW) }
         val read = DataStoreUiSettingsRepository(RuntimeEnvironment.getApplication()).mediaDownloads.first()

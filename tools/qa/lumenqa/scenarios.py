@@ -148,18 +148,16 @@ def row_present(img) -> bool:
 
 
 @scenario
-def focus_on_strip(dev: Device, r: Run, trials: str = "16", kind: str = "mixed", wait_card: str = "1"):
-    """Source (L1/R1) and filter (L2/R2) changes, alternating so the row keeps changing, optionally after waiting for
-    the trailer card to open. After each change: is the focus on the source/filter strip ('A Browse' alone in the
-    hint bar, no ring in the row)? If so, Right is pressed to show it does nothing and Down recovers."""
+def focus_on_strip(dev: Device, r: Run, trials: str = "16", kind: str = "mixed"):
+    """Source (L1/R1) and filter (L2/R2) changes, alternating so the row keeps changing. After each change: is the
+    focus on the source/filter strip ('A Browse' alone in the hint bar, no ring in the row)? If so, Right is pressed
+    to show it does nothing and Down recovers."""
     rnd = random.Random(11)
     pairs = {"tabs": [("R1", "L1")], "filters": [("L2", "R2")], "mixed": [("R1", "L1"), ("L2", "R2")]}[kind]
     hits = 0
     for i in range(int(trials)):
         fwd, back = pairs[i % len(pairs)]
         key = fwd if (i // len(pairs)) % 2 == 0 else back
-        if wait_card == "1" and i % 3 != 2:
-            time.sleep(2.6)  # the focused tile opens into the trailer card
         dev.physical_burst([key])
         time.sleep(1.0)
         img, p = r.shot(f"t{i:02d}_{key}")

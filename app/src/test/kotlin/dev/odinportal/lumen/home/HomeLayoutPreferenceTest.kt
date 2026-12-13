@@ -84,7 +84,7 @@ class HomeLayoutPreferenceTest {
 
     @Test
     fun aProfileSavedWithTheOldLibraryKeepsShelf() {
-        val shelf = Profile("p", "Alex", "selene", emptySet(), HomeMode.SHELF)
+        val shelf = Profile("p", "Alex", emptySet(), HomeMode.SHELF)
         val json = ProfileBook(listOf(shelf), activeId = "p").toJson()
         // what builds before the rename wrote for the same profile
         assertEquals(true, json.contains("\"home\":\"LIBRARY\""))

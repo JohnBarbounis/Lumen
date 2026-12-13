@@ -348,15 +348,12 @@ class StoreFeeds(private val http: MetadataHttp, private val country: String, pr
 
     fun parseSteamDetails(appId: String, json: String): StoreDetails? {
         val data = JSONObject(json).optJSONObject(appId)?.optJSONObject("data") ?: return null
-        val movies = data.optJSONArray("movies").objects()
-        val movie = movies.firstOrNull { it.optBoolean("highlight") } ?: movies.firstOrNull()
         return StoreDetails(
             about = data.optString("short_description").takeIf { it.isNotEmpty() }?.let(::decode),
             released = data.optJSONObject("release_date")?.optString("date")?.takeIf { it.isNotEmpty() },
             genres = data.optJSONArray("genres").objects().map { it.optString("description") }.filter { it.isNotEmpty() }.take(3).joinToString(" · ").ifEmpty { null },
             score = data.optJSONObject("metacritic")?.optInt("score", 0)?.takeIf { it > 0 }?.let { "Metacritic $it" },
             shots = data.optJSONArray("screenshots").objects().mapNotNull { it.optString("path_full").takeIf { s -> s.startsWith("https://") } }.take(8),
-            trailer = movie?.optString("dash_h264")?.takeIf { it.startsWith("https://") } ?: movie?.optString("dash_av1")?.takeIf { it.startsWith("https://") },
         )
     }
 

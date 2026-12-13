@@ -37,7 +37,7 @@ fun LumenTheme(
     settings: UiSettings,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
-    colors: LumenColors = SelenePalettes.byId(settings.themeId).colors,
+    colors: LumenColors = LumenColors.Vantablack,
     content: @Composable () -> Unit,
 ) {
     val themed = if (settings.highContrast) remember(colors) { colors.withHighContrast() } else colors

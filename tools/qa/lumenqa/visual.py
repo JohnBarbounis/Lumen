@@ -4,8 +4,8 @@ Scores (computed at 960x540 on luminance, after masking):
   mean_diff   mean absolute difference, 0..255
   changed_pct share of pixels that differ by more than 24 levels (a JPEG round trip stays well under 1 %)
   ssim        global structural similarity (1.0 = identical), from 8x8 block statistics
-Masks (docs/qa/baselines/masks.json) blank regions that always change: the clock, the battery, playing trailers,
-the animated backdrop. Coordinates are in 960x540 pixels: {"screen": [[x0, y0, x1, y1], ...], "*": [...]}.
+Masks (docs/qa/baselines/masks.json) blank regions that always change: the clock and battery. Coordinates are in
+960x540 pixels: {"screen": [[x0, y0, x1, y1], ...], "*": [...]}.
 """
 from __future__ import annotations
 

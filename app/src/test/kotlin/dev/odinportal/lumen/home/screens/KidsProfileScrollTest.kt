@@ -59,8 +59,8 @@ class KidsProfileScrollTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet(), HomeMode.SPOTLIGHT),
-                        Profile("kid", "Kid", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = KidsSettings()),
+                        Profile("parent", "Parent", emptySet(), HomeMode.SPOTLIGHT),
+                        Profile("kid", "Kid", emptySet(), HomeMode.SPOTLIGHT, kids = KidsSettings()),
                     ),
                     activeId = "parent",
                     askAtStart = false,

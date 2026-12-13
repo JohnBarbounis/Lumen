@@ -61,8 +61,8 @@ class KidsProfileShellTest {
             write(
                 ProfileBook(
                     listOf(
-                        Profile("parent", "Parent", "selene", emptySet(), HomeMode.SPOTLIGHT),
-                        Profile("kid", "Kid", "selene", emptySet(), HomeMode.SPOTLIGHT, kids = kids),
+                        Profile("parent", "Parent", emptySet(), HomeMode.SPOTLIGHT),
+                        Profile("kid", "Kid", emptySet(), HomeMode.SPOTLIGHT, kids = kids),
                     ),
                     activeId = if (kidsSignedIn) "kid" else "parent",
                     askAtStart = false,

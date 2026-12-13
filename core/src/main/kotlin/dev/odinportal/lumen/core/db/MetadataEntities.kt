@@ -26,7 +26,6 @@ data class MetadataEntity(
     val logoUri: String?,
     @ColumnInfo(defaultValue = "[]") val screenshotsJson: String,
     @ColumnInfo(defaultValue = "[]") val screenshotsFullJson: String,
-    @ColumnInfo(defaultValue = "[]") val trailersJson: String,
     val dominantColor: Int?,
     val heroBrightness: Float?,
     val source: String?,
@@ -35,8 +34,6 @@ data class MetadataEntity(
     @ColumnInfo(defaultValue = "0") val artBytes: Long,
     @ColumnInfo(defaultValue = "0") val artEvicted: Boolean,
     val fetchedAtMillis: Long,
-    /** When a YouTube trailer was last looked up for this game (0 = never); one lookup per 30 days. */
-    @ColumnInfo(defaultValue = "0") val trailerCheckedAt: Long = 0,
     /** The critics' score, 0-100 (Steam's Metacritic, or IGDB's critic rating), and IGDB's players' rating. */
     val criticScore: Int? = null,
     val communityScore: Int? = null,

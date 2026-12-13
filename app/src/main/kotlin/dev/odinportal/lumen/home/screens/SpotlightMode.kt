@@ -260,7 +260,7 @@ internal fun SpotlightContent(
             else currentGames.value.indexOfFirst { it.id == game.id }.takeIf { it >= 0 }?.plus(currentCards.value.size) ?: -1
         }
     }
-    val logoDrop = animateFloatAsState(if (cardOpen) 1f else 0f, motion.inOut(motion.trailerLogo, LumenEasing.CubicInOut), label = "logoDrop")
+    val logoDrop = animateFloatAsState(if (cardOpen) 1f else 0f, motion.inOut(motion.spotlightLogo, LumenEasing.CubicInOut), label = "logoDrop")
     val rowAnchor = remember { derivedStateOf { focusedTileIndex.intValue.takeIf { it >= 0 } ?: cardIndex.value } }
     val tileShifts = remember { mutableStateMapOf<Int, State<Float>>() }
     val artworkPushes = remember { mutableStateMapOf<Int, State<Float>>() }
@@ -268,8 +268,6 @@ internal fun SpotlightContent(
     // Selene's home: a section card (or "Background only") shows the backdrop instead of a game's art
     val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == HomeBackground.BACKGROUND_ONLY
     val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly || focusedCard.value != null) null else settledGame.value } }
-    LaunchedEffect(artGame) { if (!offstage) snapshotFlow { artGame.value != null }.collect { controller.homeArtShown = it } }
-
     // Selene's hero as one (`HomeNav.cs` HeroOnMove / HeroOut / HeroIn): the game block (logo, buttons, stats) fades out
     // over 120 ms as a move starts, stays out while a direction is held, and comes back over 240 ms once the new game
     // settles, 70 ms after its picture starts to fade in (220 when only the old picture fades away). Under a card it is
@@ -638,7 +636,7 @@ internal fun SpotlightContent(
                     game = stripGame,
                     moving = { selectedGame.value?.id != stripGame.value?.id },
                     focus = focus,
-                    onOpen = { game, index -> controller.navigate(Destination.Viewer(game.id, index + if (game.trailer != null) 1 else 0)) },
+                    onOpen = { game, index -> controller.navigate(Destination.Viewer(game.id, index)) },
                     modifier = Modifier.padding(top = (layout.stripTop - LumenSpacing.S14).su),
                 )
             }
@@ -1035,7 +1033,7 @@ private fun GameBlock(
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 translationX = -scale.px(30f) * (1f - LumenEasing.CubicOut.transform(t))
                 // its top comes down while its foot stays on the buttons
-                val drop = 1f - (if (needsRoom) logoDrop() else 0f) * TRAILER_LOGO_DROP / logoHeight
+                val drop = 1f - (if (needsRoom) logoDrop() else 0f) * SPOTLIGHT_LOGO_DROP / logoHeight
                 scaleX = drop
                 scaleY = drop
                 transformOrigin = TransformOrigin(0f, 1f)
@@ -1104,7 +1102,7 @@ private fun GameBlock(
                     },
                 )
                 // Selene's SeleneAchBtn, after the heart: a game with achievements (Steam ones, as in Game options)
-                if (achievementAppIdOf(shown.id, shown.meta) != null) {
+                if (achievementAppIdOf(shown.id) != null) {
                     ActionPill(
                         "",
                         focus,
@@ -1132,7 +1130,7 @@ internal fun spotlightStats(game: GameView, sourcePackage: String?, compat: dev.
     compatibilityStat(compat),
 )
 
-private const val TRAILER_LOGO_DROP = 45f
+private const val SPOTLIGHT_LOGO_DROP = 45f
 private const val LOGO_MAX_WIDTH = 620f
 /** How close (su) the logo may come to the open card's bottom edge before it makes room. */
 private const val LOGO_CARD_GAP = 16f

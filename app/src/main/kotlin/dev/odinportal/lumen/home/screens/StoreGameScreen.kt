@@ -59,11 +59,6 @@ import dev.odinportal.lumen.core.store.StoreItem
 import dev.odinportal.lumen.core.store.StoreLookup
 import dev.odinportal.lumen.core.store.storeKey
 import dev.odinportal.lumen.home.input.InputAction
-import dev.odinportal.lumen.home.media.TrailerFormat
-import dev.odinportal.lumen.home.media.TrailerRequest
-import dev.odinportal.lumen.home.media.TrailerSlot
-import dev.odinportal.lumen.home.media.TrailerSource
-import dev.odinportal.lumen.home.media.TrailerState
 import dev.odinportal.lumen.home.shell.BackStackEntry
 import dev.odinportal.lumen.home.shell.Destination
 import dev.odinportal.lumen.home.shell.Hint
@@ -90,7 +85,6 @@ private const val MORE_H = 214f
 private const val MORE_PITCH = MORE_W + 24f
 private const val MORE_LIFT = 300f
 private const val SLIDE_MILLIS = 6000L
-private const val STORE_TRAILER_WAIT_MILLIS = 1200L
 
 /** The game in the library this store game is (its Steam app, else its name). */
 fun ownedGame(item: StoreItem, games: List<GameEntry>): GameEntry? {
@@ -108,8 +102,8 @@ fun storeMainLabel(item: StoreItem, owned: GameEntry?): String = when {
 }
 
 /**
- * Selene's StoreGameScreen: one game from the Store. Its screenshots fill the screen behind (dimmed on the left), its trailer
- * at the top right when it has one, with the store, name, facts, price and description on the left and the main button.
+ * Selene's StoreGameScreen: one game from the Store. Its screenshots fill the screen behind (dimmed on the left), with
+ * the store, name, facts, price and description on the left and the main button.
  * Down: its screenshots (A shows one on the whole screen), Down again: more games from the same store. Y opens the
  * cheapest price in another store when there is one.
  */
@@ -152,24 +146,9 @@ fun StoreGameScreen(controller: ShellController, entry: BackStackEntry, store: S
     var slideKick by remember(item) { mutableIntStateOf(0) }
     val strip = shots.take(6)
 
-    // Selene's StartTrailer: the trailer behind the page 1.2 s after its details arrive, unless "More from" is open by
-    // then; once it plays it stays for as long as the page is open (going down to "More from" doesn't stop it)
-    val owner = remember { Any() }
-    val trailerUrl = details?.trailer
-    LaunchedEffect(trailerUrl) {
-        if (trailerUrl == null || !controller.deps.preferences.storeTrailers.value) return@LaunchedEffect
-        delay(STORE_TRAILER_WAIT_MILLIS)
-        if (zone == 1) return@LaunchedEffect
-        controller.trailers.request(
-            owner,
-            TrailerRequest(TrailerSlot.LIBRARY_BOX, "store:${item.store}:${item.id}", TrailerSource(trailerUrl, TrailerFormat.DASH), delayMillis = 0L),
-        )
-    }
-    DisposableEffect(controller, owner) { onDispose { controller.trailers.clear(owner) } }
-    val trailerShowing = (controller.trailers.state as? TrailerState.Playing)?.let { it.request.gameId == "store:${item.store}:${item.id}" && it.showingFrames } == true
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(shots.size, slideKick, trailerShowing, viewing, lifecycle) {
-        if (shots.size < 2 || trailerShowing || viewing) return@LaunchedEffect
+    LaunchedEffect(shots.size, slideKick, viewing, lifecycle) {
+        if (shots.size < 2 || viewing) return@LaunchedEffect
         // only while Lumen is in view: no timer runs behind a game
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
@@ -301,40 +280,9 @@ fun StoreGameScreen(controller: ShellController, entry: BackStackEntry, store: S
     val lift by animateFloatAsState(if (zone == 1) 1f else 0f, tween(320, easing = LumenEasing.CubicOut), label = "storeLift")
     // Selene: the header dims to 0.12 over 260 ms while the page lifts for "More from"
     val headerAlpha by animateFloatAsState(if (zone == 1) 0.12f else 1f, tween(260, easing = LumenEasing.CubicOut), label = "storeHeader")
-    // Selene's WebTrailer fades in over 900 ms once it plays (Hide: 400 ms out); the screenshots step aside over 700 ms
-    // and the words' shade comes up over 600 ms
-    val trailerAlpha by animateFloatAsState(
-        if (trailerShowing) 1f else 0f,
-        if (trailerShowing) tween(900, easing = LumenEasing.CubicOut) else tween(400, easing = LinearEasing),
-        label = "storeTrailer",
-    )
-    val shotsAlpha by animateFloatAsState(if (trailerShowing) 0f else 1f, tween(700, easing = LinearEasing), label = "storeShotsAway")
-    val shadeAlpha by animateFloatAsState(if (trailerShowing) 1f else 0f, tween(600, easing = LumenEasing.CubicOut), label = "storeTrailerShade")
-
     Box(Modifier.fillMaxSize().background(colors.scrim)) {
-        Crossfade(shots.getOrNull(shot), animationSpec = tween(700, easing = LumenEasing.CubicOut), label = "storeShot", modifier = Modifier.graphicsLayer { alpha = shotsAlpha }) { url ->
+        Crossfade(shots.getOrNull(shot), animationSpec = tween(700, easing = LumenEasing.CubicOut), label = "storeShot") { url ->
             if (url != null) ArtImage(url, Modifier.fillMaxSize(), decodeWidth = scale.px(scale.viewWidthSu).roundToInt(), decodeHeight = scale.px(scale.viewHeightSu).roundToInt())
-        }
-        val player = controller.trailers.player
-        if (player != null && trailerAlpha > 0f) {
-            val mask = dev.odinportal.lumen.home.ui.rememberTrailerMask()
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .size((1422f * k).su, (800f * k).su)
-                    .graphicsLayer {
-                        alpha = trailerAlpha
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        val trailerMask = mask ?: return@drawWithContent
-                        drawContent()
-                        drawImage(trailerMask, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), blendMode = BlendMode.DstIn)
-                    }
-                    .background(Color.Black),
-            ) {
-                player.Surface(Modifier.fillMaxSize())
-            }
         }
         Box(
             Modifier.fillMaxSize().background(
@@ -342,19 +290,6 @@ fun StoreGameScreen(controller: ShellController, entry: BackStackEntry, store: S
             ),
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to colors.scrimAt(0f), 1f to colors.scrimAt(0.9f))))
-        if (shadeAlpha > 0f) {
-            Box(
-                Modifier.fillMaxSize().graphicsLayer { alpha = shadeAlpha }.background(
-                    Brush.horizontalGradient(
-                        0f to colors.scrimAt(0.75f),
-                        0.55f to colors.scrimAt(0.7f),
-                        0.72f to colors.scrimAt(0.35f),
-                        1f to colors.scrimAt(0f),
-                        endX = scale.px(1500f * k),
-                    ),
-                ),
-            )
-        }
 
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -MORE_LIFT * k * lift * scale.pxPerSu }) {
             Column(

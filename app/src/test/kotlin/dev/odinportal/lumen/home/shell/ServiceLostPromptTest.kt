@@ -145,7 +145,7 @@ class ServiceLostPromptTest {
     }
 
     @Test
-    fun withTheLoadingScreenOffInLumenTheServiceIsNeverTurnedOn() {
+    fun anOldDisabledPreferenceDoesNotPreventTheServiceFromStarting() {
         shell.preferences.setLoadingScreen(false)
         cover.on = false
         cover.backend = ServiceTurnOn.ON
@@ -154,18 +154,18 @@ class ServiceLostPromptTest {
         controller.onLumenResumed()
         shell.privileged.mutableState.value = PrivilegedState.Connected(ServiceInfo(2000, 1, "shizuku", 1))
         controller.launch(game)
-        assertEquals(0, cover.turnOnCalls)
-        assertFalse(cover.on)
+        assertEquals(1, cover.turnOnCalls)
+        assertTrue(cover.on)
         assertNull(controller.dialog)
         assertEquals(listOf(game), shell.launcher.launched)
     }
 
     @Test
-    fun withTheLoadingScreenOffInLumenGamesStartWithoutTheCover() {
+    fun anOldDisabledPreferenceDoesNotSuppressTheCover() {
         shell.preferences.setLoadingScreen(false)
         start()
         controller.launch(game)
-        assertEquals(0, cover.shown)
+        assertEquals(1, cover.shown)
         assertEquals(listOf(game), shell.launcher.launched)
     }
 

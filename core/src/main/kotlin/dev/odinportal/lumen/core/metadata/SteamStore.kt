@@ -15,7 +15,6 @@ data class SteamAppDetails(
     val releaseDate: String?,
     val genres: List<String>,
     val screenshots: List<String>,
-    val trailers: List<Trailer>,
     val headerUrl: String?,
     /** Metacritic's score, when Steam lists one. */
     val metacritic: Int? = null,
@@ -30,7 +29,6 @@ object SteamStore {
     const val API_HOST = "api.steampowered.com"
     const val CDN_HOST = "shared.akamai.steamstatic.com"
     private const val CDN_ASSETS = "https://$CDN_HOST/store_item_assets/"
-    private const val MAX_TRAILERS = 5
 
     fun appDetailsUrl(appId: Int) = "https://$STORE_HOST/api/appdetails?appids=$appId&l=english"
 
@@ -77,34 +75,9 @@ object SteamStore {
             screenshots = data.optJSONArray("screenshots")?.objects()
                 ?.mapNotNull { it.optStringOrNull("path_full")?.let(::https) }
                 .orEmpty(),
-            trailers = parseMovies(data.optJSONArray("movies")),
             headerUrl = data.optStringOrNull("header_image")?.let(::https),
             metacritic = data.optJSONObject("metacritic")?.optInt("score", 0)?.takeIf { it in 1..100 },
         )
-    }
-
-    /**
-     * Steam's movies come in two shapes: the current one has `dash_h264`/`dash_av1`/`hls_h264` manifests, the older one
-     * `mp4`/`webm` objects keyed by `480` and `max`. Highlighted trailers come first; trailers in another language
-     * ([EnglishMedia]) are left out.
-     */
-    fun parseMovies(movies: JSONArray?): List<Trailer> {
-        if (movies == null) return emptyList()
-        return movies.objects()
-            .filterNot { EnglishMedia.looksForeign(it.optString("name")) }
-            .sortedByDescending { it.optBoolean("highlight", false) }
-            .mapNotNull { movie ->
-                val mp4 = movie.optJSONObject("mp4")
-                val trailer = Trailer(
-                    title = movie.optStringOrNull("name") ?: "Trailer",
-                    posterUri = movie.optStringOrNull("thumbnail")?.let(::https),
-                    dashUrl = movie.optStringOrNull("dash_h264")?.let(::https),
-                    hlsUrl = movie.optStringOrNull("hls_h264")?.let(::https),
-                    mp4Url = (mp4?.optStringOrNull("max") ?: mp4?.optStringOrNull("480"))?.let(::https),
-                )
-                trailer.takeIf { it.dashUrl != null || it.hlsUrl != null || it.mp4Url != null }
-            }
-            .take(MAX_TRAILERS)
     }
 
     /** Apps only (no bundles or packages), as id and name. */

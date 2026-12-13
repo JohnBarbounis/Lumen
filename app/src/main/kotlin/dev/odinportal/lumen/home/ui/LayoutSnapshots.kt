@@ -32,7 +32,7 @@ import java.io.File
  * Layout list shows it. A layout not used yet shows its sketch.
  */
 
-/** True inside a layout drawn out of sight for its preview: it starts no trailer and sets nothing on the shell. */
+/** True inside a layout drawn out of sight for its preview: it sets nothing on the shell. */
 val LocalSnapshotRender = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 object LayoutSnapshots {

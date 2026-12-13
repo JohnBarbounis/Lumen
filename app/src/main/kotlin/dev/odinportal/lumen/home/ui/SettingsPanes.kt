@@ -91,9 +91,8 @@ import dev.odinportal.lumen.home.theme.su
 data class SettingsPaneGroup(val key: String, val label: String, val icon: LumenIcon)
 
 /**
- * The shade over the theme's wallpaper behind every settings page (Settings, its search, About, Hidden games...). Selene
- * draws its settings over a 0.98 shade (`OverlayShade`), a black page; the user decided Settings shows the wallpaper
- * (DECISIONS.md D-3), so this is light: the backdrop's own veil (0.45 to 0.72) and the rows' glass keep the words clear.
+ * The shade behind every settings page (Settings, its search, About, Hidden games...); the backdrop's veil and the rows'
+ * glass keep the words clear.
  */
 const val SETTINGS_SCRIM = 0.55f
 

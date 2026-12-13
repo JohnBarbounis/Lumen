@@ -2,20 +2,15 @@
 <resources>
     <style name="Theme.Lumen" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
-        <!-- A wallpaper window makes the system's "back to home" a wallpaper transition: a game that quits by itself
-             slides down over a still Lumen (~220 ms) instead of the ~420 ms sideways task-close slide. The opaque
-             windowBackground keeps the wallpaper itself hidden. -->
-        <item name="android:windowShowWallpaper">true</item>
-        <item name="android:colorBackground">#FF05080F</item>
+        <item name="android:colorBackground">#FF070707</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
-        <item name="android:windowSplashScreenBackground">#FF05080F</item>
+        <item name="android:windowSplashScreenBackground">#FF070707</item>
     </style>
 
-    <!-- The second screen (SecondScreenActivity): black, no wallpaper, no opening animation. -->
+    <!-- The second screen (SecondScreenActivity): black with no opening animation. -->
     <style name="Theme.Lumen.SecondScreen" parent="Theme.Lumen">
-        <item name="android:windowShowWallpaper">false</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowDisablePreview">true</item>
     </style>
