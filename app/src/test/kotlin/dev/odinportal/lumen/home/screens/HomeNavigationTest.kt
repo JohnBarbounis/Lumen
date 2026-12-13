@@ -184,8 +184,8 @@ class HomeNavigationTest {
         assertEquals(Destination.Settings, controller.navigator.current.destination)
     }
 
-    /** The menu opens on Settings, in the middle (user, 2026-12-07). */
     private fun openSettingsFromMenu() {
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
 

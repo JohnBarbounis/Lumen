@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.1
+
+- Open the menu on Apps, with Settings to its left and Achievements to its right.
+
 ## 3.0.0
 
 - **Simpler look:** Vantablack is the sole theme; removed selectable themes, wallpapers, parallax and trailer playback/audio.

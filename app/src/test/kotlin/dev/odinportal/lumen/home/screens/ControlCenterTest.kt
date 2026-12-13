@@ -69,24 +69,42 @@ class ControlCenterTest {
         }
     }
 
-    /** Only Apps, Settings, and Achievements remain; Settings opens in the middle. */
     @Test
-    fun theMenuOpensOnSettingsInTheMiddleWithNoSearchOrPower() {
+    fun theMenuOpensOnAppsInTheMiddleWithSettingsOnTheLeft() {
         start()
         press(KeyEvent.KEYCODE_BUTTON_START)
         compose.onNodeWithText("Achievements").assertExists()
         compose.onNodeWithText("Search").assertDoesNotExist()
         compose.onNodeWithText("Power").assertDoesNotExist()
         val menu = ControlCenter(controller)
-        assertEquals(listOf("apps", "settings", "achievements"), menu.items().map { it.key })
+        assertEquals(listOf("settings", "apps", "achievements"), menu.items().map { it.key })
         assertEquals(1, menu.openIndex(menu.items()))
         val rootBounds = compose.onRoot().getUnclippedBoundsInRoot()
         val settingsBounds = compose.onNodeWithTag(menuItemTag("settings")).getUnclippedBoundsInRoot()
+        val appsBounds = compose.onNodeWithTag(menuItemTag("apps")).getUnclippedBoundsInRoot()
+        val achievementsBounds = compose.onNodeWithTag(menuItemTag("achievements")).getUnclippedBoundsInRoot()
         val rootCenter = (rootBounds.left.value + rootBounds.right.value) / 2f
-        val settingsCenter = (settingsBounds.left.value + settingsBounds.right.value) / 2f
-        assertEquals(rootCenter, settingsCenter, 1f)
+        val appsCenter = (appsBounds.left.value + appsBounds.right.value) / 2f
+        assertEquals(rootCenter, appsCenter, 1f)
+        assertTrue(settingsBounds.right <= appsBounds.left)
+        assertTrue(appsBounds.right <= achievementsBounds.left)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.Apps, controller.navigator.current.destination)
+    }
+
+    @Test
+    fun leftAndRightFromAppsOpenSettingsAndAchievements() {
+        start()
+        press(KeyEvent.KEYCODE_BUTTON_START)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
+        compose.runOnUiThread { controller.goHome() }
+        compose.waitForIdle()
+        press(KeyEvent.KEYCODE_BUTTON_START)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Destination.AchievementsHub, controller.navigator.current.destination)
     }
 
     /** User, 2026-12-07: the layout is chosen in Settings > Home Screen > Layout only, never from the menu. */
@@ -117,10 +135,10 @@ class ControlCenterTest {
     fun eachMenuItemPlaysExactlyOneSound() {
         start()
         shell.systemActions.apps = (1..12).map { dev.odinportal.lumen.home.shell.InstalledApp("App $it", "pkg.app$it") }
-        // The menu opens on Settings; each screen opens with Confirm.
+        // The menu opens on Apps; each screen opens with Confirm.
         val expected = linkedMapOf(
-            -1 to UiSound.CONFIRM, // Apps
-            0 to UiSound.CONFIRM, // Lumen settings
+            -1 to UiSound.CONFIRM, // Lumen settings
+            0 to UiSound.CONFIRM, // Apps
             1 to UiSound.CONFIRM, // Achievements
         )
         for ((offset, sound) in expected) {

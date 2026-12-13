@@ -138,7 +138,8 @@ class CollectionSortFocusTest(private val motion: Boolean) {
         press(KeyEvent.KEYCODE_BUTTON_START)
         val menu = ControlCenter(controller)
         val items = menu.items().map { it.key }
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, items.indexOf("settings") - menu.openIndex(menu.items()))
+        val offset = items.indexOf("settings") - menu.openIndex(menu.items())
+        press(if (offset < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, kotlin.math.abs(offset))
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
         change()

@@ -179,8 +179,8 @@ class HomeFocusSequencesTest(private val mode: HomeMode) {
         press(KeyEvent.KEYCODE_DPAD_RIGHT, idle = false) // held for the new row
         press(KeyEvent.KEYCODE_BUTTON_START, idle = false)
         compose.waitForIdle()
-        press(KeyEvent.KEYCODE_BUTTON_A) // the menu still on its middle item, Settings (Right didn't move it to Achievements)
-        assertEquals(Destination.Settings, controller.navigator.current.destination)
+        press(KeyEvent.KEYCODE_BUTTON_A) // Right didn't move the menu from Apps to Achievements.
+        assertEquals(Destination.Apps, controller.navigator.current.destination)
     }
 
     private fun settle() {

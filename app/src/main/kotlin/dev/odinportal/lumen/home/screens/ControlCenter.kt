@@ -83,7 +83,7 @@ class PowerItem(val icon: LumenIcon, val label: String, val question: String, va
 
 /**
  * Selene's menu (`MenuScreen`), like a console's control center: one row of icons along the bottom over the lightly
- * shaded home. The focused icon gets a ring and its name above it; Settings opens in the middle. B or Menu closes it.
+ * shaded home. The focused icon gets a ring and its name above it; Apps opens in the middle. B or Menu closes it.
  */
 @Stable
 class ControlCenter(
@@ -114,17 +114,16 @@ class ControlCenter(
 
     fun items(): List<MenuItem> = buildList {
         val kids = controller.profiles.activeKids != null
+        add(MenuItem("settings", "Settings", null, LumenIcon.SETTINGS) {
+            close()
+            controller.navigate(Destination.Settings)
+        })
         if (!kids) {
             add(MenuItem("apps", "Apps", null, LumenIcon.APPS) {
                 close()
                 controller.navigate(Destination.Apps)
             })
         }
-        // Settings opens in the middle of the menu.
-        add(MenuItem("settings", "Settings", null, LumenIcon.SETTINGS) {
-            close()
-            controller.navigate(Destination.Settings)
-        })
         add(MenuItem("achievements", "Achievements", null, LumenIcon.ACHIEVEMENTS) {
             close()
             controller.navigate(Destination.AchievementsHub)
@@ -151,7 +150,6 @@ class ControlCenter(
 
     fun show() {
         val items = items()
-        // Keep Settings focused at the center of the menu.
         index = openIndex(items)
         card = null
         status = ""
@@ -268,7 +266,7 @@ class ControlCenter(
 private const val CELL = 96f
 
 internal fun menuItemTag(key: String) = "menu:$key"
-private const val OPEN_ON = "settings"
+private const val OPEN_ON = "apps"
 internal const val SORT_ITEM = "sort"
 internal const val LAYOUT_ITEM = "layout"
 private const val RING = 70f
@@ -303,7 +301,7 @@ fun ControlCenterOverlay(menu: ControlCenter) {
                 color = colors.inkAt(0.75f),
             )
         }
-        // Center the item opened by default (Settings) in the row.
+        // Center the item opened by default in the row.
         val shift = ((items.size - 1) / 2f - menu.openIndex(items)) * CELL * k
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = (70f * k).su).offset(x = shift.su), verticalAlignment = Alignment.Bottom) {
             items.forEachIndexed { i, item ->
