@@ -59,17 +59,74 @@ class DiscordRichPresenceTest {
     fun failedOfflineRestoreRetriesWhenInternetReturns() = runTest {
         val platform = FakeDiscordPresencePlatform()
         val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.onInternetChanged(false)
         controller.start()
         runCurrent()
+        assertEquals(DiscordLoginStatus.OFFLINE, controller.state.value.status)
+        assertEquals("No internet connection", controller.state.value.message)
+        assertTrue(platform.connections.isEmpty())
         platform.events?.onFailure("Host resolution failed")
-        assertEquals(DiscordLoginStatus.ERROR, controller.state.value.status)
+        assertEquals(DiscordLoginStatus.OFFLINE, controller.state.value.status)
 
         controller.onInternetChanged(true)
         runCurrent()
-        assertEquals(listOf("access" to "refresh", "access" to "refresh"), platform.connections)
+        assertEquals(listOf("access" to "refresh"), platform.connections)
         platform.events?.onReady(profile())
         runCurrent()
         assertEquals(DiscordLoginStatus.SIGNED_IN, controller.state.value.status)
+    }
+
+    @Test
+    fun losingInternetWhileConnectedShowsOfflineAndReconnects() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.onInternetChanged(true)
+        controller.start()
+        runCurrent()
+        platform.events?.onReady(profile())
+        runCurrent()
+        controller.onInternetChanged(false)
+        platform.events?.onFailure("Host resolution failed")
+        runCurrent()
+        assertEquals(DiscordLoginStatus.OFFLINE, controller.state.value.status)
+        assertEquals("No internet connection", controller.state.value.message)
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertEquals(2, platform.connections.size)
+        platform.events?.onReady(profile())
+        runCurrent()
+        assertEquals(DiscordLoginStatus.SIGNED_IN, controller.state.value.status)
+    }
+
+    @Test
+    fun internetReturnsBeforeOfflineAttemptFailsWithoutStartingTwoAttempts() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.start()
+        runCurrent()
+        controller.onInternetChanged(false)
+        assertEquals(DiscordLoginStatus.OFFLINE, controller.state.value.status)
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertEquals(1, platform.connections.size)
+        platform.events?.onFailure("Host resolution failed")
+        runCurrent()
+        assertEquals(2, platform.connections.size)
+    }
+
+    @Test
+    fun completedAttemptWhileOfflineIsRetriedWhenInternetReturns() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.start()
+        runCurrent()
+        controller.onInternetChanged(false)
+        platform.events?.onReady(profile())
+        runCurrent()
+        assertEquals(DiscordLoginStatus.OFFLINE, controller.state.value.status)
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertEquals(2, platform.connections.size)
     }
 
     @Test

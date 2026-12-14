@@ -5,8 +5,8 @@
 - Smooth Spotlight artwork and row transitions.
 - Allow navigation to your Discord profile in quick controls.
 - Remove vibration and touch vibration controls from quick settings.
-- Open Wi-Fi networks and Bluetooth devices from quick settings.
-- Restore Discord automatically when internet access returns.
+- Open Wi-Fi networks and Bluetooth devices from their quick-settings rows with Right.
+- Show Discord's offline state and restore the connection when internet access returns.
 
 ## 3.0.3
 

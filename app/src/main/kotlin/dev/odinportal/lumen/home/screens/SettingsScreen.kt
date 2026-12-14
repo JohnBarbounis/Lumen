@@ -578,7 +578,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
         if (discordController != null) {
             SettingsItem.Action(
                 key = SettingsKeys.DISCORD_ACCOUNT,
-                label = if (discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+                label = if (discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN ||
+                    discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.OFFLINE) {
                     "Discord account"
                 } else {
                     when (discordState.status) {
@@ -594,7 +595,8 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                     else -> "Link your Discord account to share game activity."
                 },
                 onActivate = {
-                    if (discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) {
+                    if (discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN &&
+                        discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.OFFLINE) {
                         discordController.signIn()
                     }
                 },
@@ -602,12 +604,14 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                     dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN -> discordState.username ?: "Connected"
                     dev.odinportal.lumen.home.launch.DiscordLoginStatus.AUTHORIZING -> "Waiting"
                     dev.odinportal.lumen.home.launch.DiscordLoginStatus.CONNECTING -> "Connecting"
+                    dev.odinportal.lumen.home.launch.DiscordLoginStatus.OFFLINE -> "Offline"
                     dev.odinportal.lumen.home.launch.DiscordLoginStatus.ERROR -> "Try again"
                     dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_OUT -> "Not connected"
                 },
                 trailingColor = if (discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN) Lumen.colors.ink else Lumen.colors.ink60,
                 trailingCheck = discordState.status == dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN,
-                chevron = discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN,
+                chevron = discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.SIGNED_IN &&
+                    discordState.status != dev.odinportal.lumen.home.launch.DiscordLoginStatus.OFFLINE,
             )
         } else {
             null

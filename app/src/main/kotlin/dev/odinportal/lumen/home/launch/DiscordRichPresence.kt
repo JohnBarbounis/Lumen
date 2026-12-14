@@ -33,7 +33,7 @@ import java.io.IOException
 import java.net.URI
 import java.security.GeneralSecurityException
 
-enum class DiscordLoginStatus { SIGNED_OUT, AUTHORIZING, CONNECTING, SIGNED_IN, ERROR }
+enum class DiscordLoginStatus { SIGNED_OUT, AUTHORIZING, CONNECTING, SIGNED_IN, OFFLINE, ERROR }
 
 data class DiscordAccountState(
     val status: DiscordLoginStatus = DiscordLoginStatus.SIGNED_OUT,
@@ -327,7 +327,8 @@ class DiscordPresenceController internal constructor(
     private var artworkUrl: String? = null
     private var communicationEnabled = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var internetAvailable = false
+    private var internetAvailable: Boolean? = null
+    private var offlineAttemptInFlight = false
     private var sessionWanted = false
     private var explicitlySignedOut = false
     private var retryAfterConnection = false
@@ -340,7 +341,6 @@ class DiscordPresenceController internal constructor(
 
             override fun onAvailable(network: Network) {
                 current = network
-                scope.launch { onInternetChanged(false) }
             }
 
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
@@ -358,15 +358,34 @@ class DiscordPresenceController internal constructor(
         }
         manager.registerDefaultNetworkCallback(callback)
         networkCallback = callback
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+        onInternetChanged(capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
     }
 
     internal fun onInternetChanged(available: Boolean) {
         if (internetAvailable == available) return
         internetAvailable = available
-        if (!available || !started || screenSuspended || !sessionWanted) return
-        when (mutableState.value.status) {
-            DiscordLoginStatus.ERROR -> restoreSession()
-            DiscordLoginStatus.CONNECTING, DiscordLoginStatus.SIGNED_IN -> retryAfterConnection = true
+        if (!started || screenSuspended) return
+        val status = mutableState.value.status
+        if (!available) {
+            if (sessionWanted && status != DiscordLoginStatus.SIGNED_OUT && status != DiscordLoginStatus.AUTHORIZING) {
+                offlineAttemptInFlight = status == DiscordLoginStatus.CONNECTING
+                showOffline()
+            }
+            return
+        }
+        when (status) {
+            DiscordLoginStatus.OFFLINE -> when {
+                !sessionWanted -> mutableState.value = DiscordAccountState()
+                offlineAttemptInFlight -> {
+                    retryAfterConnection = true
+                    mutableState.value = DiscordAccountState(DiscordLoginStatus.CONNECTING, communicationEnabled = communicationEnabled)
+                }
+                else -> restoreSession()
+            }
+            DiscordLoginStatus.ERROR -> if (sessionWanted) restoreSession()
+            DiscordLoginStatus.CONNECTING, DiscordLoginStatus.SIGNED_IN -> if (sessionWanted) retryAfterConnection = true
             else -> Unit
         }
     }
@@ -424,7 +443,7 @@ class DiscordPresenceController internal constructor(
 
     fun signIn() {
         if (!started || mutableState.value.status == DiscordLoginStatus.AUTHORIZING ||
-            mutableState.value.status == DiscordLoginStatus.CONNECTING
+            mutableState.value.status == DiscordLoginStatus.CONNECTING || mutableState.value.status == DiscordLoginStatus.OFFLINE
         ) return
         explicitlySignedOut = false
         ensureCallbacksRunning()
@@ -434,7 +453,7 @@ class DiscordPresenceController internal constructor(
 
     fun enableMessaging() {
         if (!started || mutableState.value.status == DiscordLoginStatus.AUTHORIZING ||
-            mutableState.value.status == DiscordLoginStatus.CONNECTING
+            mutableState.value.status == DiscordLoginStatus.CONNECTING || mutableState.value.status == DiscordLoginStatus.OFFLINE
         ) return
         explicitlySignedOut = false
         ensureCallbacksRunning()
@@ -481,6 +500,7 @@ class DiscordPresenceController internal constructor(
         explicitlySignedOut = true
         sessionWanted = false
         retryAfterConnection = false
+        offlineAttemptInFlight = false
         restoreJob?.cancel()
         restoreJob = null
         val pendingTokenWrite = tokenWriteJob
@@ -532,6 +552,7 @@ class DiscordPresenceController internal constructor(
         if (elapsedRealtime() - offAt < SCREEN_OFF_DISCONNECT_DELAY_MILLIS) return
         screenSuspended = true
         retryAfterConnection = false
+        offlineAttemptInFlight = false
         restoreJob?.cancel()
         restoreJob = null
         platform.clear()
@@ -589,6 +610,11 @@ class DiscordPresenceController internal constructor(
                     sessionWanted = true
                     retryAfterConnection = false
                     communicationEnabled = saved.scope.split(' ').contains(COMMUNICATION_SCOPE)
+                    if (internetAvailable == false) {
+                        offlineAttemptInFlight = false
+                        showOffline()
+                        return@launch
+                    }
                     mutableState.value = DiscordAccountState(
                         status = DiscordLoginStatus.CONNECTING,
                         communicationEnabled = communicationEnabled,
@@ -631,7 +657,7 @@ class DiscordPresenceController internal constructor(
         val hadCommunication = communicationEnabled
         communicationEnabled = grantedScopes.split(' ').contains(COMMUNICATION_SCOPE)
         val currentState = mutableState.value
-        if (!screenSuspended && currentState.status != DiscordLoginStatus.SIGNED_IN) {
+        if (!screenSuspended && currentState.status != DiscordLoginStatus.SIGNED_IN && currentState.status != DiscordLoginStatus.OFFLINE) {
             mutableState.value = currentState.copy(
                 status = DiscordLoginStatus.CONNECTING,
                 communicationEnabled = communicationEnabled,
@@ -644,7 +670,8 @@ class DiscordPresenceController internal constructor(
                 previousWrite?.join()
                 tokens.write(DiscordAuthTokens(accessToken, refreshToken, grantedScopes))
                 val latestState = mutableState.value
-                if (!screenSuspended && latestState.profile != null && latestState.status != DiscordLoginStatus.ERROR) {
+                if (!screenSuspended && latestState.profile != null && latestState.status != DiscordLoginStatus.ERROR &&
+                    latestState.status != DiscordLoginStatus.OFFLINE) {
                     mutableState.value = latestState.copy(
                         status = DiscordLoginStatus.SIGNED_IN,
                         communicationEnabled = communicationEnabled,
@@ -666,6 +693,11 @@ class DiscordPresenceController internal constructor(
         scope.launch {
             pendingTokenWrite?.join()
             if (explicitlySignedOut || screenSuspended || mutableState.value.status == DiscordLoginStatus.ERROR) return@launch
+            if (mutableState.value.status == DiscordLoginStatus.OFFLINE) {
+                offlineAttemptInFlight = false
+                return@launch
+            }
+            offlineAttemptInFlight = false
             retryAfterConnection = false
             mutableState.value = DiscordAccountState(
                 status = DiscordLoginStatus.SIGNED_IN,
@@ -680,7 +712,7 @@ class DiscordPresenceController internal constructor(
     }
 
     override fun onFriendsUpdated(friends: List<DiscordFriend>) {
-        if (screenSuspended) return
+        if (screenSuspended || mutableState.value.status == DiscordLoginStatus.OFFLINE) return
         val valid = friends.filter { it.displayName.isNotBlank() }
         val previous = friendActivitySnapshot
         if (screenOn && previous != null) {
@@ -711,7 +743,7 @@ class DiscordPresenceController internal constructor(
     }
 
     override fun onMessageReceived(message: DiscordMessage, recipientId: String) {
-        if (screenSuspended) return
+        if (screenSuspended || mutableState.value.status == DiscordLoginStatus.OFFLINE) return
         if (message.id.isNotBlank() && !seenMessageIds.add(message.id)) return
         if (seenMessageIds.size > MAX_SEEN_MESSAGES) seenMessageIds.remove(seenMessageIds.first())
         recordLastMessage(recipientId, message.id.toULongOrNull())
@@ -740,7 +772,12 @@ class DiscordPresenceController internal constructor(
     override fun onFailure(message: String) {
         if (screenSuspended) return
         if (mutableState.value.status != DiscordLoginStatus.SIGNED_OUT) {
-            val retry = retryAfterConnection && internetAvailable && sessionWanted &&
+            offlineAttemptInFlight = false
+            if (internetAvailable == false) {
+                showOffline()
+                return
+            }
+            val retry = retryAfterConnection && internetAvailable == true && sessionWanted &&
                 mutableState.value.status != DiscordLoginStatus.AUTHORIZING
             retryAfterConnection = false
             mutableFriends.value = emptyList()
@@ -748,6 +785,13 @@ class DiscordPresenceController internal constructor(
             fail(message)
             if (retry) restoreSession()
         }
+    }
+
+    private fun showOffline() {
+        closeConversation()
+        mutableFriends.value = emptyList()
+        friendActivitySnapshot = null
+        mutableState.value = DiscordAccountState(DiscordLoginStatus.OFFLINE, message = "No internet connection")
     }
 
     private fun updatePresence() {

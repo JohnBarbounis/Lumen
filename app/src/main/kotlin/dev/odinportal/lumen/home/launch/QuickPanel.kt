@@ -272,7 +272,7 @@ enum class QuickItem {
     DISCORD_OVERVIEW,
 
     // Settings
-    SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, WIFI_SETTINGS, BLUETOOTH_SETTINGS, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
+    SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
 
     // Display
     BRIGHTNESS, AUTO_BRIGHTNESS, AUTO_ROTATE, NIGHT_LIGHT, REFRESH_RATE, KEEP_SCREEN_ON,
@@ -536,10 +536,8 @@ class QuickPanelState(
                 if (device?.keepScreenOn != null) add(QuickItem.KEEP_SCREEN_ON)
                 add(QuickItem.AUTO_ROTATE)
                 // Direct switches require root; Android's connection controls are available without it.
-                if (hasRoot && wifi != null) add(QuickItem.WIFI)
-                if (hasRoot && bluetooth != null) add(QuickItem.BLUETOOTH)
-                if (wifi != null) add(QuickItem.WIFI_SETTINGS)
-                if (bluetooth != null) add(QuickItem.BLUETOOTH_SETTINGS)
+                if (wifi != null) add(QuickItem.WIFI)
+                if (bluetooth != null) add(QuickItem.BLUETOOTH)
                 if (airplane != null) add(QuickItem.AIRPLANE_MODE)
                 // Controller
                 if (device?.controllerLayout != null) add(QuickItem.CONTROLLER_LAYOUT)
@@ -611,7 +609,7 @@ class QuickPanelState(
             InputAction.UP -> if (railFocused) moveTab(-1) else if (isDiscordFriendList()) moveDiscordFriend(-1) else moveRow(-1)
             InputAction.DOWN -> if (railFocused) moveTab(1) else if (isDiscordFriendList()) moveDiscordFriend(1) else moveRow(1)
             InputAction.LEFT -> if (railFocused) leaveRail() else sideways(-1)
-            InputAction.RIGHT -> if (!railFocused) sideways(1)
+            InputAction.RIGHT -> if (!railFocused && (!isRepeat || focused != QuickItem.WIFI && focused != QuickItem.BLUETOOTH)) sideways(1)
             InputAction.PREV_TAB -> if (!isRepeat) moveTab(-1)
             InputAction.NEXT_TAB -> if (!isRepeat) moveTab(1)
             InputAction.CONFIRM -> if (!isRepeat) {
@@ -686,7 +684,7 @@ class QuickPanelState(
 
     private fun activateDiscord() {
         val controller = discordPresence ?: return
-        if (controller.conversationFriendId.value != null) return
+        if (controller.conversationFriendId.value != null || controller.state.value.status == DiscordLoginStatus.OFFLINE) return
         if (controller.state.value.status != DiscordLoginStatus.SIGNED_IN ||
             !controller.state.value.communicationEnabled
         ) {
@@ -783,6 +781,7 @@ class QuickPanelState(
         when (focused) {
             QuickItem.BRIGHTNESS -> adjustBrightness(step)
             QuickItem.VOLUME -> adjustVolume(step)
+            QuickItem.WIFI, QuickItem.BLUETOOTH -> if (step > 0) openConnectionSettings(focused)
             QuickItem.SWITCH_GAME -> if (switchTargets.size > 1) {
                 switchIndex = Math.floorMod(switchIndex + step, switchTargets.size)
                 sound(UiSound.MOVE)
@@ -880,22 +879,16 @@ class QuickPanelState(
             } else if (controls.openDoNotDisturbAccess()) {
                 actions.close()
             }
-            QuickItem.WIFI -> {
+            QuickItem.WIFI -> if (hasRoot) {
                 val on = wifi != WifiStatus.OFF
                 controls.setWifiOn(!on)
-                // shown at once; the receiver reads the real state as it changes
                 wifi = if (on) WifiStatus.OFF else WifiStatus.ON
-            }
-            QuickItem.BLUETOOTH -> {
+            } else openConnectionSettings(item)
+            QuickItem.BLUETOOTH -> if (hasRoot) {
                 val on = bluetooth?.on == true
                 controls.setBluetoothOn(!on)
                 bluetooth = BluetoothStatus(on = !on)
-            }
-            QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS -> {
-                val opened = if (item == QuickItem.WIFI_SETTINGS) controls.openWifiSettings() else controls.openBluetoothSettings()
-                connectionSettingsError = if (opened) null else item
-                if (opened) actions.close()
-            }
+            } else openConnectionSettings(item)
             QuickItem.AUTO_ROTATE -> if (canSetBrightness) {
                 controls.setAutoRotate(!autoRotate)
                 autoRotate = controls.isAutoRotate()
@@ -959,6 +952,15 @@ class QuickPanelState(
                 lumen.restartLumen()
             }
         }
+    }
+
+    fun openConnectionSettings(item: QuickItem) {
+        if (item !in items() || (item != QuickItem.WIFI && item != QuickItem.BLUETOOTH)) return
+        focused = item
+        railFocused = false
+        val opened = if (item == QuickItem.WIFI) controls.openWifiSettings() else controls.openBluetoothSettings()
+        connectionSettingsError = if (opened) null else item
+        if (opened) actions.close()
     }
 
     /** A disruptive row runs only on a second A within [CONFIRM_MS]; the first asks for it. */

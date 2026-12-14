@@ -82,6 +82,7 @@ import dev.odinportal.lumen.home.ui.drawFocusSheen
 import dev.odinportal.lumen.home.ui.rememberFocusGlowStyle
 import dev.odinportal.lumen.home.ui.rememberFocusSheen
 import dev.odinportal.lumen.home.theme.su
+import dev.odinportal.lumen.home.ui.ChevronGlyph
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.LumenIcon
 import dev.odinportal.lumen.home.ui.LumenIconImage
@@ -325,6 +326,7 @@ private fun DiscordOverview(
                         DiscordLoginStatus.AUTHORIZING -> "Finish signing in in your browser."
                         DiscordLoginStatus.CONNECTING -> "Connecting to Discord."
                         DiscordLoginStatus.SIGNED_IN -> "Discord"
+                        DiscordLoginStatus.OFFLINE -> "No internet connection"
                         DiscordLoginStatus.ERROR -> account.message ?: "Discord connection failed."
                     },
                     Lumen.typography.bodyStrong,
@@ -1117,6 +1119,21 @@ private fun ControlRow(state: QuickPanelState, item: QuickItem, modifier: Modifi
                     color = if (look.value == ALLOW) Deck.blue else Deck.text,
                 )
             }
+            if (item == QuickItem.WIFI || item == QuickItem.BLUETOOTH) {
+                Box(
+                    Modifier.padding(start = 8.su)
+                        .size(44.su)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = if (item == QuickItem.WIFI) "Open Wi-Fi networks" else "Open Bluetooth devices",
+                        ) { state.openConnectionSettings(item) }
+                        .testTag(connectionSettingsTagOf(item)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChevronGlyph(Deck.text)
+                }
+            }
         }
         if (level != null) {
             val fill by animateFloatAsState(level, Lumen.motion.tween(Lumen.motion.micro), label = "quickLevel")
@@ -1270,20 +1287,17 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
             state.wifiName != null -> "Wi-Fi · ${state.wifiName}"
             else -> "Wi-Fi · Connected"
         },
-        switchOn = state.wifi != WifiStatus.OFF,
+        switchOn = if (state.hasRoot) state.wifi != WifiStatus.OFF else null,
+        why = if (state.connectionSettingsError == item) "Couldn't open Wi-Fi settings." else null,
     )
     QuickItem.BLUETOOTH -> {
         val bluetooth = state.bluetooth
-        RowLook(LumenIcon.BLUETOOTH, bluetooth?.audioDevice?.let { "Bluetooth · $it" } ?: "Bluetooth", switchOn = bluetooth?.on == true)
+        RowLook(
+            LumenIcon.BLUETOOTH, bluetooth?.audioDevice?.let { "Bluetooth · $it" } ?: "Bluetooth",
+            switchOn = if (state.hasRoot) bluetooth?.on == true else null,
+            why = if (state.connectionSettingsError == item) "Couldn't open Bluetooth settings." else null,
+        )
     }
-    QuickItem.WIFI_SETTINGS -> RowLook(
-        LumenIcon.WIFI, "Wi-Fi networks", "Open",
-        why = if (state.connectionSettingsError == item) "Couldn't open Wi-Fi settings." else null,
-    )
-    QuickItem.BLUETOOTH_SETTINGS -> RowLook(
-        LumenIcon.BLUETOOTH, "Bluetooth devices", "Open",
-        why = if (state.connectionSettingsError == item) "Couldn't open Bluetooth settings." else null,
-    )
     QuickItem.AUTO_ROTATE -> if (state.canSetBrightness) {
         RowLook(LumenIcon.REFRESH, "Auto-rotate", switchOn = state.autoRotate)
     } else {
@@ -1361,6 +1375,8 @@ internal fun tagOf(item: QuickItem): String = "quick:${item.name}"
 
 internal fun sliderTagOf(item: QuickItem): String = "quick:slider:${item.name}"
 
+internal fun connectionSettingsTagOf(item: QuickItem): String = "quick:connection:${item.name}"
+
 internal fun tabTagOf(page: QuickTab): String = "quick:tab:${page.name}"
 
 internal fun choiceTagOf(item: QuickItem, value: Int): String = "quick:choice:${item.name}:$value"
@@ -1408,7 +1424,7 @@ internal fun sectionOf(item: QuickItem): String = when (item) {
     QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.NIGHT_LIGHT, QuickItem.KEEP_SCREEN_ON,
     QuickItem.REFRESH_RATE, QuickItem.SCREEN_TIMEOUT,
     -> "DISPLAY"
-    QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
+    QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
     QuickItem.PERFORMANCE_MODE, QuickItem.FAN -> "PERFORMANCE"
     QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE -> "CONTROLLER"
     QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS -> "LIGHTS"

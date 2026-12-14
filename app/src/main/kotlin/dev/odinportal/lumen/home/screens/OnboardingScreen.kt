@@ -207,12 +207,15 @@ fun OnboardingScreen(controller: ShellController, entry: BackStackEntry, firstRu
                     missingWord = when (discordState.status) {
                         DiscordLoginStatus.AUTHORIZING -> "Waiting"
                         DiscordLoginStatus.CONNECTING -> "Connecting"
+                        DiscordLoginStatus.OFFLINE -> "Offline"
                         DiscordLoginStatus.ERROR -> "Try again"
                         else -> "Optional"
                     },
-                    action = "Sign in",
+                    action = if (discordState.status == DiscordLoginStatus.OFFLINE) "Wait" else "Sign in",
                     run = {
-                        if (discordState.status == DiscordLoginStatus.SIGNED_IN) {
+                        if (discordState.status == DiscordLoginStatus.OFFLINE) {
+                            Unit
+                        } else if (discordState.status == DiscordLoginStatus.SIGNED_IN) {
                             controller.navigate(Destination.Settings)
                         } else {
                             discord.signIn()

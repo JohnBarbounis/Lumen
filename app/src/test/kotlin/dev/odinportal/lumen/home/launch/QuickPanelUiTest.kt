@@ -110,6 +110,7 @@ class QuickPanelUiTest {
 
     private class FakeDiscordPresencePlatform : DiscordPresencePlatform {
         var events: DiscordPresenceEvents? = null
+        var messagingAuthorizations = 0
         override fun attachActivity(activity: Activity) = Unit
         override fun start(applicationId: String, events: DiscordPresenceEvents): Boolean {
             this.events = events
@@ -117,7 +118,7 @@ class QuickPanelUiTest {
         }
         override fun runCallbacks() = Unit
         override fun authorize() = Unit
-        override fun authorizeForMessages() = Unit
+        override fun authorizeForMessages() { messagingAuthorizations++ }
         override fun connect(accessToken: String, refreshToken: String) = Unit
         override fun refresh(refreshToken: String) = Unit
         override fun loadMessageSummaries() = Unit
@@ -172,12 +173,10 @@ class QuickPanelUiTest {
         compose.onNodeWithText("40%").assertExists()
         compose.onNodeWithText("Interface sounds").assertDoesNotExist()
         compose.onNodeWithText("SOUND").assertExists()
-        // Direct switches need root; Android's connection controls do not.
-        compose.onNodeWithTag(tagOf(QuickItem.WIFI)).assertDoesNotExist()
-        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH)).assertDoesNotExist()
+        // Without root, the connection rows open Android's controls instead of showing switches.
+        compose.onNodeWithTag(tagOf(QuickItem.WIFI)).assertExists()
+        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH)).assertExists()
         compose.onNodeWithText("CONNECTIONS").assertExists()
-        compose.onNodeWithTag(tagOf(QuickItem.WIFI_SETTINGS)).assertExists()
-        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH_SETTINGS)).assertExists()
         compose.onNodeWithTag(tabTagOf(QuickTab.PERFORMANCE)).assertDoesNotExist()
         // Screenshot only with root; game actions stay directly below the banner.
         for (gone in listOf("Home", "Screenshot", "Notifications")) compose.onNodeWithText(gone).assertDoesNotExist()
@@ -214,6 +213,25 @@ class QuickPanelUiTest {
         assertShows(QuickTab.DISCORD)
         compose.onNodeWithTag(DISCORD_CARD_TAG, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Sign in to Discord in Settings.").assertExists()
+    }
+
+    @Test
+    fun offlineDiscordShowsOnlyTheConnectionMessage() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer")
+        discord.onInternetChanged(false)
+        platform.events?.onFailure("Host resolution failed")
+        start(onRail = true, discordPresence = discord)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+
+        compose.onNodeWithText("No internet connection").assertExists()
+        compose.onNodeWithText("Host resolution failed").assertDoesNotExist()
+        compose.onNodeWithText("Sign in").assertDoesNotExist()
+        assertEquals(0, platform.messagingAuthorizations)
     }
 
     @Test
@@ -412,7 +430,7 @@ class QuickPanelUiTest {
         assertFocused(QuickItem.SWITCH_GAME)
         val order = listOf(
             QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI, QuickItem.BLUETOOTH,
-            QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.SCREENSHOT,
+            QuickItem.SCREENSHOT,
         )
         for (item in order) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -480,11 +498,13 @@ class QuickPanelUiTest {
     }
 
     @Test
-    fun connectionSettingsWorkByControllerAndTouchWithoutRoot() {
-        start(initial = QuickItem.WIFI_SETTINGS)
+    fun connectionRowsToggleAndOpenSettingsByControllerAndTouch() {
+        controls.root = true
+        start(initial = QuickItem.WIFI)
         press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH_SETTINGS)).performScrollTo().performClick()
-        assertEquals(listOf("wifi settings", "bluetooth settings"), controls.calls)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithTag(connectionSettingsTagOf(QuickItem.BLUETOOTH), useUnmergedTree = true).performScrollTo().performClick()
+        assertEquals(listOf("wifi off", "wifi settings", "bluetooth settings"), controls.calls)
         assertEquals(listOf("close", "close"), actions.calls)
     }
 
