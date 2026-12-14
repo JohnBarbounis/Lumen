@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Settings > Home Screen's options for each layout (user, 2026-12-07), as the home shows them. */
+/** Spotlight settings (user, 2026-12-07), as the home shows them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
 class LayoutSettingsTest {
@@ -93,72 +93,10 @@ class LayoutSettingsTest {
         compose.onNodeWithTag(SPOTLIGHT_STATS_TAG).assertDoesNotExist()
     }
 
-    @Test
-    fun theLibraryTileSizeChangesHowManyTilesARowHolds() {
-        assertEquals(6, libraryGridLayout(1536f, 864f, LibraryTileSize.SMALL).columns)
-        assertEquals(5, libraryGridLayout(1536f, 864f, LibraryTileSize.MEDIUM).columns)
-        assertEquals(4, libraryGridLayout(1536f, 864f, LibraryTileSize.LARGE).columns)
-        // never fewer than three a row
-        assertEquals(3, libraryGridLayout(1152f, 864f, LibraryTileSize.LARGE).columns)
-    }
 
-    @Test
-    fun libraryNamesShowOnTheSelectedGameEveryGameOrNone() {
-        start(HomeMode.LIBRARY)
-        // as shipped: the selected tile's name only
-        compose.onNodeWithTag(libraryTileNameTag("g1")).assertExists()
-        compose.onNodeWithTag(libraryTileNameTag("g2")).assertDoesNotExist()
-        change { it.copy(gameLibrary = GameLibrarySettings(names = LibraryTileNames.ALWAYS)) }
-        compose.onNodeWithTag(libraryTileNameTag("g2")).assertExists()
-        change { it.copy(gameLibrary = GameLibrarySettings(names = LibraryTileNames.OFF)) }
-        compose.onNodeWithTag(libraryTileNameTag("g1")).assertDoesNotExist()
-        compose.onNodeWithTag(libraryTileNameTag("g2")).assertDoesNotExist()
-    }
 
-    @Test
-    fun theLibraryAlwaysShowsGameArtBehindTheGrid() {
-        start(HomeMode.LIBRARY)
-        compose.onNodeWithTag(LIBRARY_ART_TAG).assertExists()
-        change { it.copy(gameLibrary = GameLibrarySettings(dimNotInstalled = false)) }
-        compose.onNodeWithTag(LIBRARY_ART_TAG).assertExists()
-    }
 
-    @Test
-    fun shelfStatsGoWithTheirSwitch() {
-        start(HomeMode.SHELF)
-        compose.onNodeWithTag(LIBRARY_STATS_TAG).assertExists()
-        change { it.copy(library = LibrarySettings(stats = false)) }
-        compose.onNodeWithTag(LIBRARY_STATS_TAG).assertDoesNotExist()
-    }
 
-    @Test
-    fun artBookLeavesOutSourcePanelsWhenTurnedOff() {
-        start(HomeMode.ART_BOOK)
-        // panels: All games, GameNative, Android, Emulators, SNES, Game Boy Advance
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag(artBookPanelTag("source:GAMENATIVE")).assertIsSelected()
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        change { it.copy(artBook = ArtBookSettings(sources = false)) }
-        compose.onNodeWithTag(artBookPanelTag("source:GAMENATIVE")).assertDoesNotExist()
-        compose.onNodeWithTag(artBookPanelTag("source:ANDROID")).assertDoesNotExist()
-        // the consoles come right after All games
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag(artBookPanelTag("system:snes")).assertIsSelected()
-    }
 
-    @Test
-    fun artBookSectionsFollowTheSourceAndConsoleSwitches() {
-        val views = GameViewCache().build(games, emptyMap())
-        val keys = { sources: Boolean, systems: Boolean -> artBookSections(views, sources = sources, systems = systems).map { it.entry.key } }
-        assertTrue(keys(true, true).containsAll(listOf("source:GAMENATIVE", "system:snes")))
-        assertFalse(keys(false, true).any { it.startsWith("source:") })
-        assertFalse(keys(true, false).any { it.startsWith("system:") })
-        assertEquals(listOf("all"), keys(false, false))
-    }
 
-    @Test
-    fun gameArtPanelsUseOnlyTheGamesPictures() {
-        val entry = ArtBookEntry("system:snes", "SNES", ArtBookTarget("EMULATION", "system:snes"), ArtBookGroup.SYSTEMS, "/art/1.jpg")
-        assertEquals(listOf(PanelPicture("/art/1.jpg")), artBookPanelPictures(entry))
-    }
 }

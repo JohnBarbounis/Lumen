@@ -77,8 +77,6 @@ class PlayFiguresTest {
         assertTrue(HomeFilter.RECENT.matches(portal))
         assertFalse(HomeFilter.UNPLAYED.matches(portal))
         assertEquals(listOf("Game 1", "Portal 2"), HomeFilter.RECENT.order(games.filter(HomeFilter.RECENT::matches)).map { it.title })
-        assertEquals(listOf("Game 1", "Portal 2", "Game 2"), collectionSorted(games, CollectionOrder.LAST_PLAYED).map { it.title })
-        assertEquals(listOf("Portal 2", "Game 1", "Game 2"), collectionSorted(games, CollectionOrder.MOST_PLAYED).map { it.title })
         // the DroidDeck tab's copy says the same
         val droidDeck = library().single { it.id == "droiddeck:STEAM:620" }
         assertEquals(portal.entry.lastPlayedAtMillis to portal.entry.totalPlayMillis, droidDeck.lastPlayedAtMillis to droidDeck.totalPlayMillis)

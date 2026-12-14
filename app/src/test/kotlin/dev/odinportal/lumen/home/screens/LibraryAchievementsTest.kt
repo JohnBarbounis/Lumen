@@ -54,11 +54,10 @@ class LibraryAchievementsTest {
         if (scope != null) router.reset()
         scope?.cancel()
     }
-
     private fun start(retro: dev.odinportal.lumen.home.fakes.FakeRetroAchievements) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { this.scope = it }
         val shell = FakeShell(games = listOf(rom, fakeGame(2)), scope = scope, retro = retro)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
+        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         val controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller
@@ -100,13 +99,13 @@ class LibraryAchievementsTest {
     fun aRomShowsItsAchievementsAndAGameWithoutNone() {
         val set = GameAchievements(listOf(achievement("a", true), achievement("b", false)), playerKnown = true, playerError = null)
         start(dev.odinportal.lumen.home.fakes.fakeRetroWith(rom, set))
-        compose.onNodeWithTag("cover:${rom.id}").assertIsFocused()
+        compose.onNodeWithTag("tile:${rom.id}").assertIsFocused()
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertExists()
         compose.onNodeWithText("ACHIEVEMENTS").assertExists()
         compose.onNodeWithText(" / 2").assertExists()
         compose.onNodeWithText("50%").assertExists()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g2").assertIsFocused()
+        compose.onNodeWithTag("tile:g2").assertIsFocused()
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertDoesNotExist()
@@ -116,19 +115,5 @@ class LibraryAchievementsTest {
     fun signedOutThereIsNoBlock() {
         start(dev.odinportal.lumen.home.fakes.FakeRetroAchievements())
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertDoesNotExist()
-    }
-}
-
-class LibraryEdgeFadeTest {
-    @Test
-    fun theFadeCoversTwoHundredAtEachEdgeOfAWideRow() {
-        assertEquals(0.1f, rowEdgeFadeStop(2000f, 200f)!!, 1e-6f)
-        assertEquals(200f / 1536f, rowEdgeFadeStop(1536f, 200f)!!, 1e-6f)
-    }
-
-    @Test
-    fun aNarrowRowHasNoFade() {
-        assertNull(rowEdgeFadeStop(600f, 200f))
-        assertNull(rowEdgeFadeStop(0f, 200f))
     }
 }

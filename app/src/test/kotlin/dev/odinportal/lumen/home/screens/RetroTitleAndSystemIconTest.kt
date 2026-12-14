@@ -139,20 +139,10 @@ class RetroTitleAndSystemIconTest {
         assertEquals(NotoSans, n.layoutInput.style.fontFamily)
     }
 
-    @Test
-    fun anAndroidGameKeepsNotoSansInCollection() {
-        start(fakeGame(1).copy(title = "Ori and the Blind Forest: Definitive Edition"), HomeMode.SHELF)
-        assertEquals(NotoSans, layout(LIBRARY_NAME_TAG).layoutInput.style.fontFamily)
-    }
 
     @Test
-    fun aLongRomNameFitsTwoLinesInCollectionAndOnTheGamePage() {
-        val controller = start(rom("Pokémon Mystery Dungeon: Explorers of Sky", system = "gba"), HomeMode.SHELF)
-        val library = layout(LIBRARY_NAME_TAG)
-        assertEquals(PixelifySans, library.layoutInput.style.fontFamily)
-        assertFalse(library.hasVisualOverflow)
-        assertEquals(2, library.lineCount)
-        shot("retro-collection-2x")
+    fun aLongRomNameFitsTwoLinesOnTheGamePage() {
+        val controller = start(rom("Pokémon Mystery Dungeon: Explorers of Sky", system = "gba"), HomeMode.SPOTLIGHT)
         compose.runOnUiThread { controller.navigate(Destination.Details("g1")) }
         compose.waitForIdle()
         val details = layout(DetailsKeys.TITLE)
@@ -202,20 +192,10 @@ class RetroTitleAndSystemIconTest {
         assertNotEquals("Game Boy Color", sourceStat("Platform", GameSource.ANDROID_NATIVE, null, "gbc").value)
     }
 
-    @Test
-    fun collectionsPlatformStatShowsTheSystemWithItsFullName() {
-        start(rom("Pokémon Crystal", system = "gbc"), HomeMode.SHELF)
-        compose.onNodeWithTag(SYSTEM_ICON_TAG, useUnmergedTree = true).fetchSemanticsNode()
-        val described = compose.onAllNodes(
-            hasContentDescription("Platform Game Boy Color") and hasAnyAncestor(hasTestTag(LIBRARY_STATS_TAG)),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes()
-        assertEquals(1, described.size)
-    }
 
     @Test
     fun anUnknownSystemKeepsTheGenericGlyph() {
-        start(rom("Some Game", system = "vectrex"), HomeMode.SHELF)
+        start(rom("Some Game", system = "vectrex"), HomeMode.SPOTLIGHT)
         assertTrue(compose.onAllNodesWithTag(SYSTEM_ICON_TAG, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 

@@ -70,8 +70,6 @@ private fun UiSize.label(): String = when (this) {
 
 private fun TextSize.label(): String = "${(multiplier * 100).toInt()}%"
 
-private fun HomeMode.label(): String = this.label
-
 private fun RefreshPolicy.label(): String = when (this) {
     RefreshPolicy.DYNAMIC -> "Dynamic"
     RefreshPolicy.ALWAYS_HIGH -> "Always 120 Hz"
@@ -466,27 +464,12 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             slider = true,
         ),
         SettingsItem.Choice(
-            key = "home_view",
-            label = "Layout",
-            options = HomeMode.entries.map { it.label() },
-            selected = homeMode.ordinal,
-            onSelect = { i -> controller.setHomeMode(HomeMode.entries[i]) },
-        ),
-        SettingsItem.Choice(
             key = "spotlight_order",
             label = "Spotlight order",
             about = "Favourites stay first.",
             options = SpotlightOrder.entries.map { it.label },
             selected = spotlightOrder.ordinal,
             onSelect = { i -> deps.preferences.setSpotlightOrder(SpotlightOrder.entries[i]) },
-        ),
-        SettingsItem.Choice(
-            key = SettingsKeys.COLLECTION_ORDER,
-            label = "Sort by",
-            about = "Library, Shelf and Art Book.",
-            options = CollectionOrder.entries.map { it.label },
-            selected = collectionOrder.ordinal,
-            onSelect = { i -> deps.preferences.setCollectionOrder(CollectionOrder.entries[i]) },
         ),
         SettingsItem.Action(
             key = SettingsKeys.TAB_ORDER,
@@ -501,9 +484,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
             setFilter = deps.preferences::setHomeStartFilter,
             setAnimation = deps.preferences::setStartUpAnimation,
         ).toTypedArray(),
-        *libraryItems(settings.library) { transform -> controller.updateSettings { it.copy(library = transform(it.library)) } }.toTypedArray(),
-        *gridItems(settings.gameLibrary) { transform -> controller.updateSettings { it.copy(gameLibrary = transform(it.gameLibrary)) } }.toTypedArray(),
-        *artBookItems(settings.artBook) { transform -> controller.updateSettings { it.copy(artBook = transform(it.artBook)) } }.toTypedArray(),
         *spotlightItems(
             settings.spotlight,
             cardAvailable = { card ->
@@ -901,13 +881,7 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
     fun openChoice(item: SettingsItem.Choice) {
         if (item.slider || item.options.isEmpty()) return
         controller.sounds.play(UiSound.CONFIRM)
-        // Layout shows a sketch of each layout as it is highlighted (user 2026-12-07)
-        val preview: (@Composable (Int) -> Unit)? = if (item.key == "home_view") {
-            { i -> HomeMode.entries.getOrNull(i)?.let { dev.odinportal.lumen.home.ui.HomeLayoutPreview(it) } }
-        } else {
-            null
-        }
-        picker = ChoicePickerState(item.key, item.options, item.selected, preview)
+        picker = ChoicePickerState(item.key, item.options, item.selected, null)
     }
 
     fun pick(index: Int) {
@@ -1092,14 +1066,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                 InputAction.UP, InputAction.DOWN -> if (open.preview == null && open.move(if (action == InputAction.DOWN) 1 else -1)) controller.sounds.play(UiSound.MOVE)
                 // a full-screen preview's options sit in a row along the bottom
                 InputAction.LEFT, InputAction.RIGHT -> if (open.preview != null && open.move(if (action == InputAction.RIGHT) 1 else -1)) controller.sounds.play(UiSound.MOVE)
-                // X: a new screenshot of the highlighted layout, the next time it is on screen (with the game then focused)
-                InputAction.INFO -> if (open.key == "home_view") {
-                    HomeMode.entries.getOrNull(open.index)?.let { layout ->
-                        scope.launch { dev.odinportal.lumen.home.ui.LayoutSnapshots.forget(context, layout) }
-                        controller.sounds.play(UiSound.KEY)
-                        controller.showNotice(layout.label(), "A new preview is taken next time it's on screen")
-                    }
-                }
                 InputAction.CONFIRM -> pick(open.index)
                 InputAction.BACK -> closePicker()
                 else -> Unit
@@ -1191,8 +1157,6 @@ fun SettingsScreen(controller: ShellController, entry: BackStackEntry) {
                     right = listOf(Hint(InputAction.MENU, "Open first"), Hint(InputAction.CONFIRM, "Keyboard")),
                 )
             }
-        } else if (picker?.key == "home_view") {
-            HintSet(left = listOf(Hint(InputAction.BACK, "Close")), right = listOf(Hint(InputAction.INFO, "Retake"), Hint(InputAction.CONFIRM, "Select")))
         } else {
             HintSet(left = listOf(Hint(InputAction.BACK, "Back")), right = listOf(Hint(InputAction.CONFIRM, "Select")))
         },
@@ -1376,10 +1340,8 @@ internal fun changedSettings(
     if (musicVolume != defaults.MUSIC_VOLUME) add("music_volume")
     if (backgroundMusic != defaults.BACKGROUND_MUSIC) add(SettingsKeys.BACKGROUND_MUSIC)
     if (spotlightOrder != defaults.SPOTLIGHT_ORDER) add("spotlight_order")
-    if (collectionOrder != defaults.COLLECTION_ORDER) add(SettingsKeys.COLLECTION_ORDER)
     if (batterySaver != defaults.BATTERY_SAVER) add("battery_saver")
     if (refreshPolicy != defaults.REFRESH_POLICY) add("refresh_rate")
-    if (homeMode != defaults.HOME_MODE) add("home_view")
     if (!askAtStart) add(SettingsKeys.WHO_AT_START)
     if (homeStartTab != defaults.HOME_START_TAB) add(SettingsKeys.HOME_START_TAB)
     if (homeStartFilter != defaults.HOME_START_FILTER) add(SettingsKeys.HOME_START_FILTER)

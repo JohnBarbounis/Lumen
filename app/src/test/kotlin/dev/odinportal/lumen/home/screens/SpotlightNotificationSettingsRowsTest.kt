@@ -112,7 +112,6 @@ class SpotlightNotificationSettingsRowsTest {
 
     @Test
     fun everySpotlightRowIsReachedAndSetWithTheController() {
-        // a section of Layouts (user, 2026-12-10: out of Home Screen, which they made long)
         openGroup(SettingsGroup.LAYOUTS)
         downTo("spotlight_order")
 
@@ -159,76 +158,10 @@ class SpotlightNotificationSettingsRowsTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertFalse(ui.spotlight.cardPictures)
 
-        // the next layout's section follows
-        down(GridSettingsKeys.TILE_SIZE)
+        // Down wraps to the first Spotlight row.
+        down("spotlight_order")
     }
 
-    @Test
-    fun everyLibraryShelfAndArtBookRowIsReachedAndSetWithTheController() {
-        openGroup(SettingsGroup.START_UP)
-        downTo(SettingsKeys.COLLECTION_ORDER)
-        pick(1)
-        assertEquals(dev.odinportal.lumen.home.shell.CollectionOrder.entries[1], shell.preferences.collectionOrder.value)
-
-        // Library: Left back to the groups, then Layouts
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        openGroup(SettingsGroup.LAYOUTS)
-        downTo(GridSettingsKeys.TILE_SIZE)
-        pick(-1)
-        assertEquals(LibraryTileSize.SMALL, ui.gameLibrary.tileSize)
-        down(GridSettingsKeys.NAMES)
-        pick(1)
-        assertEquals(LibraryTileNames.ALWAYS, ui.gameLibrary.names)
-        down(GridSettingsKeys.DIM)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.gameLibrary.dimNotInstalled)
-
-        // Shelf
-        down(LibrarySettingsKeys.LOGOS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.library.logos)
-        down(LibrarySettingsKeys.STATS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.library.stats)
-        down(LibrarySettingsKeys.GENRES)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.library.genres)
-        down(LibrarySettingsKeys.ACHIEVEMENTS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.library.achievements)
-        // Art Book
-        down(ArtBookSettingsKeys.LOGOS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.artBook.logos)
-        down(ArtBookSettingsKeys.SPEED)
-        pick(1)
-        assertEquals(ArtBookSpeed.FAST, ui.artBook.speed)
-        down(ArtBookSettingsKeys.SOURCES)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.artBook.sources)
-        down(ArtBookSettingsKeys.SYSTEMS)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFalse(ui.artBook.systems)
-
-        // the last row: Down goes round to the first (user, 2026-12-07)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals("spotlight_order", focused())
-        assertEquals(
-            setOf(
-                GridSettingsKeys.TILE_SIZE, GridSettingsKeys.NAMES, GridSettingsKeys.DIM,
-                LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.STATS, LibrarySettingsKeys.GENRES,
-                LibrarySettingsKeys.ACHIEVEMENTS, ArtBookSettingsKeys.LOGOS, ArtBookSettingsKeys.SPEED,
-                ArtBookSettingsKeys.SOURCES, ArtBookSettingsKeys.SYSTEMS,
-            ),
-            changedSpotlightAndNotifications(ui),
-        )
-
-        compose.runOnUiThread { resetLumenSettings(controller) }
-        compose.waitForIdle()
-        assertEquals(dev.odinportal.lumen.core.settings.GameLibrarySettings(), ui.gameLibrary)
-        assertEquals(dev.odinportal.lumen.core.settings.ArtBookSettings(), ui.artBook)
-        assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(), ui.library)
-    }
 
     @Test
     fun everyStartUpRowIsReachedAndSetWithTheController() {
@@ -237,7 +170,6 @@ class SpotlightNotificationSettingsRowsTest {
         // one row opens Android's home apps: no Default home app beside it (owner, 2026-12-06)
         compose.onNodeWithTag("default_home").assertDoesNotExist()
         compose.onNodeWithText("Default home app").assertDoesNotExist()
-        down("home_view")
 
         val prefs = shell.preferences
         down(SettingsKeys.HOME_START_TAB)
@@ -254,7 +186,6 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals(HomeFilter.FAVOURITES.name, prefs.homeStartFilter.value)
 
         down(SettingsKeys.TAB_ORDER)
-        down(SettingsKeys.COLLECTION_ORDER)
 
         // first of Games shown, where the "my whole Steam library shows" question looks (Reddit, 2026-12)
         down(SettingsKeys.HIDE_NOT_INSTALLED)
@@ -355,7 +286,6 @@ class SpotlightNotificationSettingsRowsTest {
             shell.settings.state.value = ui.copy(
                 startUpSound = false,
                 spotlight = SpotlightSettings(surpriseCard = false),
-                library = dev.odinportal.lumen.core.settings.LibrarySettings(genres = false),
                 notifications = NotificationSettings(sessionCard = false, time = NoticeTime.SHORT),
             )
         }
@@ -363,7 +293,7 @@ class SpotlightNotificationSettingsRowsTest {
         assertEquals(
             setOf(
                 SettingsKeys.START_UP_SOUND, SpotlightSettingsKeys.card(SpotlightCard.SURPRISE),
-                LibrarySettingsKeys.GENRES, NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.TIME,
+                NotificationSettingsKeys.SESSION_CARD, NotificationSettingsKeys.TIME,
             ),
             changedSpotlightAndNotifications(ui),
         )
@@ -377,7 +307,6 @@ class SpotlightNotificationSettingsRowsTest {
         compose.runOnUiThread { resetLumenSettings(controller) }
         compose.waitForIdle()
         assertEquals(SpotlightSettings(), ui.spotlight)
-        assertEquals(dev.odinportal.lumen.core.settings.LibrarySettings(), ui.library)
         assertEquals(NotificationSettings(), ui.notifications)
         assertTrue(ui.startUpSound)
         compose.onNodeWithText("Nothing changed yet.").assertExists()
@@ -412,7 +341,7 @@ class SpotlightNotificationSettingsRowsTest {
             SettingsItem.Toggle(NotificationSettingsKeys.SOUND, "Notification sound", checked = true, onToggle = {}),
         )
         assertEquals(listOf(SpotlightSettingsKeys.card(SpotlightCard.NEWS)), findSettings(items, "news").map { it.key })
-        assertEquals("Layouts · Spotlight cards", findSettings(items, "news card").single().where)
+        assertEquals("Spotlight · Spotlight cards", findSettings(items, "news card").single().where)
         assertEquals("Notifications", findSettings(items, "notification sound").single().where)
     }
 }

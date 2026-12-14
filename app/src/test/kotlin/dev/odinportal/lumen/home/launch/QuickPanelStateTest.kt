@@ -218,7 +218,6 @@ class FakeQuickActions : QuickActions {
 /** Lumen's own settings and the device's power actions, each null (hidden) until a test sets it. */
 class FakeQuickLumen : QuickLumen {
     val calls = mutableListOf<String>()
-    var layout: HomeMode? = null
     var background: HomeBackground? = null
     var size: UiSize? = null
     var motion: Boolean? = null
@@ -229,11 +228,6 @@ class FakeQuickLumen : QuickLumen {
     var restartable = false
     var pulse = false
 
-    override fun homeLayout() = layout
-    override fun setHomeLayout(mode: HomeMode) {
-        calls += "layout $mode"
-        layout = mode
-    }
     override fun homeBackground() = background
     override fun setHomeBackground(background: HomeBackground) {
         calls += "background $background"
@@ -748,7 +742,7 @@ class QuickPanelStateTest {
             QuickTab.PERFORMANCE to listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE),
             QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER),
             QuickTab.APPEARANCE to listOf(
-                QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
+                QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
             ),
             QuickTab.EXTERNAL_DISPLAY to listOf(QuickItem.SECOND_SCREEN),
             QuickTab.NOTIFICATIONS to listOf(QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS),
@@ -758,7 +752,7 @@ class QuickPanelStateTest {
         controls.withDeviceRoot(ALL_TUNING)
         assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), state().tabs)
         // everything there: every page, Lumen's after Battery
-        lumen.layout = HomeMode.SPOTLIGHT
+        lumen.background = HomeBackground.GAME_ART
         lumen.display = ExternalDisplayInfo("TV", 1920, 1080, 60f)
         assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY) + QuickPanelState.LUMEN_TABS, state().tabs)
         // no root: Performance only for PULSE's row
@@ -1641,28 +1635,23 @@ class QuickPanelStateTest {
     /** Appearance's rows set Lumen's own settings and show what Lumen reads back afterwards. */
     @Test
     fun appearanceRowsSetLumensSettingsAndShowWhatItReadsBack() {
-        lumen.layout = HomeMode.SPOTLIGHT
         lumen.background = HomeBackground.GAME_ART
         lumen.size = UiSize.DEFAULT
         lumen.motion = false
-        val panel = state(QuickItem.HOME_LAYOUT)
+        val panel = state(QuickItem.HOME_BACKGROUND)
         assertEquals(QuickTab.APPEARANCE, panel.tab)
         assertEquals(
-            listOf(QuickItem.HOME_LAYOUT, QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION),
+            listOf(QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION),
             panel.items,
         )
-        assertEquals("Spotlight", rowLook(panel, QuickItem.HOME_LAYOUT).value)
-        panel.press(InputAction.RIGHT)
-        assertEquals(HomeMode.LIBRARY, panel.homeLayout)
-        assertEquals("Library", rowLook(panel, QuickItem.HOME_LAYOUT).value)
-        panel.press(InputAction.DOWN, InputAction.CONFIRM)
+        panel.press(InputAction.CONFIRM)
         assertEquals("Backdrop", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
         panel.choose(QuickItem.UI_SIZE, 2)
         assertEquals("Large", rowLook(panel, QuickItem.UI_SIZE).value)
         panel.tap(QuickItem.REDUCED_MOTION)
         assertEquals(true, rowLook(panel, QuickItem.REDUCED_MOTION).switchOn)
         assertEquals(
-            listOf("layout LIBRARY", "background BACKGROUND_ONLY", "size LARGE", "motion true"),
+            listOf("background BACKGROUND_ONLY", "size LARGE", "motion true"),
             lumen.calls,
         )
     }
@@ -1706,10 +1695,10 @@ class QuickPanelStateTest {
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertTrue(QuickItem.HAPTICS in plain.items)
         // Appearance rows only appear when Lumen can read a value.
-        lumen.layout = HomeMode.SPOTLIGHT
-        assertEquals(listOf(QuickItem.HOME_LAYOUT), state(QuickItem.HOME_LAYOUT).items)
+        lumen.background = HomeBackground.GAME_ART
+        assertEquals(listOf(QuickItem.HOME_BACKGROUND), state(QuickItem.HOME_BACKGROUND).items)
         // nothing of Appearance at all: no page
-        lumen.layout = null
+        lumen.background = null
         assertFalse(QuickTab.APPEARANCE in state().tabs)
         // notifications: Allow without access, Clear all only with something to clear
         lumen.access = false

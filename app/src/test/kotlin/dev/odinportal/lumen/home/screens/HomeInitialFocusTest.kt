@@ -55,10 +55,10 @@ class HomeInitialFocusTest {
     }
 
     @Test
-    fun firstCoverOfTheDefaultLibraryModeTakesFocusWhenTheLibraryLoads() {
+    fun firstTileTakesFocusWhenTheLibraryLoads() {
         compose.onNodeWithTag(HomeKeys.tab(SourceTab.ALL)).assertIsFocused()
         loadGames()
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
     }
 
     @Test

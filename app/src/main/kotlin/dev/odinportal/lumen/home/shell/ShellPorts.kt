@@ -13,13 +13,7 @@ import dev.odinportal.lumen.privileged.PackageRunState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * The home layouts, in the picker's order (Settings > Home Screen > Layout, the menu's Layout, View/Select steps through
- * them). [storageId] is what preferences, profiles and backups keep: Shelf was "Library" before the grid took that name,
- * so its id stays "LIBRARY" and existing choices carry over unchanged. A new layout needs an entry here (a new, unique
- * [storageId]), its content in HomeScreen's `when (m)`, its game focus key in `HomeKeys.game` and its keys' handling in
- * HomeScreen's input.
- */
+/** Legacy layout IDs retained so profiles and backups from older versions remain readable. */
 enum class HomeMode(val label: String, val storageId: String) {
     SPOTLIGHT("Spotlight", "SPOTLIGHT"),
 

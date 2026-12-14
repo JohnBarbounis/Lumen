@@ -343,7 +343,7 @@ class FakePrivilegedGateway : PrivilegedGateway {
 class FakeShellPreferences(swap: Boolean = false, onboardingDone: Boolean = true) : ShellPreferences {
     private val swapState = MutableStateFlow(swap)
     private val onboardingState = MutableStateFlow(onboardingDone)
-    val mode = MutableStateFlow(HomeMode.SHELF)
+    val mode = MutableStateFlow(HomeMode.SPOTLIGHT)
     val sounds = MutableStateFlow(true)
     val volume = MutableStateFlow(100)
     val songs = MutableStateFlow(false)

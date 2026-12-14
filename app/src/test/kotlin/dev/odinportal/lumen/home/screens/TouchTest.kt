@@ -169,17 +169,6 @@ class TouchTest {
         assertTrue("a drag never plays", shell.launcher.launched.isEmpty())
     }
 
-    @Test
-    fun aDragOnACollectionRowStepsTheCovers() {
-        start(HomeMode.SHELF)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
-        compose.onNodeWithTag(LIBRARY_ROW_TAG).performTouchInput {
-            swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), durationMillis = 4_000)
-        }
-        compose.waitForIdle()
-        val moved = (2..8).firstOrNull { runCatching { compose.onNodeWithTag("cover:g$it").assertIsFocused() }.isSuccess }
-        assertTrue("a later cover took the focus", moved != null)
-    }
 
     @Test
     fun aSwipeAcrossTheTopBarChangesTheFilter() {

@@ -66,7 +66,7 @@ class HomeStartAndLibrarySettingsTest {
     }
 
     private fun start(
-        mode: HomeMode = HomeMode.SHELF,
+        mode: HomeMode = HomeMode.SPOTLIGHT,
         testGames: List<dev.odinportal.lumen.core.library.GameEntry> = games,
         retro: dev.odinportal.lumen.home.fakes.FakeRetroAchievements = dev.odinportal.lumen.home.fakes.FakeRetroAchievements(),
         metadata: FakeMetadataRepository = FakeMetadataRepository(),
@@ -92,7 +92,7 @@ class HomeStartAndLibrarySettingsTest {
 
     private fun assertShown(vararg ids: String) {
         games.forEach { game ->
-            val node = compose.onNodeWithTag("cover:${game.id}")
+            val node = compose.onNodeWithTag("tile:${game.id}")
             if (game.id in ids) node.assertExists() else node.assertDoesNotExist()
         }
     }
@@ -107,7 +107,7 @@ class HomeStartAndLibrarySettingsTest {
     fun theHomeOpensOnTheChosenSource() {
         start { it.preferences.setHomeStartTab(SourceTab.MOONLIGHT.name) }
         assertShown("g3")
-        compose.onNodeWithTag("cover:g3").assertIsFocused()
+        compose.onNodeWithTag("tile:g3").assertIsFocused()
     }
 
     @Test
@@ -148,24 +148,14 @@ class HomeStartAndLibrarySettingsTest {
     }
 
     @Test
-    fun genresShowUnlessLibraryTurnsThemOff() {
-        val metadata = FakeMetadataRepository(mapOf(steamGame.id to GameMetadata(gameId = steamGame.id, genres = listOf("Roguelike"))))
-        start(metadata = metadata)
-        compose.onNodeWithText("Roguelike").assertExists()
-        compose.runOnUiThread { shell.settings.state.value = shell.settings.state.value.copy(library = LibrarySettings(genres = false)) }
-        compose.waitForIdle()
-        compose.onNodeWithText("Roguelike").assertDoesNotExist()
-    }
-
-    @Test
-    fun achievementsShowUnlessLibraryTurnsThemOff() {
+    fun achievementsShowUnlessSpotlightTurnsThemOff() {
         val rom = dev.odinportal.lumen.home.fakes.fakeRom(1)
         val info = AchievementInfo("a", "a", "", null, null, false, 50.0)
         val set = GameAchievements(listOf(GameAchievement(info, true, 0L)), playerKnown = true, playerError = null)
         start(testGames = listOf(rom, fakeGame(2)), retro = dev.odinportal.lumen.home.fakes.fakeRetroWith(rom, set))
         // the achievements load in the background
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(LIBRARY_ACHIEVEMENTS_TAG).fetchSemanticsNodes().isNotEmpty() }
-        compose.runOnUiThread { shell.settings.state.value = shell.settings.state.value.copy(library = LibrarySettings(achievements = false)) }
+        compose.runOnUiThread { shell.settings.state.value = shell.settings.state.value.copy(spotlight = shell.settings.state.value.spotlight.copy(achievements = false)) }
         compose.waitForIdle()
         compose.onNodeWithTag(LIBRARY_ACHIEVEMENTS_TAG).assertDoesNotExist()
     }

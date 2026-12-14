@@ -12,7 +12,6 @@ import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.core.settings.UiSize
 import dev.odinportal.lumen.home.display.MainDisplayLaunch
-import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.ShellPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -50,8 +49,6 @@ internal class AndroidQuickLumen(
         scope.launch { writeUi(transform) }
     }
 
-    override fun homeLayout(): HomeMode = shell.homeMode.value
-    override fun setHomeLayout(mode: HomeMode) = shell.setHomeMode(mode)
     override fun homeBackground(): HomeBackground = settings.homeBackground
     override fun setHomeBackground(background: HomeBackground) = update { it.copy(homeBackground = background) }
     override fun uiSize(): UiSize = settings.uiSize

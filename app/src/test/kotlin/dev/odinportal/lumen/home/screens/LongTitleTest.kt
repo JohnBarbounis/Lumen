@@ -59,12 +59,6 @@ class LongTitleTest {
     }
 
     @Test
-    fun collection() {
-        start(HomeMode.SHELF)
-        assertTitleOnScreen("Collection")
-    }
-
-    @Test
     fun spotlight() {
         start(HomeMode.SPOTLIGHT)
         assertTitleOnScreen("Spotlight")
@@ -72,13 +66,13 @@ class LongTitleTest {
 
     @Test
     fun details() {
-        start(HomeMode.SHELF, Destination.Details("g1"))
+        start(HomeMode.SPOTLIGHT, Destination.Details("g1"))
         assertTitleOnScreen("Details")
     }
 
     @Test
     fun gameOptions() {
-        start(HomeMode.SHELF, Destination.GameOptions("g1"))
+        start(HomeMode.SPOTLIGHT, Destination.GameOptions("g1"))
         assertTitleOnScreen("Game options")
     }
 

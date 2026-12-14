@@ -249,9 +249,8 @@ internal fun SpotlightContent(
 
     // The logo checks the expanded artwork's bottom before making room.
     val rowTopPx = remember { mutableFloatStateOf(0f) }
-    val offstage = dev.odinportal.lumen.home.ui.LocalSnapshotRender.current
-    val artworkEnabled = rememberUpdatedState(spotlightSettings.expandedArtwork && !offstage)
-    val expandedGame = focusedGame.value.takeIf { spotlightSettings.expandedArtwork && !offstage && it?.wideGridArt != null }
+    val artworkEnabled = rememberUpdatedState(spotlightSettings.expandedArtwork)
+    val expandedGame = focusedGame.value.takeIf { spotlightSettings.expandedArtwork && it?.wideGridArt != null }
     val cardOpen = expandedGame != null
     val cardIndex = remember {
         derivedStateOf {
@@ -426,7 +425,7 @@ internal fun SpotlightContent(
                                 val shift = animateTileShift(shifted)
                                 val cardKey = HomeKeys.card(card.key)
                                 // the focused tile moved (the row re-sorted while a game was open): the row anchors on it again
-                                if (!offstage) LaunchedEffect(index) { if (focus.focusedKey == cardKey) focusedTileIndex.intValue = index }
+                                LaunchedEffect(index) { if (focus.focusedKey == cardKey) focusedTileIndex.intValue = index }
                                 val drop = animateFloatAsState(if (movingKey == cardKey) 1f else 0f, motion.tween(MOVE_DROP_MILLIS), label = "moveDrop")
                                 SpotlightCardTile(
                                     modifier = Modifier
@@ -458,7 +457,7 @@ internal fun SpotlightContent(
                                 val artworkPush = animateFloatAsState(if (pushed) 1f else 0f, motion.focusSpec(), label = "artworkPush")
                                 // the focused tile moved (recently played re-sorted the row while a game was open): without
                                 // this the row anchors on whatever tile took its old index and the card overlaps its neighbour
-                                if (!offstage) LaunchedEffect(index) { if (focus.focusedKey == HomeKeys.tile(game.id)) focusedTileIndex.intValue = index }
+                                LaunchedEffect(index) { if (focus.focusedKey == HomeKeys.tile(game.id)) focusedTileIndex.intValue = index }
                                 DisposableEffect(index, shift, artworkPush) {
                                     tileShifts[index] = shift
                                     artworkPushes[index] = artworkPush

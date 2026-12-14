@@ -90,11 +90,6 @@ class GameNativeCompatStatTest {
         assertTrue("the list is asked for", compat.refreshes > 0)
     }
 
-    @Test
-    fun collectionShowsAKnownGameNativeVerdict() {
-        start(ballXPit, mapOf("STEAM_2062430" to GameNativeVerdict.BROKEN), HomeMode.SHELF)
-        assertShown("Broken")
-    }
 
     @Test
     fun aGamesPageShowsAKnownGameNativeVerdict() {
@@ -121,7 +116,7 @@ class GameNativeCompatStatTest {
     @Test
     fun anAndroidGameShowsNothing() {
         val android = ballXPit.copy(id = "android:com.example.ballxpit", source = GameSource.ANDROID_NATIVE)
-        val compat = start(android, listed, HomeMode.SHELF)
+        val compat = start(android, listed, HomeMode.SPOTLIGHT)
         assertHidden()
         assertEquals(0, compat.refreshes)
     }
@@ -132,9 +127,6 @@ class GameNativeCompatStatTest {
         val captions = { stats: List<dev.odinportal.lumen.home.ui.Stat> -> stats.map { it.caption } }
         assertEquals(listOf("Playtime", "Last played", "Platform"), captions(spotlightStats(view, null, null)))
         assertEquals(listOf("Playtime", "Last played", "Platform", COMPAT_STAT_CAPTION), captions(spotlightStats(view, null, GameNativeVerdict.WORKS)))
-        assertEquals(listOf("Playtime", "Last played", "Platform", "Released"), captions(libraryStats(view, null)))
-        assertEquals(COMPAT_STAT_CAPTION, libraryStats(view, null, GameNativeVerdict.MIXED).last().caption)
-        assertEquals("Mixed", libraryStats(view, null, GameNativeVerdict.MIXED).last().value)
         assertEquals(listOf("Playtime", "Last played", "Platform"), captions(detailsStats(view, null)))
         assertEquals("Likely broken", detailsStats(view, null, GameNativeVerdict.LIKELY_BROKEN).last().value)
         assertNull(compatibilityStat(null))

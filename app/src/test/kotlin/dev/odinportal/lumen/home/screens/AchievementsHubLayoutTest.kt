@@ -133,7 +133,7 @@ class AchievementsHubScreenTest {
         }
         val shell = FakeShell(games = listOf(persona, detroit), scope = scope, retro = retro)
         if (large) shell.settings.state.value = shell.settings.state.value.copy(uiSize = UiSize.LARGE, textSize = TextSize.P150)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
+        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = controller

@@ -57,7 +57,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
     private val swap = MutableStateFlow(prefs.getBoolean(KEY_SWAP, ShellPreferenceDefaults.SWAP_CONFIRM_BACK))
     private val onboarding = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING, false))
-    private val mode = MutableStateFlow(readHomeMode())
+    private val mode = MutableStateFlow(HomeMode.SPOTLIGHT)
     private val sounds = MutableStateFlow(prefs.getBoolean(KEY_SOUNDS, ShellPreferenceDefaults.INTERFACE_SOUNDS))
     private val volume = MutableStateFlow(prefs.getInt(KEY_SOUND_VOLUME, ShellPreferenceDefaults.SOUND_VOLUME).coerceIn(0, 100))
     private val storeTab = MutableStateFlow(prefs.getInt(KEY_STORE_START_TAB, ShellPreferenceDefaults.STORE_START_TAB).coerceAtLeast(0))
@@ -88,9 +88,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     override val swapConfirmBack: StateFlow<Boolean> = swap
     override val onboardingDone: StateFlow<Boolean> = onboarding
     override val homeMode: StateFlow<HomeMode> = mode
-    override var otherHomeMode: HomeMode = HomeMode.fromStorage(prefs.getString(KEY_HOME_OTHER, null))?.takeIf { it != HomeMode.SPOTLIGHT }
-        ?: mode.value.takeIf { it != HomeMode.SPOTLIGHT } ?: HomeMode.SHELF
-        private set
+    override val otherHomeMode: HomeMode = HomeMode.SPOTLIGHT
     override val interfaceSounds: StateFlow<Boolean> = sounds
     override val soundVolume: StateFlow<Int> = volume
     override val storeStartTab: StateFlow<Int> = storeTab
@@ -149,14 +147,7 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     }
 
     override fun setHomeMode(mode: HomeMode) {
-        // the old key keeps a value older builds read (they stop on one they don't know); the layout key holds the choice
-        val edit = prefs.edit().putString(KEY_HOME_MODE, mode.legacyId).putString(KEY_HOME_LAYOUT, mode.storageId)
-        if (mode != HomeMode.SPOTLIGHT) {
-            otherHomeMode = mode
-            edit.putString(KEY_HOME_OTHER, mode.storageId)
-        }
-        edit.apply()
-        this.mode.value = mode
+        this.mode.value = HomeMode.SPOTLIGHT
     }
 
     override fun setInterfaceSounds(enabled: Boolean) {
@@ -240,14 +231,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
     private fun readList(key: String): List<String> =
         prefs.getString(key, null)?.split(LIST_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
 
-    private fun readHomeMode(): HomeMode {
-        HomeMode.fromStorage(prefs.getString(KEY_HOME_LAYOUT, null))?.let { return it }
-        // before the layout key: "SPOTLIGHT" or "LIBRARY" (the layout now called Shelf, same storage id)
-        val stored = prefs.getString(KEY_HOME_MODE, null) ?: return ShellPreferenceDefaults.HOME_MODE
-        return HomeMode.fromStorage(stored)
-            ?: throw IllegalStateException("Unknown home mode '$stored' in $FILE_NAME")
-    }
-
     private fun readRefreshPolicy(): RefreshPolicy {
         val stored = prefs.getString(KEY_REFRESH_POLICY, null) ?: return ShellPreferenceDefaults.REFRESH_POLICY
         return RefreshPolicy.entries.firstOrNull { it.name == stored }
@@ -259,9 +242,6 @@ class SharedPrefsShellPreferences(context: Context) : ShellPreferences {
         private const val KEY_SWAP = "swap_confirm_back"
         private const val KEY_LOADING_SCREEN = "loading_screen"
         private const val KEY_ONBOARDING = "onboarding_done"
-        private const val KEY_HOME_MODE = "home_mode"
-        private const val KEY_HOME_LAYOUT = "home_layout"
-        private const val KEY_HOME_OTHER = "home_layout_other"
         private const val KEY_SOUNDS = "interface_sounds"
         private const val KEY_SOUND_VOLUME = "sound_volume"
         private const val KEY_STORE_START_TAB = "store_start_tab"

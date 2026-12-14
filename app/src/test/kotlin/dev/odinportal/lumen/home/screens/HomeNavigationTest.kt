@@ -142,31 +142,6 @@ class HomeNavigationTest {
         compose.onNodeWithText("Hold: Surprise me", substring = true).assertExists()
     }
 
-    /** Settings > Home Screen > Layout, then B back to the home. */
-    private fun layoutFromSettings(mode: HomeMode) {
-        compose.runOnUiThread { controller.navigate(Destination.Settings) }
-        compose.waitForIdle()
-        compose.runOnUiThread { controller.setHomeMode(mode) }
-        compose.waitForIdle()
-        press(KeyEvent.KEYCODE_BUTTON_B)
-    }
-
-    @Test
-    fun aLayoutChangeFromSettingsKeepsTheGame() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("tile:g3").assertIsFocused()
-
-        layoutFromSettings(HomeMode.SHELF)
-        assertEquals(Destination.Home, controller.navigator.current.destination)
-        compose.onNodeWithTag("cover:g3").assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g4").assertIsFocused()
-
-        layoutFromSettings(HomeMode.SPOTLIGHT)
-        compose.onNodeWithTag("tile:g4").assertIsFocused()
-    }
-
     @Test
     fun startOpensTheMenuWhereSettingsIs() {
         press(KeyEvent.KEYCODE_BUTTON_START)

@@ -81,19 +81,4 @@ class LogoFallbackTest {
         assertEquals(2, layouts.single().lineCount)
     }
 
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
-    fun aLongNameWithoutALogoFitsTwoLinesInCollection() {
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val shell = FakeShell(games = listOf(fakeGame(1).copy(title = "Ori and the Blind Forest: Definitive Edition")), scope = scope)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
-        val controller = ShellController(shell.deps, startWithOnboarding = false)
-        compose.setContent { LumenShell(controller, systemReducedMotion = true) }
-        compose.waitForIdle()
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithTag(LIBRARY_NAME_TAG).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        assertFalse(layouts.single().hasVisualOverflow)
-        assertEquals(2, layouts.single().lineCount)
-    }
 }

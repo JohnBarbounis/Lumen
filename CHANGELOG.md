@@ -2,6 +2,7 @@
 
 ## 3.0.3
 
+- Keep Spotlight as the only home layout; remove Library, Shelf and Art Book.
 - Match the Odin 3 Portal's Android brightness slider in quick controls.
 - Keep Discord friends visible while navigating with the D-pad.
 - Let touches pass through the loading screen outside the Cancel hint.

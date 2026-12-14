@@ -122,18 +122,18 @@ class SourceTabsTest {
 
     @Test
     fun shouldersMoveTheCarouselSelection() {
-        start(installed = setOf(GameSource.DROIDDECK), mode = HomeMode.SHELF)
+        start(installed = setOf(GameSource.DROIDDECK))
         compose.onNodeWithContentDescription("All").assertIsSelected()
         // tabs: GameNative, DroidDeck, All, Android, Moonlight
         press(KeyEvent.KEYCODE_BUTTON_R1)
         compose.onNodeWithContentDescription("Android").assertIsSelected()
         compose.onNodeWithContentDescription("All").assertIsNotSelected()
-        assertShown("g1", "g4", prefix = "cover:")
+        assertShown("g1", "g4")
         press(KeyEvent.KEYCODE_BUTTON_L1)
         press(KeyEvent.KEYCODE_BUTTON_L1)
         press(KeyEvent.KEYCODE_BUTTON_L1)
         compose.onNodeWithContentDescription("GameNative").assertIsSelected()
-        assertShown("g2", prefix = "cover:")
+        assertShown("g2")
     }
 
     @Test
@@ -162,22 +162,22 @@ class SourceTabsTest {
     }
 
     @Test
-    fun upInLibraryModeStaysOnTheCovers() {
-        start(mode = HomeMode.SHELF)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+    fun upStaysOnTheTiles() {
+        start()
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_UP)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
     }
 
     /** Focus is never stranded on the sources (user, 2026-12-05: Left / Right did nothing in Collection). */
     @Test
     fun leftOrRightOnTheSourcesGoesBackToTheRow() {
-        start(mode = HomeMode.SHELF)
+        start()
         compose.onNodeWithContentDescription("All").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         compose.waitForIdle()
         compose.onNodeWithContentDescription("All").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        compose.onNodeWithTag("cover:g1").assertIsFocused()
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
     }
 
     @Test
@@ -200,26 +200,11 @@ class SourceTabsTest {
     }
 
     @Test
-    fun emptyTabInLibraryModeShowsTheSameHeroAndKeepsItsActionFocused() {
-        start(installed = setOf(GameSource.DROIDDECK), mode = HomeMode.SHELF)
-        shell.folderPicker.result = "content://tree/droiddeck"
-        press(KeyEvent.KEYCODE_BUTTON_L1)
-        compose.onNodeWithText("Add your Steam games").assertExists()
-        compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag(HomeKeys.EMPTY_ACTION).assertIsFocused()
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.waitForIdle()
-        assertEquals(Destination.GameSources, controller.navigator.current.destination)
-    }
-
-    @Test
-    fun homeModePersistsInTheShellPreferences() {
+    fun retiredHomeModesAreNotSelected() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val first = SharedPrefsShellPreferences(context)
         assertEquals("Spotlight is the first home mode", HomeMode.SPOTLIGHT, first.homeMode.value)
         first.setHomeMode(HomeMode.SHELF)
-        assertEquals(HomeMode.SHELF, SharedPrefsShellPreferences(context).homeMode.value)
+        assertEquals(HomeMode.SPOTLIGHT, SharedPrefsShellPreferences(context).homeMode.value)
     }
 }

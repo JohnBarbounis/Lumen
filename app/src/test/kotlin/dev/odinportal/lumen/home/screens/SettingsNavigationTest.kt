@@ -269,49 +269,32 @@ class SettingsNavigationTest {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         compose.onNodeWithTag("use_as_home").assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag("home_view").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.HOME_START_TAB).assertIsFocused()
 
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         compose.onNodeWithTag(SettingsGroup.START_UP.key).assertIsFocused()
 
         // back on the row left
         press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag("home_view").assertIsFocused()
-    }
-
-    @Test
-    fun aOpensTheLayoutPickerWhereLeftRightAndAPick() {
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        compose.onNodeWithTag("home_view").assertIsFocused()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
-
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(ChoiceListKeys.LIST).assertExists()
-        // the layouts in a row along the bottom of a full-screen preview (Spotlight, Library, Shelf, Art Book): left twice from Shelf
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
-        assertEquals(HomeMode.SPOTLIGHT, shell.preferences.homeMode.value)
-        compose.onNodeWithTag("home_view").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.HOME_START_TAB).assertIsFocused()
     }
 
     @Test
     fun bClosesAChoicesListWithoutAChangeAndLeftOnAChoiceGoesBackToTheGroups() {
+        val originalTab = shell.preferences.homeStartTab.value
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         press(KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_BUTTON_B)
         compose.onNodeWithTag(ChoiceListKeys.LIST).assertDoesNotExist()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
+        assertEquals(originalTab, shell.preferences.homeStartTab.value)
         assertEquals(Destination.Settings, controller.navigator.current.destination)
-        compose.onNodeWithTag("home_view").assertIsFocused()
+        compose.onNodeWithTag(SettingsKeys.HOME_START_TAB).assertIsFocused()
 
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         compose.onNodeWithTag(SettingsGroup.START_UP.key).assertIsFocused()
-        assertEquals(HomeMode.SHELF, shell.preferences.homeMode.value)
+        assertEquals(originalTab, shell.preferences.homeStartTab.value)
     }
 
     @Test
@@ -447,6 +430,6 @@ class SettingsNavigationTest {
         quick(KeyEvent.KEYCODE_DPAD_RIGHT)
         quick(KeyEvent.KEYCODE_DPAD_DOWN)
         compose.waitForIdle()
-        assertEquals("home_view", focusedTag())
+        assertEquals(SettingsKeys.HOME_START_TAB, focusedTag())
     }
 }

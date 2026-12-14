@@ -65,7 +65,7 @@ class ArtPrefetchTest {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
                 scale = Lumen.scale
                 // (each background has come in at once)
-                ArtPrefetch(games, selection.value, HomeMode.SHELF, enqueue = { request ->
+                ArtPrefetch(games, selection.value, enqueue = { request ->
                     sent += request
                     FakeDisposable().also { disposables += it }
                 }, backdropLoaded = { selection.value })
@@ -86,8 +86,8 @@ class ArtPrefetchTest {
             sent.map { it.data },
         )
         val cover = Size(
-            Dimension(decodePx(scale, LumenSpacing.LIBRARY_COVER_WIDTH, LumenFocus.cover.scale)),
-            Dimension(decodePx(scale, LumenSpacing.LIBRARY_COVER_HEIGHT, LumenFocus.cover.scale)),
+            Dimension(decodePx(scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)),
+            Dimension(decodePx(scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)),
         )
         val sizes = sent.map { kotlinx.coroutines.runBlocking { it.sizeResolver.size() } }
         assertEquals(cover, sizes[1])
@@ -108,7 +108,7 @@ class ArtPrefetchTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
-                ArtPrefetch(games, "g3", HomeMode.SPOTLIGHT, enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { loaded.value })
+                ArtPrefetch(games, "g3", enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { loaded.value })
             }
         }
         compose.mainClock.advanceTimeBy(ART_PREFETCH_SETTLE_MS + 300)
@@ -130,7 +130,7 @@ class ArtPrefetchTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
-                ArtPrefetch(games, "g3", HomeMode.SHELF, enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { null })
+                ArtPrefetch(games, "g3", enqueue = { request -> sent += request; FakeDisposable() }, backdropLoaded = { null })
             }
         }
         compose.mainClock.advanceTimeBy(ART_PREFETCH_SETTLE_MS + ART_PREFETCH_BACKDROP_WAIT_MS - 200)
@@ -144,10 +144,9 @@ class ArtPrefetchTest {
         compose.setContent {
             LumenTheme(UiSettings(reducedMotion = true), reducedMotion = true) {
                 val scale = Lumen.scale
-                val warm = artToWarm(games.take(1), HomeMode.SPOTLIGHT, scale, 1920, 1080)
+                val warm = artToWarm(games.take(1), scale, 1920, 1080)
                 val px = decodePx(scale, LumenSpacing.SPOTLIGHT_TILE, LumenFocus.tile.scale)
                 assertEquals(listOf(ArtWarm("/art/hero0.jpg", 1920, 1080), ArtWarm("/art/cover0.jpg", px, px)), warm)
-                assertEquals(emptyList<ArtWarm>(), artToWarm(games, HomeMode.LIBRARY, scale, 1920, 1080))
             }
         }
         compose.waitForIdle()

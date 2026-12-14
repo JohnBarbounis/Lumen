@@ -12,7 +12,6 @@ import dev.odinportal.lumen.home.screens.PIN_TO_HOME
 import dev.odinportal.lumen.home.screens.SourceTab
 import dev.odinportal.lumen.home.screens.UNPIN_FROM_HOME
 import dev.odinportal.lumen.home.screens.appPinLabel
-import dev.odinportal.lumen.home.screens.artBookSections
 import dev.odinportal.lumen.home.screens.homeTabs
 import dev.odinportal.lumen.home.screens.shows
 import dev.odinportal.lumen.home.ui.GameView
@@ -109,13 +108,6 @@ class PinAppsTest {
         assertTrue(unpinned.any { it.contains("auto:android") })
     }
 
-    @Test
-    fun artBooksAndroidPanelLeavesAPinnedAppOut() {
-        val views = listOf(GameView(fakeGame(9).copy(id = browserId), null))
-        val keys = artBookSections(views, pinnedApps = setOf(browserId)).map { it.entry.key }
-        assertTrue("all" in keys)
-        assertFalse("source:${SourceTab.ANDROID.name}" in keys)
-    }
 
     @Test
     fun appsOffersPinUnpinOrNothingForAGame() {

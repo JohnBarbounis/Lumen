@@ -36,37 +36,10 @@ class CollectionOrderTest {
 
     private fun titles(list: List<GameView>) = list.map { it.title }
 
-    @Test
-    fun nameIsAToZWhateverTheCase() {
-        assertEquals(listOf("alpha", "Beta", "Delta", "Gamma"), titles(collectionSorted(games, CollectionOrder.NAME)))
-    }
 
-    @Test
-    fun lastPlayedPutsTheLatestFirstAndNeverPlayedLast() {
-        assertEquals(listOf("Beta", "Delta", "Gamma", "alpha"), titles(collectionSorted(games, CollectionOrder.LAST_PLAYED)))
-    }
 
-    @Test
-    fun mostPlayedPutsTheLongestFirstWithTiesByName() {
-        assertEquals(listOf("Beta", "Delta", "Gamma", "alpha"), titles(collectionSorted(games, CollectionOrder.MOST_PLAYED)))
-    }
 
-    @Test
-    fun recentlyAddedPutsTheNewestFirstAndGamesFromBeforeLast() {
-        assertEquals(listOf("alpha", "Beta", "Delta", "Gamma"), titles(collectionSorted(games, CollectionOrder.RECENTLY_ADDED)))
-    }
 
-    @Test
-    fun theCollectionViewFollowsItsOrderAndSpotlightIgnoresIt() {
-        assertEquals("Name by default", listOf("alpha", "Beta", "Delta", "Gamma"), titles(homeOrder(games, HomeMode.SHELF)))
-        for (order in CollectionOrder.entries) {
-            assertEquals(titles(collectionSorted(games, order)), titles(homeOrder(games, HomeMode.SHELF, collectionOrder = order)))
-            assertEquals(
-                titles(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME)),
-                titles(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME, collectionOrder = order)),
-            )
-        }
-    }
 
     /**
      * QA 2026-12-05: Spotlight's All, Last played. A Steam game played today from DroidDeck shows as its GameNative copy, whose
@@ -88,38 +61,17 @@ class CollectionOrderTest {
         val all = oneCopyPerGame(withSharedSteamHistory(library).map { GameView(it, null) })
         assertEquals(
             listOf("gamenative:STEAM:1", "gamenative:STEAM:2", "g3", "g5"),
-            homeOrder(all, HomeMode.SPOTLIGHT, SpotlightOrder.LAST_PLAYED).map { it.id },
+            homeOrder(all, SpotlightOrder.LAST_PLAYED).map { it.id },
         )
         // a favourite still leads
         val favourite = all.map { if (it.id == "g5") GameView(it.entry.copy(isFavourite = true), null) else it }
-        assertEquals("g5", homeOrder(favourite, HomeMode.SPOTLIGHT, SpotlightOrder.LAST_PLAYED).first().id)
+        assertEquals("g5", homeOrder(favourite, SpotlightOrder.LAST_PLAYED).first().id)
     }
 
-    @Test
-    fun sortStepsThroughEveryOrderAndBack() {
-        assertEquals(CollectionOrder.NAME, ShellPreferenceDefaults.COLLECTION_ORDER)
-        val seen = generateSequence(CollectionOrder.NAME) { it.next() }.take(CollectionOrder.entries.size + 1).toList()
-        assertEquals(CollectionOrder.entries + CollectionOrder.NAME, seen)
-        assertEquals(listOf("Name", "Last played", "Most played", "Recently added"), CollectionOrder.entries.map { it.label })
-    }
 
-    @Test
-    fun aChangedCollectionOrderShowsInChanged() {
-        val d = ShellPreferenceDefaults
-        fun changed(order: CollectionOrder) = changedSettings(
-            UiSettings(), null, d.SWAP_CONFIRM_BACK, d.INTERFACE_SOUNDS, d.SOUND_VOLUME,
-            d.MUSIC_VOLUME, d.SPOTLIGHT_ORDER, BatterySaver.WHEN_LOW, RefreshPolicy.DYNAMIC, d.HOME_MODE,
-            collectionOrder = order,
-        )
-        assertFalse(SettingsKeys.COLLECTION_ORDER in changed(CollectionOrder.NAME))
-        assertTrue(SettingsKeys.COLLECTION_ORDER in changed(CollectionOrder.MOST_PLAYED))
-    }
 
     @Test
     fun theSettingsSitWhereExpected() {
-        // shared by Library, Shelf and Art Book: in Home Screen's own section (user, 2026-12-07)
-        assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTION_ORDER))
-        assertEquals("Home", settingsSectionOf(SettingsKeys.COLLECTION_ORDER))
         assertEquals(SettingsGroup.START_UP, settingsGroupOf(SettingsKeys.COLLECTIONS))
         assertEquals("Games shown", settingsSectionOf(SettingsKeys.COLLECTIONS))
     }

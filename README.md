@@ -8,8 +8,7 @@
 
 <p align="center">
   <b>A calm, console-style home launcher for Android devices</b>, made for the controller.<br>
-  <a href="https://github.com/mattxslv/Selene">Selene</a> on Android: your GameNative, DroidDeck, Moonlight, emulator and Android games in one library,<br>
-  with four home layouts to choose from: Spotlight, Library, Shelf and Art Book.
+  <a href="https://github.com/mattxslv/Selene">Selene</a> on Android: your GameNative, DroidDeck, Moonlight, emulator and Android games in one library.
 </p>
 
 <p align="center">
@@ -20,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/layouts.gif" alt="Lumen's four home layouts: Spotlight, Library, Shelf and Art Book" width="100%">
+  <img src="docs/readme/spotlight.gif" alt="Lumen's Spotlight home" width="100%">
 </p>
 
 ## Install
@@ -51,7 +50,6 @@ row, a recovery screen opens instead. No account, no telemetry: [PRIVACY.md](PRI
     <td width="50%"><img src="docs/readme/spotlight.gif" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> One row: your cards, then your games</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/readme/collection.gif" alt="Shelf"><p align="center"><sub><b>Shelf</b> The whole library on one row, filtered with L2 / R2</sub></p></td>
     <td width="50%"><img src="docs/readme/sources.gif" alt="Sources"><p align="center"><sub><b>Sources</b> L1 / R1: Android, GameNative, DroidDeck, Moonlight, emulators</sub></p></td>
   </tr>
   <tr>
@@ -66,16 +64,11 @@ row, a recovery screen opens instead. No account, no telemetry: [PRIVACY.md](PRI
 
 ## Screens
 
-Four home layouts, picked in Settings → Home Screen → Layout (with a full-screen preview of each):
+Spotlight shows your cards and games on one row:
 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/spotlight.png" alt="Spotlight"><p align="center"><sub><b>Spotlight</b> Your cards and games on one row, with wide grid artwork you can choose when available</sub></p></td>
-    <td width="50%"><img src="docs/screenshots/library.png" alt="Library"><p align="center"><sub><b>Library</b> A PS5-style grid with the focused game's logo, figures and achievements</sub></p></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/shelf.png" alt="Shelf"><p align="center"><sub><b>Shelf</b> Selene's Collection: the game's art, logo and figures over a row of covers</sub></p></td>
-    <td width="50%"><img src="docs/screenshots/artbook.png" alt="Art Book"><p align="center"><sub><b>Art Book</b> Slanted pixel-art panels for every source, console and collection</sub></p></td>
   </tr>
 </table>
 
@@ -128,12 +121,6 @@ PServer connection is adapted from [ClusterTune](https://github.com/AurelioB/Clu
 (Apache-2.0) and the Shizuku API. Lumen is not affiliated with or endorsed by AYN, Valve/Steam, Sony, SQUARE ENIX,
 Microsoft, Epic Games or GOG. All trademarks and game art belong to their owners.
 
-The Art Book layout recreates [Art Book Next](https://github.com/anthonycaccese/art-book-next-es-de) by Anthony
-Caccese and ships its system artwork and logos (most logos modified from Dan Patrick's redrawn console logos; some
-artwork by theUnBurn) under [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/), not MIT: see
-[app/src/main/assets/artbook/LICENSE.txt](app/src/main/assets/artbook/LICENSE.txt).
-
 ## License
 
-The code is [MIT](LICENSE). Copyright (c) 2026 Matthew Silva. The Art Book artwork and logos in
-`app/src/main/assets/artbook/` are CC BY-NC-SA 2.0 (see Credits).
+The code is [MIT](LICENSE). Copyright (c) 2026 Matthew Silva.

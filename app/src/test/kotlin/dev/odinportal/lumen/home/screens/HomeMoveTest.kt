@@ -73,18 +73,17 @@ class HomeMoveTest {
     fun pinnedGamesLeadSpotlightInLastPlayedOrderOnly() {
         val games = (1..5).map { i -> GameView(fakeGame(i).copy(lastPlayedAtMillis = 1_000L * i, isFavourite = i == 2), null) }
         fun ids(list: List<GameView>) = list.map { it.id }
-        assertEquals("favourite first, then last played", listOf("g2", "g5", "g4", "g3", "g1"), ids(homeOrder(games, HomeMode.SPOTLIGHT)))
+        assertEquals("favourite first, then last played", listOf("g2", "g5", "g4", "g3", "g1"), ids(homeOrder(games)))
         assertEquals(
             "pins first in their order, then the rest as before",
             listOf("g1", "g3", "g2", "g5", "g4"),
-            ids(homeOrder(games, HomeMode.SPOTLIGHT, pins = listOf("g1", "gone", "g3"))),
+            ids(homeOrder(games, pins = listOf("g1", "gone", "g3"))),
         )
         assertEquals(
             "a chosen order is the player's own: no pins",
-            ids(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME)),
-            ids(homeOrder(games, HomeMode.SPOTLIGHT, SpotlightOrder.NAME, pins = listOf("g1"))),
+            ids(homeOrder(games, SpotlightOrder.NAME)),
+            ids(homeOrder(games, SpotlightOrder.NAME, pins = listOf("g1"))),
         )
-        assertEquals("Collection keeps its sort", ids(homeOrder(games, HomeMode.SHELF)), ids(homeOrder(games, HomeMode.SHELF, pins = listOf("g5"))))
     }
 
     @Test

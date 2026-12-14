@@ -187,16 +187,6 @@ class ProfileMenuTest {
     }
 
     @Test
-    fun upFromACoverInTheShelfStaysToo() {
-        start(mode = HomeMode.SHELF)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        val cover = focused()
-        assertTrue("on a cover: $cover", cover?.startsWith("cover:") == true)
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(cover, focused())
-    }
-
-    @Test
     fun upFromTheButtonsBelowStillGoesBackToTheRow() {
         start()
         press(KeyEvent.KEYCODE_DPAD_DOWN)

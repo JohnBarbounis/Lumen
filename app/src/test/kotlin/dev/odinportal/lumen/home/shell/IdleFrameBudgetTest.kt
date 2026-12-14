@@ -65,13 +65,6 @@ class IdleFrameBudgetTest {
      * Every layout's preview already kept: a home without one draws the missing layout out of sight once it is still
      * (Settings > Layout, user 2026-12-07), a one-time job that isn't the idle home this measures.
      */
-    @Before
-    fun keepLayoutPreviews() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        for (mode in HomeMode.entries) {
-            dev.odinportal.lumen.home.ui.LayoutSnapshots.file(context, mode).apply { parentFile?.mkdirs() }.writeBytes(byteArrayOf(0))
-        }
-    }
 
     @After
     fun tearDown() {
@@ -158,11 +151,6 @@ class IdleFrameBudgetTest {
         assertCalmCostsNothing("Spotlight card")
     }
 
-    @Test
-    fun aCalmCollectionDrawsNothing() {
-        startShell(HomeMode.SHELF)
-        assertCalmCostsNothing("Collection")
-    }
 
     /** The Store card's messages take turns every 7 s while it's focused; once calm they hold still. */
     @Test

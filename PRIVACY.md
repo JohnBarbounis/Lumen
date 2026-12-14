@@ -43,8 +43,8 @@ and Downloads.
   when the optional accessibility service is enabled. Notices are not delivered while Discord is disconnected during sleep.
   Lumen does not save message history or create system notifications for Discord messages.
 - **Usage access** (play time and recently played): read on the device, never uploaded.
-- **Layout previews**: a screenshot of each home layout, taken by Lumen itself for Settings > Home Screen > Layout, kept
-  in Lumen's own app storage and never shared or uploaded. Retake there replaces one; uninstalling removes them.
+- **Previous layout previews**: older versions may have saved home layout screenshots in Lumen's app storage. They are
+  no longer used or created, were never uploaded, and are removed if you uninstall Lumen or clear its app data.
 - **Captures** (your screenshots and clips): read from your photos and videos when you allow it, never uploaded.
 - **Pictures chosen for a game** are copied into Lumen's own storage, cut to size, and kept when the art cache is
   cleared. Choosing artwork from SteamGridDB asks SteamGridDB (or Lumen's artwork server) for that game's pictures. Emulator apps you add (Settings > Games > Custom emulators) are kept

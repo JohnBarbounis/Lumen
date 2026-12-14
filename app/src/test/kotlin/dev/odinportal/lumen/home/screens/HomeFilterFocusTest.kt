@@ -46,8 +46,6 @@ class HomeFilterFocusTest(private val mode: HomeMode, private val motion: Boolea
         fun cases() = listOf(
             arrayOf<Any>(HomeMode.SPOTLIGHT, true),
             arrayOf<Any>(HomeMode.SPOTLIGHT, false),
-            arrayOf<Any>(HomeMode.SHELF, true),
-            arrayOf<Any>(HomeMode.SHELF, false),
         )
     }
 
@@ -76,7 +74,7 @@ class HomeFilterFocusTest(private val mode: HomeMode, private val motion: Boolea
         )
     }
 
-    private fun key(id: Int) = if (mode == HomeMode.SPOTLIGHT) HomeKeys.tile("g$id") else HomeKeys.cover("g$id")
+    private fun key(id: Int) = HomeKeys.tile("g$id")
 
     /** The first game of All with no filter: favourites lead Spotlight's row, Collection is alphabetical. */
     private val firstOfAll = if (mode == HomeMode.SPOTLIGHT) 10 else 1
@@ -108,17 +106,6 @@ class HomeFilterFocusTest(private val mode: HomeMode, private val motion: Boolea
             router.onKeyUp(keyCode)
         }
         if (idle) compose.waitForIdle()
-    }
-
-    /** Flips Spotlight and the Shelf in Settings > Home Screen > Layout and comes back with B (View opens Search now). */
-    private fun flipLayout(idle: Boolean = true) {
-        compose.runOnUiThread {
-            controller.navigate(Destination.Settings)
-            val now = shell.preferences.homeMode.value
-            controller.setHomeMode(if (now == HomeMode.SPOTLIGHT) HomeMode.SHELF else HomeMode.SPOTLIGHT)
-        }
-        if (idle) compose.waitForIdle()
-        press(KeyEvent.KEYCODE_BUTTON_B, idle)
     }
 
     private fun focused(): String? = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
@@ -254,51 +241,10 @@ class HomeFilterFocusTest(private val mode: HomeMode, private val motion: Boolea
         assertFocused(key(22), "Right")
     }
 
-    @Test
-    fun switchingModeRightAfterAFilterChangeKeepsTheNewRowsGame() {
-        walkTo(18)
-        press(KeyEvent.KEYCODE_BUTTON_L2) // Recently played, g28 first
-        flipLayout()
-        val other = if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g28") else HomeKeys.tile("g28")
-        assertFocused(other, "the other mode opens on the same game")
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertFocused(if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g27") else HomeKeys.tile("g27"), "Right")
-    }
 
-    @Test
-    fun switchingModeFasterThanTheFilterLands() {
-        walkTo(18)
-        press(KeyEvent.KEYCODE_BUTTON_L2, idle = false)
-        flipLayout(idle = false)
-        compose.waitForIdle()
-        val other = if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g28") else HomeKeys.tile("g28")
-        assertFocused(other, "the other mode opens on the new row's first game")
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertFocused(if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g27") else HomeKeys.tile("g27"), "Right")
-    }
 
-    private fun otherKey(id: Int) = if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g$id") else HomeKeys.tile("g$id")
 
-    @Test
-    fun switchingModeOnAGameFarAlongTheRowKeepsIt() {
-        walkTo(25)
-        flipLayout()
-        assertFocused(otherKey(25), "the other mode opens on the same game, scrolled to it")
-        flipLayout()
-        assertFocused(key(25), "and back")
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertFocused(key(26), "Right")
-    }
 
-    @Test
-    fun switchingModeFromTheTabsKeepsTheTab() {
-        walkTo(25)
-        compose.onNodeWithTag(HomeKeys.tab(SourceTab.ALL), useUnmergedTree = true).performClick()
-        compose.waitForIdle()
-        assertEquals("on the tab", HomeKeys.tab(SourceTab.ALL), focused())
-        flipLayout()
-        assertEquals("back on the same tab", HomeKeys.tab(SourceTab.ALL), focused())
-    }
 
     @Test
     fun backFromDetailsRestoresAGameFarAlongTheRow() {

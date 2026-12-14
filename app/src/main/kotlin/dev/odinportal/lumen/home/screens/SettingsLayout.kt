@@ -12,8 +12,7 @@ enum class SettingsGroup(val label: String, val icon: LumenIcon) {
     // Home first, then layouts, games, accounts, alerts and sound, then the system; Search and Recently Changed gather
     // the rest at the foot.
     START_UP("Home Screen", LumenIcon.HOME),
-    // each home layout's own settings, out of Home Screen, which they made long (user, 2026-12-10)
-    LAYOUTS("Layouts", LumenIcon.APPS),
+    LAYOUTS("Spotlight", LumenIcon.APPS),
     GAMES("Games and Emulators", LumenIcon.EMULATION),
     STORE("Store", LumenIcon.STORE),
     ACCOUNTS("Users and Accounts", LumenIcon.ACCOUNT),
@@ -52,7 +51,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
     SettingsGroup.START_UP to listOf(
         SettingsSection(
             "Home",
-            listOf("use_as_home", "home_view", SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.TAB_ORDER, SettingsKeys.COLLECTION_ORDER),
+            listOf("use_as_home", SettingsKeys.HOME_START_TAB, SettingsKeys.HOME_START_FILTER, SettingsKeys.TAB_ORDER),
         ),
         // what the home shows and what the top bar holds live here, where they're looked for (user, 2026-12-10: "I expect a
         // setting in Home Screen but it's not there")
@@ -67,7 +66,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection("Start-up", listOf(SettingsKeys.START_UP_ANIMATION, SettingsKeys.START_UP_SOUND)),
     ),
     SettingsGroup.LAYOUTS to listOf(
-        // a section per layout (user, 2026-12-07)
         SettingsSection(
             "Spotlight",
             listOf(
@@ -77,15 +75,6 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
             ),
         ),
         SettingsSection("Spotlight cards", SpotlightSettingsKeys.CARDS + SpotlightSettingsKeys.CARD_PICTURES),
-        SettingsSection("Library", listOf(GridSettingsKeys.TILE_SIZE, GridSettingsKeys.NAMES, GridSettingsKeys.DIM)),
-        SettingsSection(
-            "Shelf",
-            listOf(LibrarySettingsKeys.LOGOS, LibrarySettingsKeys.STATS, LibrarySettingsKeys.GENRES, LibrarySettingsKeys.ACHIEVEMENTS),
-        ),
-        SettingsSection(
-            "Art Book",
-            listOf(ArtBookSettingsKeys.LOGOS, ArtBookSettingsKeys.SPEED, ArtBookSettingsKeys.SOURCES, ArtBookSettingsKeys.SYSTEMS),
-        ),
     ),
     SettingsGroup.GAMES to listOf(
         SettingsSection("Game sources", listOf(SettingsKeys.GAME_SOURCES)),

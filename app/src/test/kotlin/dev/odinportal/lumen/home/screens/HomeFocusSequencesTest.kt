@@ -37,7 +37,7 @@ class HomeFocusSequencesTest(private val mode: HomeMode) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun cases() = listOf(arrayOf<Any>(HomeMode.SPOTLIGHT), arrayOf<Any>(HomeMode.SHELF))
+        fun cases() = listOf(arrayOf<Any>(HomeMode.SPOTLIGHT))
     }
 
     @get:Rule
@@ -81,17 +81,6 @@ class HomeFocusSequencesTest(private val mode: HomeMode) {
         compose.mainClock.advanceTimeBy(48)
     }
 
-    /** Flips Spotlight and the Shelf in Settings > Home Screen > Layout and comes straight back, without waiting for the fade. */
-    private fun quickFlipLayout() {
-        compose.runOnUiThread {
-            controller.navigate(Destination.Settings)
-            val now = shell.preferences.homeMode.value
-            controller.setHomeMode(if (now == HomeMode.SPOTLIGHT) HomeMode.SHELF else HomeMode.SPOTLIGHT)
-        }
-        compose.mainClock.advanceTimeBy(48)
-        quick(KeyEvent.KEYCODE_BUTTON_B)
-    }
-
     private fun open(destination: Destination) {
         compose.runOnUiThread { controller.onAction(if (destination == Destination.Search) InputAction.OPTIONS else InputAction.SETTINGS, false) }
         compose.waitForIdle()
@@ -100,7 +89,7 @@ class HomeFocusSequencesTest(private val mode: HomeMode) {
     private fun focused(): String? = compose.onAllNodes(isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
         .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.TestTag) }
 
-    private fun key(id: Int) = if (mode == HomeMode.SPOTLIGHT) HomeKeys.tile("g$id") else HomeKeys.cover("g$id")
+    private fun key(id: Int) = HomeKeys.tile("g$id")
 
     private fun walkTo(id: Int) {
         repeat(30) {
@@ -161,16 +150,6 @@ class HomeFocusSequencesTest(private val mode: HomeMode) {
         assertEquals(key(12), focused())
     }
 
-    @Test
-    fun aModeSwitchFasterThanItsFadeKeepsTheGame() {
-        walkTo(12)
-        repeat(3) { quickFlipLayout() }
-        compose.waitForIdle()
-        val other = if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g12") else HomeKeys.tile("g12")
-        assertEquals(other, focused())
-        press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(if (mode == HomeMode.SPOTLIGHT) HomeKeys.cover("g13") else HomeKeys.tile("g13"), focused())
-    }
 
     @Test
     fun aMoveHeldForTheNewRowNeverReachesAMenuOpenedMeanwhile() {

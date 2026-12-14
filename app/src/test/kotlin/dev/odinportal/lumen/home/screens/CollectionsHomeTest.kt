@@ -56,10 +56,11 @@ class CollectionsHomeTest {
         )
     }
 
-    private fun start(mode: HomeMode = HomeMode.SHELF, setUp: (ShellController) -> Unit = {}) {
+    private fun start(mode: HomeMode = HomeMode.SPOTLIGHT, setUp: (ShellController) -> Unit = {}) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         shell = FakeShell(games = games, scope = scope)
         shell.preferences.setHomeMode(mode)
+        shell.preferences.setSpotlightOrder(dev.odinportal.lumen.home.shell.SpotlightOrder.NAME)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         setUp(controller)
         router = InputRouter(scope, swapConfirmBack = { false })
@@ -85,24 +86,11 @@ class CollectionsHomeTest {
         }
     }
 
-    private fun focusedCover(): Int? =
-        (1..6).firstOrNull { runCatching { compose.onNodeWithTag(HomeKeys.cover("g$it"), useUnmergedTree = true).assertIsFocused() }.isSuccess }
+    private fun focusedTile(): Int? =
+        (1..6).firstOrNull { runCatching { compose.onNodeWithTag(HomeKeys.tile("g$it"), useUnmergedTree = true).assertIsFocused() }.isSuccess }
 
     // ---- Sort ----
 
-    @Test
-    fun aNewOrderKeepsTheFocusedGameAndTheRowFollows() {
-        start()
-        assertEquals("Name first", 1, focusedCover())
-        // (the Library's sort button sets it; the quick menu has no Sort any more)
-        compose.runOnUiThread { shell.preferences.setCollectionOrder(CollectionOrder.RECENTLY_ADDED) }
-        compose.waitForIdle()
-        // the focused game keeps the focus; the row is in the new order around it
-        assertEquals(1, focusedCover())
-        fun x(i: Int) = compose.onNodeWithTag(HomeKeys.cover("g$i"), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
-        assertTrue("Recently added: Game 2 first", x(2) < x(1))
-        assertTrue(x(1) < x(3))
-    }
 
     @Test
     fun theMenuHasNoSortInAnyLayout() {
@@ -113,11 +101,6 @@ class CollectionsHomeTest {
         }
     }
 
-    @Test
-    fun theStoredOrderIsUsedWhenTheHomeOpens() {
-        start { it.deps.preferences.setCollectionOrder(CollectionOrder.MOST_PLAYED) }
-        assertEquals(6, focusedCover())
-    }
 
     // ---- collections in the filter strip ----
 
@@ -150,37 +133,37 @@ class CollectionsHomeTest {
 
         // All games -> Favourites -> Not played yet -> Couch co-op: only its games, in the view's order
         press(KeyEvent.KEYCODE_BUTTON_R2, 2)
-        compose.waitUntil(3_000) { focusedCover() == 3 }
-        compose.onNodeWithTag(HomeKeys.cover("g4"), useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag(HomeKeys.cover("g1"), useUnmergedTree = true).assertDoesNotExist()
+        compose.waitUntil(3_000) { focusedTile() == 3 }
+        compose.onNodeWithTag(HomeKeys.tile("g4"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(HomeKeys.tile("g1"), useUnmergedTree = true).assertDoesNotExist()
 
         // the empty one is still a stop, and says so
         press(KeyEvent.KEYCODE_BUTTON_R2)
         compose.onNodeWithText("Nothing in Empty yet").assertExists()
         // and the strip goes round to the start (Installed: every game)
         press(KeyEvent.KEYCODE_BUTTON_R2)
-        compose.waitUntil(3_000) { focusedCover() == 1 }
+        compose.waitUntil(3_000) { focusedTile() == 1 }
     }
 
     @Test
     fun aCollectionRemovedWhileItIsTheFilterLeavesAllGames() {
         start { it.collections.create("Couch co-op", firstGame = "g4") }
         press(KeyEvent.KEYCODE_BUTTON_R2, 3)
-        compose.waitUntil(3_000) { focusedCover() == 4 }
+        compose.waitUntil(3_000) { focusedTile() == 4 }
         compose.runOnUiThread { controller.collections.delete(controller.collections.all.value.single().id) }
         compose.waitForIdle()
-        compose.onNodeWithTag(HomeKeys.cover("g1"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(HomeKeys.tile("g1"), useUnmergedTree = true).assertExists()
     }
 
     @Test
     fun aGameAddedToTheCollectionShownJoinsItsRow() {
         start { it.collections.create("Couch co-op", firstGame = "g4") }
         press(KeyEvent.KEYCODE_BUTTON_R2, 3)
-        compose.waitUntil(3_000) { focusedCover() == 4 }
-        compose.onNodeWithTag(HomeKeys.cover("g2"), useUnmergedTree = true).assertDoesNotExist()
+        compose.waitUntil(3_000) { focusedTile() == 4 }
+        compose.onNodeWithTag(HomeKeys.tile("g2"), useUnmergedTree = true).assertDoesNotExist()
         compose.runOnUiThread { controller.collections.setMember(controller.collections.all.value.single().id, "g2", true) }
         compose.waitForIdle()
-        compose.onNodeWithTag(HomeKeys.cover("g2"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(HomeKeys.tile("g2"), useUnmergedTree = true).assertExists()
     }
 
     @Test

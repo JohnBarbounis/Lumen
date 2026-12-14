@@ -90,8 +90,6 @@ class ControlCenter(
     private val controller: ShellController,
     /** Opens the signed-in profile's menu (Profile, Trophies, Switch user, Log out); the profile item does with one. */
     private val openProfileMenu: (() -> Unit)? = null,
-    /** Switches the home to a layout keeping its game in focus; without one, the layout is just set. */
-    private val switchLayout: ((dev.odinportal.lumen.home.shell.HomeMode) -> Unit)? = null,
 ) {
     var open by mutableStateOf(false)
         private set
@@ -105,12 +103,6 @@ class ControlCenter(
         private set
     var openedAt by mutableIntStateOf(0)
         private set
-
-    /** The order Sort set while the menu is up (its second line shows it at once); null reads the stored one. */
-    private var sortedTo by mutableStateOf<dev.odinportal.lumen.home.shell.CollectionOrder?>(null)
-
-    /** The layout Layout set while the menu is up; null reads the stored one. */
-    private var layoutTo by mutableStateOf<dev.odinportal.lumen.home.shell.HomeMode?>(null)
 
     fun items(): List<MenuItem> = buildList {
         val kids = controller.profiles.activeKids != null
@@ -128,10 +120,6 @@ class ControlCenter(
             close()
             controller.navigate(Destination.AchievementsHub)
         })
-        val prefs = controller.deps.preferences
-        // the home's layout is chosen in Settings > Home Screen > Layout only (user, 2026-12-07: not in the menu)
-        val layout = layoutTo ?: prefs.homeMode.value
-        // (sorting lives with the layouts themselves: the Library's sort button, Settings; not in this menu, user 2026-12-07)
         // no Power item (user, 2026-12-05): the device's own power button sleeps it
     }
 
@@ -153,8 +141,6 @@ class ControlCenter(
         index = openIndex(items)
         card = null
         status = ""
-        sortedTo = null
-        layoutTo = null
         open = true
         openedAt++
         controller.sounds.play(UiSound.OPEN_PANEL)

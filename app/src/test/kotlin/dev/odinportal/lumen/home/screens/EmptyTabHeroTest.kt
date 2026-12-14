@@ -63,7 +63,7 @@ class EmptyTabHeroTest {
 
     private fun start(installed: Set<GameSource>) {
         shell = FakeShell(games = listOf(fakeGame(1)), scope = scope, sourceApps = FakeSourceApps(installed), pcHosts = hosts)
-        shell.preferences.setHomeMode(HomeMode.SHELF)
+        shell.preferences.setHomeMode(HomeMode.SPOTLIGHT)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         router = InputRouter(scope, swapConfirmBack = { false }).also { it.sink = controller }
         compose.setContent { LumenShell(controller, systemReducedMotion = true) }
