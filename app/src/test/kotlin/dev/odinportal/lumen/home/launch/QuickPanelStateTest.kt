@@ -1790,7 +1790,7 @@ class QuickPanelStateTest {
 class BrightnessCurveTest {
     @Test
     fun theDevicesStoredValueReadsAsTheSlidersPercent() {
-        // screen_brightness=82 on the device [VERIFIED 2026-12-03]: about four fifths along Android's slider
+        // The standard Android gamma curve maps 82 to about four fifths along the slider.
         assertEquals(79, BrightnessCurve.percentOf(82))
         assertEquals(0, BrightnessCurve.percentOf(1))
         assertEquals(100, BrightnessCurve.percentOf(255))

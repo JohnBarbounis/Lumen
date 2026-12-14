@@ -1296,12 +1296,28 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
 
     private fun launchBehindCover(game: GameEntry, view: GameView, resume: Boolean, covers: Boolean) {
         if (covers) {
-            deps.launchCover.show(view, launch = { startGame(game, resume).also { started -> chimeWhenStopped = !started } }) {
-                sounds.play(UiSound.GAME_READY)
-                deps.gameNativeDetection.launched(game)
-                // the game is on screen: a look now tells a hosted game's processes from its runner's library later
-                deps.scope.launch { if (runningGameId == game.id) privilegedLook(game.packageName) }
-            }
+            deps.launchCover.show(
+                view,
+                launch = { startGame(game, resume).also { started -> chimeWhenStopped = !started } },
+                onCancel = { started ->
+                    holdMusicForLaunch = false
+                    if (started && runningGameId == game.id && runningPackage == game.packageName) {
+                        if (deps.closer.canClose()) {
+                            closeGame(game, game.packageName)
+                        } else {
+                            showNotice(game.title, "Close it from Recents", art = view.tileArt)
+                        }
+                    } else if (!started) {
+                        applyMetadataPause()
+                    }
+                },
+                onShowing = {
+                    sounds.play(UiSound.GAME_READY)
+                    deps.gameNativeDetection.launched(game)
+                    // the game is on screen: a look now tells a hosted game's processes from its runner's library later
+                    deps.scope.launch { if (runningGameId == game.id) privilegedLook(game.packageName) }
+                },
+            )
             return
         }
         chimeWhenStopped = true

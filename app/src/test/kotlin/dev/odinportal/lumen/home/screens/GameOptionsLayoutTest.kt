@@ -111,7 +111,7 @@ class GameOptionsLayoutTest {
     @Test
     fun nineRowsUseTheHeightAndNoneIsCutUnderTheTitle() {
         start()
-        assertEquals(12, rows().size)
+        assertEquals(10, rows().size)
         // the list takes the room down to the hint bar, not just Selene's 680: on the device its rows fit in it
         val perSu = compose.onRoot().fetchSemanticsNode().size.height / 1080f
         val list = compose.onNodeWithTag(GAME_OPTIONS_LIST_TAG, useUnmergedTree = true).fetchSemanticsNode()

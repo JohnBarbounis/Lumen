@@ -14,6 +14,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import dev.odinportal.lumen.privileged.DeviceChoice
@@ -39,13 +40,16 @@ class AndroidQuickControls(
     private val audio = context.getSystemService(AudioManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val resolver get() = context.contentResolver
+    // This model's SystemUI slider uses a linear scale instead of Android's usual gamma curve.
+    private val linearBrightness = Build.MANUFACTURER.equals("ayn", ignoreCase = true) &&
+        Build.MODEL.equals("Odin3 Portal", ignoreCase = true)
 
     override fun brightnessPercent(): Int? {
         val mode = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
         // automatic brightness moves the value itself: a slider here would not hold
         if (mode != Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) return null
         val setting = runCatching { Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrNull() ?: return null
-        return BrightnessCurve.percentOf(setting)
+        return if (linearBrightness) BrightnessCurve.linearPercentOf(setting) else BrightnessCurve.percentOf(setting)
     }
 
     override fun canSetBrightness(): Boolean = canWrite()
@@ -82,7 +86,8 @@ class AndroidQuickControls(
 
     override fun setBrightnessPercent(percent: Int) {
         if (!canSetBrightness()) return
-        runCatching { Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, BrightnessCurve.settingOf(percent)) }
+        val setting = if (linearBrightness) BrightnessCurve.linearSettingOf(percent) else BrightnessCurve.settingOf(percent)
+        runCatching { Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, setting) }
     }
 
     override fun openBrightnessAccess(): Boolean {

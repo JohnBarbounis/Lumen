@@ -5,11 +5,13 @@ import dev.odinportal.lumen.core.diagnostics.LumenLog
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -18,13 +20,21 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -39,9 +49,14 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.shell.LaunchCoverPort
+import dev.odinportal.lumen.home.shell.LocalInputDispatch
 import dev.odinportal.lumen.home.shell.ServiceTurnOn
+import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.theme.LumenTheme
+import dev.odinportal.lumen.home.theme.LumenSpacing
+import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.GameView
+import dev.odinportal.lumen.home.ui.HintItem
 import dev.odinportal.lumen.privileged.AccessibilityEnableResult
 import dev.odinportal.lumen.privileged.PrivilegedGateway
 import dev.odinportal.lumen.privileged.PrivilegedState
@@ -51,14 +66,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 
 /**
  * Selene's launch cover on Android, in the accessibility overlay of Lumen's loading-screen service: it fades in over
  * Lumen, the game starts behind it, and when [GameScreenWatch] sees the game itself on screen (not its black loading
  * screen) the cover fades smoothly into it. An accessibility overlay is drawn over everything and, unlike an app overlay,
  * hides nothing from the service watching beneath it. It never takes focus, so the game keeps its own system-bar and
- * input state. Like Selene it gives up after [GIVE_UP_MS] (a dialog may be waiting for the player), B reveals what's
- * behind only when held (a press does nothing, as on a console), and it goes at once when Lumen comes back. Main thread only.
+ * input state. It gives up after [GIVE_UP_MS] if a dialog is waiting behind it. Back cancels the launch.
  */
 class OverlayLaunchCover(
     private val context: Context,
@@ -128,7 +143,7 @@ class OverlayLaunchCover(
         return ServiceTurnOn.ON
     }
 
-    override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+    override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
         dismissNow()
         val service = GameScreenService.service()
         if (service == null) {
@@ -159,27 +174,28 @@ class OverlayLaunchCover(
                             reducedMotion = settings.reducedMotion,
                             onBlack = {},
                         )
+                        LaunchCancelHint(
+                            swapped = swapConfirmBack(),
+                            onCancel = { cancelLaunch(onCancel) },
+                            modifier = Modifier.align(Alignment.BottomEnd).onGloballyPositioned { coordinates ->
+                                val position = coordinates.positionOnScreen()
+                                if (position.isSpecified) {
+                                    val bounds = Rect(
+                                        position.x.roundToInt(), position.y.roundToInt(),
+                                        (position.x + coordinates.size.width).roundToInt(),
+                                        (position.y + coordinates.size.height).roundToInt(),
+                                    )
+                                    main.post { shown?.takeIf { it.state === state && !state.melting }?.cancelTouch?.show(bounds) }
+                                }
+                            },
+                        )
                     }
                 }
             }
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            // Neither focusable nor touchable: the game behind keeps focus (its immersive mode, its keys) and touches.
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "LumenLaunchCover"
-        }
-        windowManager.addView(view, params)
-        val current = Shown(view, windowManager, owner, state)
+        windowManager.addView(view, launchCoverWindowParams())
+        val cancelTouch = CoverCancelTouchTarget(service, windowManager) { cancelLaunch(onCancel) }
+        val current = Shown(view, windowManager, owner, state, onCancel, cancelTouch)
         GameScreenService.keyHandler = { event -> onKey(event.keyCode, event) }
         shown = current
         main.postDelayed({
@@ -188,6 +204,7 @@ class OverlayLaunchCover(
                 dismissNow()
                 return@postDelayed
             }
+            current.started = true
             current.watchScreen(game, onShowing)
             main.postDelayed({ if (shown === current) reveal("the game did not show within ${GIVE_UP_MS / 1000} s") }, GIVE_UP_MS)
         }, LaunchCoverTiming.FADE_IN_MS.toLong())
@@ -199,11 +216,20 @@ class OverlayLaunchCover(
 
     override fun covering(): Boolean = shown?.state?.melting == false
 
+    private fun cancelLaunch(onCancel: (Boolean) -> Unit) {
+        val current = shown ?: return
+        if (current.state.melting) return
+        val started = current.started
+        remove()
+        onCancel(started)
+    }
+
     private fun reveal(why: String) {
         val current = shown ?: return
         if (current.state.melting) return
         Log.i(TAG, "launch cover: reveal ($why)")
         current.stopWatching()
+        current.cancelTouch.remove()
         GameScreenService.keyHandler = null
         current.state.melting = true
     }
@@ -212,9 +238,8 @@ class OverlayLaunchCover(
         val current = shown ?: return false
         if (current.state.melting) return false
         if (CoverVolume.passesToSystem(keyCode)) return false
-        // a press of B does nothing, as on a console; holding it lifts the cover (a dialog may be waiting behind it)
-        if (CoverBackHold.isBack(keyCode, swapConfirmBack())) {
-            current.backHold.onKey(event.action, event.repeatCount) { if (shown === current) reveal("B held") }
+        current.cancelInput.onKey(keyCode, event.action, event.repeatCount, swapConfirmBack(), event.isCanceled) {
+            cancelLaunch(current.onCancel)
         }
         return true
     }
@@ -223,6 +248,7 @@ class OverlayLaunchCover(
         val current = shown ?: return
         shown = null
         current.stopWatching()
+        current.cancelTouch.remove()
         current.owner.destroy()
         GameScreenService.keyHandler = null
         runCatching { current.windowManager.removeView(current.view) }
@@ -233,9 +259,17 @@ class OverlayLaunchCover(
         var melting by mutableStateOf(false)
     }
 
-    private inner class Shown(val view: View, val windowManager: WindowManager, val owner: OverlayOwner, val state: CoverState) {
+    private inner class Shown(
+        val view: View,
+        val windowManager: WindowManager,
+        val owner: OverlayOwner,
+        val state: CoverState,
+        val onCancel: (Boolean) -> Unit,
+        val cancelTouch: CoverCancelTouchTarget,
+    ) {
         private var screenWatch: GameScreenWatch? = null
-        val backHold = CoverBackHold(schedule = { r -> main.postDelayed(r, CoverBackHold.HOLD_MS) }, cancel = { r -> main.removeCallbacks(r) })
+        val cancelInput = CoverCancelInput()
+        var started = false
 
         fun watchScreen(game: GameView, onShowing: () -> Unit) {
             screenWatch = GameScreenWatch.start(
@@ -255,7 +289,6 @@ class OverlayLaunchCover(
         }
 
         fun stopWatching() {
-            backHold.cancel()
             screenWatch?.stop()
             screenWatch = null
         }
@@ -274,6 +307,73 @@ class OverlayLaunchCover(
         private const val REVEAL_MS = 900
 
         val SineInOut = Easing { -(cos(PI.toFloat() * it) - 1f) / 2f }
+    }
+}
+
+internal fun launchCoverWindowParams() = WindowManager.LayoutParams(
+    WindowManager.LayoutParams.MATCH_PARENT,
+    WindowManager.LayoutParams.MATCH_PARENT,
+    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+    PixelFormat.TRANSLUCENT,
+).apply {
+    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    title = "LumenLaunchCover"
+}
+
+/** A small touchable window over the hint keeps the rest of the cover transparent to touch. */
+internal class CoverCancelTouchTarget(context: Context, private val manager: WindowManager, onCancel: () -> Unit) {
+    internal val view = View(context).apply {
+        contentDescription = "Cancel"
+        setOnClickListener { onCancel() }
+    }
+    private var attached = false
+    private var bounds: Rect? = null
+
+    fun show(rect: Rect) {
+        if (rect.width() <= 0 || rect.height() <= 0 || bounds == rect) return
+        val params = WindowManager.LayoutParams(
+            rect.width(), rect.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = rect.left
+            y = rect.top
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            title = "LumenLaunchCancel"
+        }
+        runCatching {
+            if (attached) manager.updateViewLayout(view, params) else manager.addView(view, params)
+        }.onSuccess {
+            attached = true
+            bounds = Rect(rect)
+        }.onFailure { LumenLog.w("LumenLaunch", "cancel touch target: add or resize failed", error = it) }
+    }
+
+    fun remove() {
+        if (!attached) return
+        attached = false
+        bounds = null
+        runCatching { manager.removeView(view) }
+            .onFailure { LumenLog.w("LumenLaunch", "cancel touch target: remove failed", error = it) }
+    }
+}
+
+@Composable
+internal fun LaunchCancelHint(swapped: Boolean, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.padding(end = LumenSpacing.CHROME_MARGIN.su).height(LumenSpacing.HINT_BAR_FULL.su),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        CompositionLocalProvider(LocalInputDispatch provides { action -> if (action == InputAction.BACK) onCancel() }) {
+            HintItem(InputAction.BACK, "Cancel", swapped)
+        }
     }
 }
 

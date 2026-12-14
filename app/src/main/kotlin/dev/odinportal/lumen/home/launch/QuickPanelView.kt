@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
@@ -206,13 +207,14 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
     val scroll = scrolls.getOrPut(state.tab) { androidx.compose.foundation.ScrollState(0) }
     // the first row brings back the page's top too (Now playing, the battery, the figures above it), not just itself:
     // scrolled down and back up, the game's card stayed out of sight (user, 2026-12-10)
-    val atFirst = !state.railFocused && state.focused != null && state.focused == state.rows.flatten().firstOrNull()
+    val atFirst = state.tab != QuickTab.DISCORD && !state.railFocused && state.focused != null && state.focused == state.rows.flatten().firstOrNull()
     LaunchedEffect(atFirst, state.tab) {
         if (!atFirst) return@LaunchedEffect
         withFrameNanos { }
         scroll.animateScrollTo(0)
     }
-    Box(Modifier.fillMaxWidth().testTag(SCROLL_TAG).verticalScroll(scroll)) {
+    var viewportTop by remember { mutableStateOf(0f) }
+    Box(Modifier.fillMaxWidth().onGloballyPositioned { viewportTop = it.positionInRoot().y }.testTag(SCROLL_TAG).verticalScroll(scroll)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_PAD_H.su, vertical = PAGE_PAD_V.su)) {
             fun Modifier.tracked(item: QuickItem) = onGloballyPositioned {
                 bounds[item] = it.positionInParent().y to it.size.height.toFloat()
@@ -231,7 +233,7 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
             var section: String? = null
             for (item in state.rows.flatten()) {
                 if (item == QuickItem.DISCORD_OVERVIEW) {
-                    DiscordOverview(state, Modifier.tracked(item))
+                    DiscordOverview(state, scroll, { viewportTop }, Modifier.tracked(item))
                     continue
                 }
                 if (item == QuickItem.SWITCH_GAME) {
@@ -257,10 +259,31 @@ private fun Page(state: QuickPanelState, battery: BatteryInfo?) {
 }
 
 @Composable
-private fun DiscordOverview(state: QuickPanelState, modifier: Modifier) {
+private fun DiscordOverview(
+    state: QuickPanelState,
+    scroll: androidx.compose.foundation.ScrollState,
+    viewportTop: () -> Float,
+    modifier: Modifier,
+) {
     val controller = state.discordPresence
     val account = controller?.state?.collectAsState()?.value ?: DiscordAccountState()
     val friends = controller?.friends?.collectAsState()?.value.orEmpty()
+    val friendBounds = remember { mutableMapOf<Int, Pair<Float, Float>>() }
+    val selectedIndex = state.discordFriendIndex
+    LaunchedEffect(selectedIndex, friends.map { it.id }, state.railFocused, account.status) {
+        if (state.railFocused || account.status != DiscordLoginStatus.SIGNED_IN || friends.isEmpty()) return@LaunchedEffect
+        withFrameNanos { }
+        val selected = friendBounds[selectedIndex] ?: return@LaunchedEffect
+        val ahead = friendBounds[(selectedIndex + 2).coerceAtMost(friends.lastIndex)] ?: selected
+        val top = viewportTop()
+        val bottom = top + scroll.viewportSize
+        val offset = when {
+            selected.first < top -> selected.first - top
+            ahead.second > bottom -> minOf(ahead.second - bottom, selected.first - top)
+            else -> 0f
+        }
+        if (offset != 0f) scroll.animateScrollTo((scroll.value + offset).roundToInt().coerceIn(0, scroll.maxValue))
+    }
     val shape = RoundedCornerShape(8.su)
     Column(
         modifier
@@ -310,6 +333,11 @@ private fun DiscordOverview(state: QuickPanelState, modifier: Modifier) {
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .onGloballyPositioned {
+                                val top = it.positionInRoot().y
+                                friendBounds[index] = top to top + it.size.height
+                            }
+                            .testTag("discordFriend:$index")
                             .clip(RoundedCornerShape(6.su))
                             .background(if (selected && !state.railFocused) Deck.rail else Color.Transparent)
                             .clickable(enabled = account.communicationEnabled) { state.openDiscordFriend(index) }

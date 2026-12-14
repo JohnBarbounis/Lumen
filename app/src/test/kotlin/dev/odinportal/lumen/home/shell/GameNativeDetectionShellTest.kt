@@ -53,7 +53,7 @@ class GameNativeDetectionShellTest {
     private class RevealingCover : LaunchCoverPort {
         override fun canCoverGames(): Boolean = true
         override fun isTurnedOn(): Boolean = true
-        override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+        override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
             if (launch()) onShowing()
         }
         override fun dismissNow() = Unit

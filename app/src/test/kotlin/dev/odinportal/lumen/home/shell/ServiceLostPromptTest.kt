@@ -270,7 +270,7 @@ class ServiceLostPromptTest {
         var shown = 0
         override fun canCoverGames(): Boolean = on
         override fun isTurnedOn(): Boolean = on
-        override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+        override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
             shown++
             launch()
         }

@@ -246,6 +246,77 @@ class QuickPanelUiTest {
     }
 
     @Test
+    fun discordFriendsScrollWithControllerAndKeepTwoAheadVisible() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        val friends = (0 until 12).map { DiscordFriend("Friend %02d".format(it), "Online", id = "$it") }
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        platform.events?.onFriendsUpdated(friends)
+        start(onRail = true, discordPresence = discord)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+
+        fun assertFriendVisible(index: Int) {
+            val area = compose.onNodeWithTag(SCROLL_TAG, useUnmergedTree = true).fetchSemanticsNode()
+            val friend = compose.onNodeWithTag("discordFriend:$index", useUnmergedTree = true).fetchSemanticsNode()
+            val top = friend.positionInRoot.y
+            val bottom = top + friend.size.height
+            assertTrue("friend $index at $top..$bottom, viewport ${area.positionInRoot.y}..${area.positionInRoot.y + area.size.height}",
+                top >= area.positionInRoot.y - 1f && bottom <= area.positionInRoot.y + area.size.height + 1f)
+        }
+
+        repeat(friends.size) { index ->
+            assertEquals(index, state.discordFriendIndex)
+            assertFriendVisible(index)
+            assertFriendVisible((index + 2).coerceAtMost(friends.lastIndex))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
+        assertEquals(0, state.discordFriendIndex)
+        assertFriendVisible(0)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(friends.lastIndex, state.discordFriendIndex)
+        assertFriendVisible(friends.lastIndex)
+        press(KeyEvent.KEYCODE_DPAD_UP, 4)
+        assertFriendVisible(state.discordFriendIndex)
+
+        compose.runOnUiThread { platform.events?.onMessageSummariesUpdated(mapOf(friends.last().id to 999uL)) }
+        compose.waitForIdle()
+        assertFriendVisible(state.discordFriendIndex)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertFriendVisible(state.discordFriendIndex)
+    }
+
+    @Test
+    fun discordFriendTouchScrollingIsNotUndoneAndRemovalKeepsFocusVisible() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        val friends = (0 until 12).map {
+            DiscordFriend("Friend %02d".format(it), "Online", id = "$it", activityName = if (it % 2 == 0) "A game" else null)
+        }
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        platform.events?.onFriendsUpdated(friends)
+        start(onRail = true, discordPresence = discord)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithTag(SCROLL_TAG, useUnmergedTree = true).performTouchInput { swipe(Offset(80f, 600f), Offset(80f, 100f)) }
+        val afterTouch = compose.onNodeWithTag("discordFriend:0", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+        compose.waitForIdle()
+        assertEquals(afterTouch, compose.onNodeWithTag("discordFriend:0", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        compose.runOnUiThread { platform.events?.onFriendsUpdated(friends.take(2)) }
+        compose.waitForIdle()
+        val area = compose.onNodeWithTag(SCROLL_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        val selected = compose.onNodeWithTag("discordFriend:${state.discordFriendIndex}", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(selected.positionInRoot.y >= area.positionInRoot.y - 1f)
+        assertTrue(selected.positionInRoot.y + selected.size.height <= area.positionInRoot.y + area.size.height + 1f)
+    }
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun discordConversationFillsOverlayAndKeepsLongMessagesAndDraftAboveKeyboard() {
         val platform = FakeDiscordPresencePlatform()

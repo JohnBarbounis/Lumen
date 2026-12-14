@@ -125,7 +125,7 @@ class GameOptionsTest {
         start(native.id)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A) // Favourite on
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         assertEquals("It stays installed, and Hidden games and apps in Settings brings it back.", controller.dialog?.body)
@@ -143,7 +143,7 @@ class GameOptionsTest {
     @Test
     fun keepItLeavesTheGameInTheLibrary() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 9)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals("Remove Game 1?", controller.dialog?.title)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -171,7 +171,7 @@ class GameOptionsTest {
     @Test
     fun artworkMenuOpensTheSpotlightArtworkPicker() {
         start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         ArtKind.entries.forEach { kind ->
             compose.onNodeWithText("${kind.label} from device").assertDoesNotExist()
@@ -194,37 +194,26 @@ class GameOptionsTest {
     }
 
     @Test
-    fun metadataSourceOpensALevelWithCrumbsAndBStepsBackToTheRowThatOpenedIt() {
+    fun metadataSourceIsAbsentAndArtworkRemainsAccessible() {
         start(native.id)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7) // Play, Favourite, Add to collection, Move, Rename, Hidden, Show on home, Metadata source
+        compose.onNodeWithText("Metadata source").assertDoesNotExist()
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME 1")
-        compose.onNodeWithText("Metadata source").assertExists()
-        compose.onNodeWithText("Refresh screenshots").assertExists()
-        compose.onNodeWithText("Play").assertDoesNotExist()
-
+        compose.onNodeWithText("Choose cover from SteamGridDB").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertEquals(Destination.GameOptions(native.id), controller.navigator.current.destination)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")
-        compose.onNodeWithText("Play").assertExists()
-        // still on Metadata source: A opens it again
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        compose.onNodeWithText("Refresh screenshots").assertExists()
-        press(KeyEvent.KEYCODE_BUTTON_B)
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertEquals(Destination.Home, controller.navigator.current.destination)
     }
 
     @Test
-    fun refreshScreenshotsFetchesTheGameAgain() {
-        start(native.id)
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        press(KeyEvent.KEYCODE_BUTTON_A)
-        assertEquals(listOf(native.id), shell.metadata.ingestRequests.last())
-        assertEquals("Game 1", controller.notice?.title)
-        assertEquals("Getting new screenshots", controller.notice?.body)
+    fun removedMetadataLevelRestoresTheMainMenu() {
+        assertEquals(listOf(OptionLevel.MAIN), restoreOptionLevels(listOf("MAIN", "METADATA")))
+        assertEquals(listOf(OptionLevel.MAIN), restoreOptionLevels(emptyList()))
+        assertEquals(listOf(OptionLevel.MAIN, OptionLevel.ARTWORK), restoreOptionLevels(listOf("MAIN", "ARTWORK")))
     }
 
     @Test
@@ -420,11 +409,11 @@ class GameOptionsTest {
         val main = listOf(OptionLevel.MAIN)
         assertEquals("GAME OPTIONS", optionCrumbs("Hades", main))
         assertEquals("Hades", optionTitle("Hades", main))
-        val one = main + OptionLevel.METADATA
+        val one = main + OptionLevel.ARTWORK
         assertEquals("HADES", optionCrumbs("Hades", one))
-        assertEquals("Metadata source", optionTitle("Hades", one))
-        val two = one + OptionLevel.METADATA
-        assertEquals("HADES  \u203A  METADATA SOURCE", optionCrumbs("Hades", two))
+        assertEquals("Artwork", optionTitle("Hades", one))
+        val two = one + OptionLevel.PLATFORM
+        assertEquals("HADES  \u203A  ARTWORK", optionCrumbs("Hades", two))
     }
 
     private companion object {

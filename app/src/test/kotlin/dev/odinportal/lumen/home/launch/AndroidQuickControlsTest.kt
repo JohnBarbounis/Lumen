@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.annotation.Config
 import dev.odinportal.lumen.privileged.DeviceSnapshot
 import dev.odinportal.lumen.privileged.PrivilegedGateway
@@ -85,6 +86,37 @@ class AndroidQuickControlsTest {
         assertEquals(79, controls.brightnessPercent())
         controls.setAutoBrightness(true)
         assertEquals(Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC, Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE))
+    }
+
+    @Test
+    fun odin3PortalBrightnessUsesItsSystemSlidersLinearScale() {
+        ShadowBuild.setManufacturer("ayn")
+        ShadowBuild.setModel("Odin3 Portal")
+        val portal = AndroidQuickControls(app, canWrite = { true })
+        val resolver = app.contentResolver
+        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 94)
+        assertEquals(37, portal.brightnessPercent())
+
+        portal.setBrightnessPercent(40)
+        assertEquals(103, Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS))
+        assertEquals(40, portal.brightnessPercent())
+        portal.setBrightnessPercent(0)
+        assertEquals(1, Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS))
+        portal.setBrightnessPercent(100)
+        assertEquals(255, Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS))
+    }
+
+    @Test
+    fun otherModelsKeepTheStandardAndroidBrightnessCurve() {
+        ShadowBuild.setManufacturer("ayn")
+        ShadowBuild.setModel("Another model")
+        val other = AndroidQuickControls(app, canWrite = { true })
+        val resolver = app.contentResolver
+        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+        other.setBrightnessPercent(40)
+        assertEquals(15, Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS))
+        assertEquals(41, other.brightnessPercent())
     }
 
     @Test

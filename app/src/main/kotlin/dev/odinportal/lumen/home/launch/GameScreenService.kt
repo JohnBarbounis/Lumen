@@ -644,7 +644,7 @@ class GameScreenService : AccessibilityService() {
         /** The running service, whose window manager may add an accessibility overlay that hides nothing from it. */
         internal fun service(): GameScreenService? = connected
 
-        /** Set while a cover is up: it sees controller keys first (holding B lifts the cover). */
+        /** Set while a cover is up: it sees controller keys first. */
         internal var keyHandler: ((KeyEvent) -> Boolean)? = null
             set(value) {
                 field = value

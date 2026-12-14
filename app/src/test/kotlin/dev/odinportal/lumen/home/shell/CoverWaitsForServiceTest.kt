@@ -36,7 +36,7 @@ class CoverWaitsForServiceTest {
         override fun canCoverGames(): Boolean = bound
         override fun isTurnedOn(): Boolean = true
         override suspend fun awaitCover(): Boolean = binds.await()
-        override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+        override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
             shown += game.entry.id
             launch()
         }

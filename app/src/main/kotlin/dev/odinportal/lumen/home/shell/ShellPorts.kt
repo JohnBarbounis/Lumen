@@ -186,9 +186,9 @@ interface LaunchCoverPort {
 
     /**
      * Fades the cover in for [game], then calls [launch] behind it; a false return (it didn't start) drops the cover.
-     * [onShowing] runs when the game itself is on screen and the cover fades into it (Selene's GameReady chime).
+     * [onCancel] receives whether the launch started; [onShowing] runs when the game itself is on screen.
      */
-    fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit)
+    fun show(game: GameView, launch: () -> Boolean, onCancel: (started: Boolean) -> Unit, onShowing: () -> Unit)
 
     /** Lumen is in front again: the cover goes at once. */
     fun dismissNow()
@@ -236,7 +236,7 @@ enum class ServiceTurnOn {
 
 object NoLaunchCover : LaunchCoverPort {
     override fun canCoverGames(): Boolean = false
-    override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+    override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
         launch()
     }
     override fun dismissNow() = Unit

@@ -2,6 +2,13 @@ package dev.odinportal.lumen.home.launch
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import dev.odinportal.lumen.home.input.InputAction
+import dev.odinportal.lumen.home.theme.LumenTheme
+import dev.odinportal.lumen.home.ui.hintTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +25,43 @@ import kotlin.math.abs
 class CoverMotionTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun cancelHintCanBeTappedAndUsesTheBackButton() {
+        var cancels = 0
+        compose.setContent {
+            LumenTheme(settings = dev.odinportal.lumen.core.settings.UiSettings(), reducedMotion = true) {
+                LaunchCancelHint(swapped = false, onCancel = { cancels++ })
+            }
+        }
+        compose.onNodeWithText("Cancel").assertExists()
+        compose.onNodeWithTag(hintTag(InputAction.BACK)).performTouchInput { click() }
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun coverPassesTouchesOutsideItsCancelableHint() {
+        val flags = launchCoverWindowParams().flags
+        assertTrue(flags and android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        val manager = context.getSystemService(android.view.WindowManager::class.java)
+        var cancels = 0
+        val target = CoverCancelTouchTarget(context, manager) { cancels++ }
+        target.show(android.graphics.Rect(700, 400, 800, 450))
+        val params = target.view.layoutParams as android.view.WindowManager.LayoutParams
+        assertEquals(700, params.x)
+        assertEquals(400, params.y)
+        assertEquals(100, params.width)
+        assertEquals(50, params.height)
+        assertEquals(0, params.flags and android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        target.view.performClick()
+        assertEquals(1, cancels)
+        target.show(android.graphics.Rect(650, 400, 800, 450))
+        assertEquals(150, target.view.layoutParams.width)
+        target.remove()
+        target.remove()
+        assertTrue(!target.view.isAttachedToWindow)
+    }
 
     @Test
     fun theDriftNeverStandsStill() {

@@ -112,7 +112,6 @@ private class GameOption(
 internal enum class OptionLevel(val title: String) {
     MAIN("Game options"),
     ARTWORK("Artwork"),
-    METADATA("Metadata source"),
     EMULATOR("Play with"),
     RUNNER("Play with"),
     SOURCES("Play on"),
@@ -120,6 +119,10 @@ internal enum class OptionLevel(val title: String) {
     PLATFORM("Platform"),
     PLATFORM_ICON("Icon"),
 }
+
+internal fun restoreOptionLevels(names: List<String>): List<OptionLevel> =
+    names.mapNotNull { name -> OptionLevel.entries.firstOrNull { it.name == name } }
+        .ifEmpty { listOf(OptionLevel.MAIN) }
 
 /**
  * Selene's crumbs above the title (`GameOptionsScreen.Show`): "GAME OPTIONS" on the main list; deeper, the game's name
@@ -158,7 +161,7 @@ fun GameOptionsScreen(controller: ShellController, entry: BackStackEntry, gameId
     val levels = androidx.compose.runtime.saveable.rememberSaveable(
         saver = androidx.compose.runtime.saveable.listSaver(
             save = { list -> list.map { it.name } },
-            restore = { names -> mutableStateListOf(*names.map(OptionLevel::valueOf).toTypedArray()) },
+            restore = { names -> mutableStateListOf(*restoreOptionLevels(names).toTypedArray()) },
         ),
     ) {
         when {
@@ -175,7 +178,6 @@ fun GameOptionsScreen(controller: ShellController, entry: BackStackEntry, gameId
             gameOptions(controller, game, emulatorChoices.games[game.id], copies.any { it.id in offHome }, copies.size) { levels.add(it) }
         }
         OptionLevel.ARTWORK -> artworkOptions(controller, game)
-        OptionLevel.METADATA -> metadataOptions(controller, game)
         OptionLevel.EMULATOR -> emulatorOptions(controller, game, emulatorChoices.games[game.id])
         OptionLevel.RUNNER -> emulatorChoices.runners.let { runnerOptions(controller, game, games) }
         OptionLevel.SOURCES -> sourceOptions(controller, game, games)
@@ -451,10 +453,6 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
             controller.setShownOnHome(game, offHome)
         })
     }
-    // Selene's Metadata source level; Lumen can fetch a game's art and screenshots again (with media downloads on)
-    if (controller.deps.mediaStorage.downloads.value?.allowed == true) {
-        add(GameOption("Metadata source", null, LumenIcon.REFRESH, opens = true) { open(OptionLevel.METADATA) })
-    }
     add(GameOption("Artwork", null, LumenIcon.COLLECTION, opens = true) { open(OptionLevel.ARTWORK) })
     // Selene's last two rows, each asking first. Remove takes any game out of the lists (a rescan doesn't bring it back;
     // Settings > Hidden games does); Android's own games uninstall through Android.
@@ -463,19 +461,6 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
         add(GameOption("Uninstall", null, LumenIcon.DELETE, warn = true) { askUninstall(controller, game) })
     }
 }
-
-/** Selene's `MetadataLevel`, as far as Lumen goes: fetch this game's screenshots (and art) again. */
-private fun metadataOptions(controller: ShellController, game: GameEntry): List<GameOption> = listOf(
-    GameOption("Refresh screenshots", "Fetch this game's screenshots again.", LumenIcon.REFRESH) {
-        controller.deps.metadata.requestIngest(listOf(game.id), force = true)
-        controller.showNotice(game.title, "Getting new screenshots", dev.odinportal.lumen.home.shell.NoticeKind.INFO, art = controller.tileArtOf(game))
-    },
-    // Selene's Next square art: the next of SteamGridDB's square pictures for the tile
-    GameOption("Next square art", "Show another of SteamGridDB's square pictures on its tile.", LumenIcon.REFRESH) {
-        controller.deps.metadata.nextSquareArt(game.id)
-        controller.showNotice(game.title, "Getting new square art", dev.odinportal.lumen.home.shell.NoticeKind.INFO, art = controller.tileArtOf(game))
-    },
-)
 
 internal const val SYSTEM_DEFAULT = "System default"
 internal const val PIN_TO_HOME = "Pin to home"

@@ -38,12 +38,28 @@ class LaunchClosedEarlyTest {
     private class FakeCover : LaunchCoverPort {
         var up = false
         var revealed = false
+        var startImmediately = true
+        private var start: (() -> Boolean)? = null
+        private var cancel: ((Boolean) -> Unit)? = null
+        private var started = false
         override fun canCoverGames(): Boolean = true
         override fun isTurnedOn(): Boolean = true
-        override fun show(game: GameView, launch: () -> Boolean, onShowing: () -> Unit) {
+        override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
             up = true
             revealed = false
-            if (!launch()) up = false
+            start = launch
+            cancel = onCancel
+            if (startImmediately) startGame()
+        }
+        fun startGame() {
+            if (!up) return
+            started = start?.invoke() == true
+            if (!started) up = false
+        }
+        fun cancel() {
+            if (!up) return
+            up = false
+            cancel?.invoke(started)
         }
         override fun dismissNow() {
             up = false
@@ -52,10 +68,22 @@ class LaunchClosedEarlyTest {
         override fun openWatchSettings(): Boolean = false
     }
 
+    private class FakeCloser : GameCloserPort {
+        val closed = mutableListOf<String>()
+        var result = true
+        var available = true
+        override fun canClose() = available
+        override fun close(game: GameView, packageName: String, onDone: (Boolean) -> Unit) {
+            closed += packageName
+            onDone(result)
+        }
+    }
+
     private lateinit var scope: CoroutineScope
     private lateinit var shell: FakeShell
     private lateinit var controller: ShellController
     private val cover = FakeCover()
+    private val closer = FakeCloser()
     private val app = fakeGame(1).copy(packageName = "pkg.one")
     private val ballXPit = fakeGame(2, GameSource.GAMENATIVE).copy(title = "Ball x Pit", packageName = Integrations.GAMENATIVE_PACKAGE)
 
@@ -66,7 +94,7 @@ class LaunchClosedEarlyTest {
     @Before
     fun setUp() {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = listOf(app, ballXPit), scope = scope, launchCover = cover)
+        shell = FakeShell(games = listOf(app, ballXPit), scope = scope, launchCover = cover, closer = closer)
         controller = ShellController(shell.deps, startWithOnboarding = false)
         shell.processes.running["pkg.one"] = true
         shell.processes.running[Integrations.GAMENATIVE_PACKAGE] = true
@@ -95,6 +123,54 @@ class LaunchClosedEarlyTest {
     }
 
     private fun failedCalls() = shell.sessionTracker.calls.filter { it.startsWith("launchFailed") }
+
+    @Test
+    fun cancelBeforeLaunchDoesNotStartOrCloseTheGame() {
+        cover.startImmediately = false
+        controller.launch(app)
+        idle()
+        cover.cancel()
+        cover.startGame()
+        assertTrue(shell.launcher.launched.isEmpty())
+        assertTrue(closer.closed.isEmpty())
+        assertNull(controller.runningGameId)
+    }
+
+    @Test
+    fun cancellingAStartedLaunchClosesThatGameOnce() {
+        controller.launch(app)
+        idle()
+        assertEquals(app.id, controller.runningGameId)
+        cover.cancel()
+        cover.cancel()
+        idle()
+        assertEquals(listOf(app.packageName), closer.closed)
+        assertNull(controller.runningGameId)
+    }
+
+    @Test
+    fun failedCancellationReportsThatTheGameNeedsClosing() {
+        closer.result = false
+        controller.launch(app)
+        idle()
+        cover.cancel()
+        idle()
+        assertEquals(listOf(app.packageName), closer.closed)
+        assertEquals(app.id, controller.runningGameId)
+        assertEquals("Close it from Recents", controller.notice?.body)
+    }
+
+    @Test
+    fun losingTheClosingServiceDoesNotClaimTheGameWasClosed() {
+        controller.launch(app)
+        idle()
+        closer.available = false
+        cover.cancel()
+        idle()
+        assertTrue(closer.closed.isEmpty())
+        assertEquals(app.id, controller.runningGameId)
+        assertEquals("Close it from Recents", controller.notice?.body)
+    }
 
     @Test
     fun gameNativeFinishingBehindTheLoadingScreenSaysTheGameClosedBeforeItStarted() {

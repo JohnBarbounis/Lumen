@@ -1158,9 +1158,8 @@ val FAN_MODES = listOf(
 
 
 /**
- * Android's brightness slider curve (SettingsLib `BrightnessUtils`, the HLG gamma): the slider's position is not the
- * stored value. `Settings.System.SCREEN_BRIGHTNESS` is 1 to 255, linear; the panel shows and steps the slider's percent,
- * so its 50 % is the system slider's 50 %. The device's minimum and maximum are assumed to span the whole range.
+ * Brightness slider conversions. Android's standard SettingsLib slider uses an HLG gamma curve, while some devices use
+ * a linear slider. The device's `Settings.System.SCREEN_BRIGHTNESS` minimum and maximum are assumed to be 1 and 255.
  */
 object BrightnessCurve {
     private const val R = 0.5f
@@ -1170,7 +1169,13 @@ object BrightnessCurve {
     const val SETTING_MIN = 1
     const val SETTING_MAX = 255
 
-    /** The stored value (1 to 255) as the slider's percent. */
+    fun linearPercentOf(setting: Int): Int =
+        ((setting.coerceIn(SETTING_MIN, SETTING_MAX) - SETTING_MIN) * 100f / (SETTING_MAX - SETTING_MIN)).roundToInt()
+
+    fun linearSettingOf(percent: Int): Int =
+        (SETTING_MIN + percent.coerceIn(0, 100) * (SETTING_MAX - SETTING_MIN) / 100f).roundToInt()
+
+    /** The stored value (1 to 255) as the standard Android slider's percent. */
     fun percentOf(setting: Int): Int {
         val linear = (setting.coerceIn(SETTING_MIN, SETTING_MAX) - SETTING_MIN).toFloat() / (SETTING_MAX - SETTING_MIN)
         val normal = linear * 12f

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.3
+
+- Match the Odin 3 Portal's Android brightness slider in quick controls.
+- Keep Discord friends visible while navigating with the D-pad.
+- Let touches pass through the loading screen outside the Cancel hint.
+- Press Back on the loading screen to cancel and close the launching game.
+- Removed Metadata source from game options.
+
 ## 3.0.2
 
 - Removed Steam sign-in and Steam achievements. RetroAchievements remains available for supported games.
