@@ -10,6 +10,9 @@ You need JDK 17 or newer and the Android SDK with platform 37.2.
 - **Android Studio:** open the project folder and run the `app` configuration.
 - **Command line:** `./gradlew :app:assembleDebug` (on Windows, `gradlew.bat`).
 
+Discord Rich Presence needs the Discord Social SDK, which isn't in the repo. Download `discord_partner_sdk.aar` from
+Discord's developer portal and put it in `app/libs/` before building.
+
 The debug build installs next to a release build as `dev.odinportal.lumen.home.dev`, so you can try changes without
 touching your real setup. No API keys or signing files are needed.
 
