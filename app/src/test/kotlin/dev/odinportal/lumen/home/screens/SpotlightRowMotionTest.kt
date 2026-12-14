@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import dev.odinportal.lumen.core.metadata.GameMetadata
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
@@ -65,6 +66,22 @@ class SpotlightRowMotionTest {
 
     private fun left(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left
 
+    @Test
+    fun artworkGrowsAsTheNewGameReceivesFocus() {
+        compose.runOnUiThread {
+            shell.metadata.state.value = mapOf("g2" to GameMetadata(gameId = "g2", wideGridUri = "file:///missing-wide.png"))
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.mainClock.advanceTimeBy(80)
+        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        val openingWidth = compose.onNodeWithTag(expandedArtworkTag("g2")).fetchSemanticsNode().boundsInRoot.width
+        compose.mainClock.advanceTimeBy(400)
+        val openWidth = compose.onNodeWithTag(expandedArtworkTag("g2")).fetchSemanticsNode().boundsInRoot.width
+        assertTrue("the artwork continues to grow after focus lands", openWidth > openingWidth * 1.1f)
+    }
+
     /**
      * Selene's Right in the row: the row glides one tile so the newly focused tile ends exactly where the last one
      * rested, moving left only (no overshoot, no correction slide back), while the tile before it slides with the row.
@@ -93,6 +110,6 @@ class SpotlightRowMotionTest {
         before.zipWithNext().forEach { (a, b) -> assertTrue("the row only moves left: $before", b <= a + 0.5f) }
         assertTrue("it never passes its slot: $next", next.all { it >= slot - 0.5f })
         assertEquals("it rests in the slot the last tile had", slot, next.last(), 1f)
-        assertTrue("it has settled by 350 ms: $next", abs(next[43] - slot) < 1f)
+        assertTrue("it has settled by 480 ms: $next", abs(next.last() - slot) < 1f)
     }
 }

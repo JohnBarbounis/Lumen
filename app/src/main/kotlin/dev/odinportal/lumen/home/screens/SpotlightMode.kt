@@ -263,12 +263,13 @@ internal fun SpotlightContent(
     val rowAnchor = remember { derivedStateOf { focusedTileIndex.intValue.takeIf { it >= 0 } ?: cardIndex.value } }
     val tileShifts = remember { mutableStateMapOf<Int, State<Float>>() }
     val artworkPushes = remember { mutableStateMapOf<Int, State<Float>>() }
+    val artworkOpens = remember { mutableStateMapOf<Int, State<Float>>() }
 
     // Selene's home: a section card (or "Background only") shows the backdrop instead of a game's art
     val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == HomeBackground.BACKGROUND_ONLY
     val artGame = remember(backgroundOnly) { derivedStateOf { if (backgroundOnly || focusedCard.value != null) null else settledGame.value } }
     // Selene's hero as one (`HomeNav.cs` HeroOnMove / HeroOut / HeroIn): the game block (logo, buttons, stats) fades out
-    // over 120 ms as a move starts, stays out while a direction is held, and comes back over 240 ms once the new game
+    // over 180 ms as a move starts, stays out while a direction is held, and comes back over 240 ms once the new game
     // settles, 70 ms after its picture starts to fade in (220 when only the old picture fades away). Under a card it is
     // gone at once.
     val blockAlpha = remember { Animatable(1f) }
@@ -454,16 +455,19 @@ internal fun SpotlightContent(
                                 val shifted by remember(index) { derivedStateOf { rowAnchor.value in 0 until index } }
                                 val shift = animateTileShift(shifted)
                                 val pushed by remember(index) { derivedStateOf { cardIndex.value in 0 until index } }
-                                val artworkPush = animateFloatAsState(if (pushed) 1f else 0f, motion.focusSpec(), label = "artworkPush")
+                                val artworkPush = animateFloatAsState(if (pushed) 1f else 0f, motion.spotlightArtworkSpec(), label = "artworkPush")
+                                val artworkOpen = animateFloatAsState(if (cardIndex.value == index) 1f else 0f, motion.spotlightArtworkSpec(), label = "artworkOpen")
                                 // the focused tile moved (recently played re-sorted the row while a game was open): without
                                 // this the row anchors on whatever tile took its old index and the card overlaps its neighbour
                                 LaunchedEffect(index) { if (focus.focusedKey == HomeKeys.tile(game.id)) focusedTileIndex.intValue = index }
-                                DisposableEffect(index, shift, artworkPush) {
+                                DisposableEffect(index, shift, artworkPush, artworkOpen) {
                                     tileShifts[index] = shift
                                     artworkPushes[index] = artworkPush
+                                    artworkOpens[index] = artworkOpen
                                     onDispose {
                                         if (tileShifts[index] === shift) tileShifts.remove(index)
                                         if (artworkPushes[index] === artworkPush) artworkPushes.remove(index)
+                                        if (artworkOpens[index] === artworkOpen) artworkOpens.remove(index)
                                     }
                                 }
                                 val drop = animateFloatAsState(if (movingKey == HomeKeys.tile(game.id)) 1f else 0f, motion.tween(MOVE_DROP_MILLIS), label = "moveDrop")
@@ -478,7 +482,7 @@ internal fun SpotlightContent(
                                     focusKey = HomeKeys.tile(game.id),
                                     shift = { shift.value },
                                     ambientAllowed = chrome.idle.ambientActive,
-                                    cardProgress = { if (cardIndex.value == index) 1f else 0f },
+                                    cardProgress = { artworkOpen.value },
                                     cardPush = { artworkPush.value },
                                     onActivate = { if (moving.value != null) onDrop() else controller.launch(game.entry) },
                                     onFocusChanged = { focused ->
@@ -506,7 +510,7 @@ internal fun SpotlightContent(
                     key(rowKey) {
                         Crossfade(
                             targetState = expandedGame?.id,
-                            animationSpec = motion.fade(180),
+                            animationSpec = motion.fade(motion.spotlightArtwork),
                             modifier = Modifier.fillMaxSize(),
                             label = "expandedArtwork",
                         ) { gameId ->
@@ -523,6 +527,13 @@ internal fun SpotlightContent(
                                                 val shift = (tileShifts[index]?.value ?: 0f) * spotlightTileShiftPx(scale)
                                                 val push = (artworkPushes[index]?.value ?: 0f) * scale.px(SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU)
                                                 IntOffset((x + shift + push).roundToInt(), scale.px(LumenSpacing.S16).roundToInt())
+                                            }
+                                            .graphicsLayer {
+                                                val progress = artworkOpens[index]?.value ?: 1f
+                                                val tileSize = LumenSpacing.SPOTLIGHT_TILE * LumenFocus.tile.scale
+                                                scaleX = tileSize / SPOTLIGHT_ARTWORK_WIDTH + (1f - tileSize / SPOTLIGHT_ARTWORK_WIDTH) * progress
+                                                scaleY = tileSize / SPOTLIGHT_ARTWORK_HEIGHT + (1f - tileSize / SPOTLIGHT_ARTWORK_HEIGHT) * progress
+                                                transformOrigin = TransformOrigin(0f, 0f)
                                             }
                                             .introFlight(index, intro, introPlan, introPx)
                                             .testTag(expandedArtworkTag(game.id)),
@@ -961,7 +972,7 @@ private enum class HeroPhase {
 
 private fun GameView?.hasArt(): Boolean = this != null && (heroArt != null || coverArt != null)
 
-private const val HERO_OUT_MILLIS = 120
+private const val HERO_OUT_MILLIS = 180
 private const val HERO_IN_MILLIS = 240
 private const val HERO_IN_AFTER_ART_MILLIS = 70L
 private const val HERO_IN_AFTER_ART_GONE_MILLIS = 220L

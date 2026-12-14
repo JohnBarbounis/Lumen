@@ -35,8 +35,8 @@ internal class RowGlide {
     fun settled(x: Float): Boolean = abs(x) < REST_PX && abs(velocity) < REST_SPEED
 
     companion object {
-        /** 1/s: a tap is about 95 % there after 0.17 s. */
-        const val OMEGA = 18f
+        /** 1/s: a tap is about 95 % there after 0.23 s. */
+        const val OMEGA = 13f
         const val CHAIN_NANOS = 260_000_000L
         const val REST_PX = 0.3f
         const val REST_SPEED = 6f

@@ -383,7 +383,8 @@ class LumenMotion(
     val exit = 240
     val enter = 260
     val screen = 320
-    val artCrossfadeSpotlight = 380
+    val artCrossfadeSpotlight = 540
+    val spotlightArtwork = 320
     val artCrossfadeLibrary = 350
     val shade = 450
     val backdrop = 700
@@ -400,6 +401,8 @@ class LumenMotion(
         else androidx.compose.animation.core.tween(durationMillis, delayMillis, LumenEasing.CubicOut)
 
     fun <T> focusSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(focus)
+
+    fun <T> spotlightArtworkSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(spotlightArtwork)
 
     /** The few in-out curves Selene uses and the strip lift (QuinticInOut). */
     fun <T> inOut(durationMillis: Int, easing: Easing): FiniteAnimationSpec<T> =

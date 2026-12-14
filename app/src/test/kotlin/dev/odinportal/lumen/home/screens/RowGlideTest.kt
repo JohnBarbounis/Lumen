@@ -21,7 +21,16 @@ class RowGlideTest {
             assertEquals(178f * exp(-RowGlide.OMEGA * t), next, 0.01f)
             x = next
         }
-        assertTrue("settles in about 350 ms (the last 2 px by 250 ms), took $t", t in 0.3f..0.4f)
+        assertTrue("settles smoothly in about half a second, took $t", t in 0.43f..0.55f)
+    }
+
+    @Test
+    fun aTapKeepsGlidingAfterTheOldSettleTime() {
+        val glide = RowGlide()
+        glide.velocity = -RowGlide.OMEGA * 178f
+        val remaining = glide.step(178f, 0.17f)
+        assertTrue("the row has not nearly finished after 170 ms", remaining > 178f * 0.08f)
+        assertTrue("the row has still made visible progress", remaining < 178f * 0.2f)
     }
 
     /** A press while the row moves keeps its speed: the spring takes the new target without a fresh kick. */
