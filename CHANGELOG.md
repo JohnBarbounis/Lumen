@@ -1,8 +1,11 @@
 # Changelog
 
+## 3.0.4.1
+
+- Reveal the game after 20 seconds if the loading screen is still waiting.
+- Refresh manually added Android games after app updates or uninstalling.
 ## 3.0.4
 
-- Refresh manually added Android games after app updates or uninstalling.
 
 - Smooth Spotlight artwork and row transitions.
 - Allow navigation to your Discord profile in quick controls.
