@@ -147,6 +147,14 @@ class AndroidQuickControlsTest {
     }
 
     @Test
+    fun connectionRowsOpenAndroidControlsWithoutRoot() {
+        assertTrue(controls.openWifiSettings())
+        assertEquals(Settings.Panel.ACTION_WIFI, nextActivity().action)
+        assertTrue(controls.openBluetoothSettings())
+        assertEquals(Settings.ACTION_BLUETOOTH_SETTINGS, nextActivity().action)
+    }
+
+    @Test
     fun withoutRootThereIsNoTuningAndTheRootSwitchesDoNothing() {
         assertFalse(controls.hasRoot())
         assertNull(controls.tuning())

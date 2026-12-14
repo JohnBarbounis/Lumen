@@ -56,6 +56,91 @@ class DiscordRichPresenceTest {
     }
 
     @Test
+    fun failedOfflineRestoreRetriesWhenInternetReturns() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.start()
+        runCurrent()
+        platform.events?.onFailure("Host resolution failed")
+        assertEquals(DiscordLoginStatus.ERROR, controller.state.value.status)
+
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertEquals(listOf("access" to "refresh", "access" to "refresh"), platform.connections)
+        platform.events?.onReady(profile())
+        runCurrent()
+        assertEquals(DiscordLoginStatus.SIGNED_IN, controller.state.value.status)
+    }
+
+    @Test
+    fun internetReturningDuringRestoreRetriesAfterFailure() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")))
+        controller.start()
+        runCurrent()
+        controller.onInternetChanged(true)
+        platform.events?.onFailure("Host resolution failed")
+        runCurrent()
+        assertEquals(2, platform.connections.size)
+        platform.events?.onFailure("Discord rejected the sign-in")
+        runCurrent()
+        assertEquals(2, platform.connections.size)
+        assertEquals(DiscordLoginStatus.ERROR, controller.state.value.status)
+    }
+
+    @Test
+    fun internetReturningAfterSignOutDoesNotRestoreSession() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(
+            platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")),
+            elapsedRealtime = { testScheduler.currentTime },
+        )
+        controller.start()
+        runCurrent()
+        platform.events?.onFailure("Host resolution failed")
+        controller.signOut()
+        platform.events?.onTokensUpdated("late-access", "late-refresh", "openid")
+        platform.events?.onReady(profile())
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertEquals(1, platform.connections.size)
+        assertEquals(DiscordLoginStatus.SIGNED_OUT, controller.state.value.status)
+        controller.onScreenOff()
+        advanceTimeBy(120_000)
+        runCurrent()
+        controller.onScreenOn()
+        runCurrent()
+        assertEquals(1, platform.connections.size)
+        assertEquals(DiscordLoginStatus.SIGNED_OUT, controller.state.value.status)
+    }
+
+    @Test
+    fun internetDoesNotSignInAnUnlinkedAccountOrWakeASuspendedSession() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val tokens = FakeTokenStore()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, tokens, elapsedRealtime = { testScheduler.currentTime })
+        controller.start()
+        runCurrent()
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertTrue(platform.connections.isEmpty())
+        assertTrue(platform.refreshes.isEmpty())
+
+        platform.events?.onTokensUpdated("access", "refresh", "openid")
+        runCurrent()
+        controller.onScreenOff()
+        advanceTimeBy(120_000)
+        runCurrent()
+        controller.onInternetChanged(false)
+        controller.onInternetChanged(true)
+        runCurrent()
+        assertTrue(platform.connections.isEmpty())
+        controller.onScreenOn()
+        runCurrent()
+        assertEquals(listOf("access" to "refresh"), platform.connections)
+    }
+
+    @Test
     fun savedRefreshTokenIsRestoredAndRotated() = runTest {
         val tokens = FakeTokenStore(DiscordAuthTokens("old-access", "old-refresh"))
         val platform = FakeDiscordPresencePlatform()

@@ -66,10 +66,8 @@ data class DeviceVitals(
 )
 
 /**
- * The device controls Quick settings reaches (ADR-0020). Nothing here opens another app: what Android lets an app do
- * (volume, and brightness, auto-rotate and Do Not Disturb once allowed) it does itself, and the rest (Wi-Fi, Bluetooth,
- * the device's performance settings) only with root (the device's PServer), which also allows the rest for Lumen. Without
- * root those rows are left out.
+ * The device controls Quick settings reaches (ADR-0020). Volume and permitted system settings are changed directly;
+ * Wi-Fi and Bluetooth switches and device tuning need root. Android's connection controls are available without root.
  */
 /** Live performance figures (root): each null when it didn't read. FPS is frames the screen composed per second. */
 data class PerfStats(
@@ -157,6 +155,10 @@ interface QuickControls {
     fun hasRoot(): Boolean = false
     fun setWifiOn(on: Boolean) = Unit
     fun setBluetoothOn(on: Boolean) = Unit
+
+    /** Android's connection controls. */
+    fun openWifiSettings(): Boolean = false
+    fun openBluetoothSettings(): Boolean = false
 
     /** The device's tuning as last read (root); null until read or without root. */
     fun tuning(): DeviceTuning? = null
@@ -270,7 +272,7 @@ enum class QuickItem {
     DISCORD_OVERVIEW,
 
     // Settings
-    SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
+    SWITCH_GAME, VOLUME, MONO_AUDIO, WIFI, BLUETOOTH, WIFI_SETTINGS, BLUETOOTH_SETTINGS, DO_NOT_DISTURB, SCREENSHOT, SLEEP,
 
     // Display
     BRIGHTNESS, AUTO_BRIGHTNESS, AUTO_ROTATE, NIGHT_LIGHT, REFRESH_RATE, KEEP_SCREEN_ON,
@@ -335,6 +337,8 @@ class QuickPanelState(
         private set
     var wifiName: String? by mutableStateOf(null)
         private set
+    var connectionSettingsError: QuickItem? by mutableStateOf(null)
+        private set
     var perf: PerfStats? by mutableStateOf(null)
         private set
     var haptics: Boolean? by mutableStateOf(null)
@@ -346,8 +350,9 @@ class QuickPanelState(
     val discordFriendIndex: Int
         get() {
             val friends = discordPresence?.friends?.value.orEmpty()
+            if (discordFallbackIndex == -1 || friends.isEmpty()) return -1
             val focusedIndex = friends.indexOfFirst { it.id.isNotBlank() && it.id == discordFocusedFriendId }
-            return if (focusedIndex >= 0) focusedIndex else discordFallbackIndex.coerceIn(0, maxOf(0, friends.lastIndex))
+            return if (focusedIndex >= 0) focusedIndex else discordFallbackIndex.coerceIn(0, friends.lastIndex)
         }
     var discordDraft: String by mutableStateOf("")
         private set
@@ -530,13 +535,13 @@ class QuickPanelState(
                 if (screenTimeoutMs != null) add(QuickItem.SCREEN_TIMEOUT)
                 if (device?.keepScreenOn != null) add(QuickItem.KEEP_SCREEN_ON)
                 add(QuickItem.AUTO_ROTATE)
-                // Connections: switched only with root (no Android page instead)
+                // Direct switches require root; Android's connection controls are available without it.
                 if (hasRoot && wifi != null) add(QuickItem.WIFI)
                 if (hasRoot && bluetooth != null) add(QuickItem.BLUETOOTH)
+                if (wifi != null) add(QuickItem.WIFI_SETTINGS)
+                if (bluetooth != null) add(QuickItem.BLUETOOTH_SETTINGS)
                 if (airplane != null) add(QuickItem.AIRPLANE_MODE)
                 // Controller
-                if (device?.vibration != null) add(QuickItem.VIBRATION)
-                if (haptics != null) add(QuickItem.HAPTICS)
                 if (device?.controllerLayout != null) add(QuickItem.CONTROLLER_LAYOUT)
                 if (device?.triggerMode != null) add(QuickItem.TRIGGERS)
                 if (device?.gamepadMouse != null) add(QuickItem.GAMEPAD_MOUSE)
@@ -666,8 +671,16 @@ class QuickPanelState(
     private fun moveDiscordFriend(step: Int) {
         val friends = discordPresence?.friends?.value.orEmpty()
         if (friends.isEmpty()) return
-        discordFallbackIndex = Math.floorMod(discordFriendIndex + step, friends.size)
-        discordFocusedFriendId = friends[discordFallbackIndex].id.takeIf(String::isNotBlank)
+        discordFallbackIndex = Math.floorMod(discordFriendIndex + 1 + step, friends.size + 1) - 1
+        discordFocusedFriendId = friends.getOrNull(discordFallbackIndex)?.id?.takeIf(String::isNotBlank)
+        sound(UiSound.MOVE)
+    }
+
+    fun focusDiscordSelf() {
+        if (!isDiscordFriendList()) return
+        railFocused = false
+        discordFallbackIndex = -1
+        discordFocusedFriendId = null
         sound(UiSound.MOVE)
     }
 
@@ -680,7 +693,7 @@ class QuickPanelState(
             controller.enableMessaging()
             return
         }
-        openDiscordFriend(discordFriendIndex)
+        if (discordFriendIndex >= 0) openDiscordFriend(discordFriendIndex)
     }
 
     /** A tap on a page's icon. */
@@ -877,6 +890,11 @@ class QuickPanelState(
                 val on = bluetooth?.on == true
                 controls.setBluetoothOn(!on)
                 bluetooth = BluetoothStatus(on = !on)
+            }
+            QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS -> {
+                val opened = if (item == QuickItem.WIFI_SETTINGS) controls.openWifiSettings() else controls.openBluetoothSettings()
+                connectionSettingsError = if (opened) null else item
+                if (opened) actions.close()
             }
             QuickItem.AUTO_ROTATE -> if (canSetBrightness) {
                 controls.setAutoRotate(!autoRotate)

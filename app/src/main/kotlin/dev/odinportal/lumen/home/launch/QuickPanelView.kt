@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import dev.odinportal.lumen.home.shell.BatteryInfo
 import dev.odinportal.lumen.home.shell.sliderDrag
+import dev.odinportal.lumen.home.shell.tapToFocus
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenScaled
 import dev.odinportal.lumen.home.ui.SETTINGS_OUTLINE_RADIUS_SU
@@ -270,8 +271,12 @@ private fun DiscordOverview(
     val friends = controller?.friends?.collectAsState()?.value.orEmpty()
     val friendBounds = remember { mutableMapOf<Int, Pair<Float, Float>>() }
     val selectedIndex = state.discordFriendIndex
-    LaunchedEffect(selectedIndex, friends.map { it.id }, state.railFocused, account.status) {
-        if (state.railFocused || account.status != DiscordLoginStatus.SIGNED_IN || friends.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(selectedIndex, friends.map { it.id }, state.railFocused, account.status, account.communicationEnabled) {
+        if (state.railFocused || account.status != DiscordLoginStatus.SIGNED_IN || !account.communicationEnabled) return@LaunchedEffect
+        if (selectedIndex == -1) {
+            scroll.animateScrollTo(0)
+            return@LaunchedEffect
+        }
         withFrameNanos { }
         val selected = friendBounds[selectedIndex] ?: return@LaunchedEffect
         val ahead = friendBounds[(selectedIndex + 2).coerceAtMost(friends.lastIndex)] ?: selected
@@ -296,7 +301,22 @@ private fun DiscordOverview(
         verticalArrangement = Arrangement.spacedBy(10.su),
     ) {
         val profile = account.profile
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.su)) {
+        val selfSelected = account.status == DiscordLoginStatus.SIGNED_IN && account.communicationEnabled &&
+            !state.railFocused && selectedIndex == -1
+        val selfFocus = if (account.status == DiscordLoginStatus.SIGNED_IN && account.communicationEnabled) {
+            Modifier.tapToFocus(selfSelected, onFocus = state::focusDiscordSelf, onActivate = {})
+        } else Modifier
+        Row(
+            Modifier.fillMaxWidth()
+                .testTag("discordSelf")
+                .semantics { selected = selfSelected }
+                .clip(RoundedCornerShape(6.su))
+                .background(if (selfSelected) Deck.rail else Color.Transparent)
+                .then(selfFocus)
+                .padding(8.su),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.su),
+        ) {
             DiscordAvatar(profile?.avatarUrl, account.username ?: "D", sizeSu = 48f)
             Column(verticalArrangement = Arrangement.spacedBy(2.su)) {
                 LText(
@@ -1256,6 +1276,14 @@ internal fun rowLook(state: QuickPanelState, item: QuickItem): RowLook = when (i
         val bluetooth = state.bluetooth
         RowLook(LumenIcon.BLUETOOTH, bluetooth?.audioDevice?.let { "Bluetooth · $it" } ?: "Bluetooth", switchOn = bluetooth?.on == true)
     }
+    QuickItem.WIFI_SETTINGS -> RowLook(
+        LumenIcon.WIFI, "Wi-Fi networks", "Open",
+        why = if (state.connectionSettingsError == item) "Couldn't open Wi-Fi settings." else null,
+    )
+    QuickItem.BLUETOOTH_SETTINGS -> RowLook(
+        LumenIcon.BLUETOOTH, "Bluetooth devices", "Open",
+        why = if (state.connectionSettingsError == item) "Couldn't open Bluetooth settings." else null,
+    )
     QuickItem.AUTO_ROTATE -> if (state.canSetBrightness) {
         RowLook(LumenIcon.REFRESH, "Auto-rotate", switchOn = state.autoRotate)
     } else {
@@ -1380,7 +1408,7 @@ internal fun sectionOf(item: QuickItem): String = when (item) {
     QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.NIGHT_LIGHT, QuickItem.KEEP_SCREEN_ON,
     QuickItem.REFRESH_RATE, QuickItem.SCREEN_TIMEOUT,
     -> "DISPLAY"
-    QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
+    QuickItem.WIFI, QuickItem.BLUETOOTH, QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.AIRPLANE_MODE -> "CONNECTIONS"
     QuickItem.PERFORMANCE_MODE, QuickItem.FAN -> "PERFORMANCE"
     QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE -> "CONTROLLER"
     QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS -> "LIGHTS"

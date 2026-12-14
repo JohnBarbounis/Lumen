@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.4
+
+- Smooth Spotlight artwork and row transitions.
+- Allow navigation to your Discord profile in quick controls.
+- Remove vibration and touch vibration controls from quick settings.
+- Open Wi-Fi networks and Bluetooth devices from quick settings.
+- Restore Discord automatically when internet access returns.
+
 ## 3.0.3
 
 - Keep Spotlight as the only home layout; remove Library, Shelf and Art Book.

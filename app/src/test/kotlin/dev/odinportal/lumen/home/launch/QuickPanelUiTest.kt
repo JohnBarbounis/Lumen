@@ -172,10 +172,12 @@ class QuickPanelUiTest {
         compose.onNodeWithText("40%").assertExists()
         compose.onNodeWithText("Interface sounds").assertDoesNotExist()
         compose.onNodeWithText("SOUND").assertExists()
-        // no root: no Wi-Fi or Bluetooth row, no Performance page; nothing removed comes back
+        // Direct switches need root; Android's connection controls do not.
         compose.onNodeWithTag(tagOf(QuickItem.WIFI)).assertDoesNotExist()
         compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH)).assertDoesNotExist()
-        compose.onNodeWithText("CONNECTIONS").assertDoesNotExist()
+        compose.onNodeWithText("CONNECTIONS").assertExists()
+        compose.onNodeWithTag(tagOf(QuickItem.WIFI_SETTINGS)).assertExists()
+        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH_SETTINGS)).assertExists()
         compose.onNodeWithTag(tabTagOf(QuickTab.PERFORMANCE)).assertDoesNotExist()
         // Screenshot only with root; game actions stay directly below the banner.
         for (gone in listOf("Home", "Screenshot", "Notifications")) compose.onNodeWithText(gone).assertDoesNotExist()
@@ -273,9 +275,26 @@ class QuickPanelUiTest {
             assertFriendVisible((index + 2).coerceAtMost(friends.lastIndex))
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
+        assertEquals(-1, state.discordFriendIndex)
+        val self = compose.onNodeWithTag("discordSelf", useUnmergedTree = true)
+        self.assertIsSelected()
+        val area = compose.onNodeWithTag(SCROLL_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(self.fetchSemanticsNode().positionInRoot.y >= area.positionInRoot.y - 1f)
+        assertFalse(self.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(null, discord.conversationFriendId.value)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
         assertEquals(0, state.discordFriendIndex)
         assertFriendVisible(0)
+        self.performScrollTo().performTouchInput { click() }
+        assertEquals(-1, state.discordFriendIndex)
+        self.assertIsSelected()
+        assertEquals(null, discord.conversationFriendId.value)
         press(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(friends.lastIndex, state.discordFriendIndex)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        assertEquals(0, state.discordFriendIndex)
+        press(KeyEvent.KEYCODE_DPAD_UP, 2)
         assertEquals(friends.lastIndex, state.discordFriendIndex)
         assertFriendVisible(friends.lastIndex)
         press(KeyEvent.KEYCODE_DPAD_UP, 4)
@@ -287,6 +306,23 @@ class QuickPanelUiTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertFriendVisible(state.discordFriendIndex)
+    }
+
+    @Test
+    fun discordWithNoFriendsKeepsYourProfileSelectedWithoutOpeningAConversation() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        start(onRail = true, discordPresence = discord)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithTag("discordSelf", useUnmergedTree = true).assertIsSelected()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(-1, state.discordFriendIndex)
+        assertEquals(null, discord.conversationFriendId.value)
     }
 
     @Test
@@ -376,7 +412,7 @@ class QuickPanelUiTest {
         assertFocused(QuickItem.SWITCH_GAME)
         val order = listOf(
             QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI, QuickItem.BLUETOOTH,
-            QuickItem.SCREENSHOT,
+            QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.SCREENSHOT,
         )
         for (item in order) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -441,6 +477,15 @@ class QuickPanelUiTest {
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(listOf("auto on", "auto off", "dnd access"), controls.calls)
         assertEquals(listOf("close"), actions.calls)
+    }
+
+    @Test
+    fun connectionSettingsWorkByControllerAndTouchWithoutRoot() {
+        start(initial = QuickItem.WIFI_SETTINGS)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithTag(tagOf(QuickItem.BLUETOOTH_SETTINGS)).performScrollTo().performClick()
+        assertEquals(listOf("wifi settings", "bluetooth settings"), controls.calls)
+        assertEquals(listOf("close", "close"), actions.calls)
     }
 
     @Test
@@ -606,13 +651,10 @@ class QuickPanelUiTest {
         compose.waitForIdle()
         compose.onNodeWithTag(choiceTagOf(QuickItem.FAN, 5)).assertIsSelected()
         assertFocused(QuickItem.FAN)
-        // Vibration is in Settings' Controller section
         press(KeyEvent.KEYCODE_BUTTON_L1, times = 2)
-        compose.onNodeWithTag(sliderTagOf(QuickItem.VIBRATION), useUnmergedTree = true).performScrollTo().performTouchInput { click(Offset(width - 1f, centerY)) }
-        compose.waitForIdle()
-        assertFocused(QuickItem.VIBRATION)
-        compose.onNodeWithText("100%").assertExists()
-        assertEquals(listOf("performance 1", "fan 5", "vibration 10"), controls.calls)
+        compose.onNodeWithText("Vibration").assertDoesNotExist()
+        compose.onNodeWithText("Touch vibration").assertDoesNotExist()
+        assertEquals(listOf("performance 1", "fan 5"), controls.calls)
     }
 
     @Test

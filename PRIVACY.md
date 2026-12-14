@@ -75,7 +75,7 @@ Steam games GameNative has installed: Lumen keeps just each game's Steam app num
 when, on the device (not in backups), and no screen or notification text. Nothing else it sees is stored, and nothing
 leaves the device. For Quick settings, Lumen can also change the screen
 brightness, screen timeout, touch vibration, auto-rotate and Do Not Disturb once you allow each in Android's settings, and reads
-whether Wi-Fi and Bluetooth are on. With notification access, its Notifications page lists your current notifications and can
+whether Wi-Fi and Bluetooth are on. Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. With notification access, its Notifications page lists your current notifications and can
 clear them; their text is only shown, never stored. On an AYN handheld whose built-in root service (PServer) Lumen can use,
 Quick settings also allows those for Lumen itself, switches Wi-Fi, Bluetooth, airplane mode and battery saver, shows the
 connected Wi-Fi network's name, reads and sets the device's performance mode, fan mode and vibration strength, and reads the

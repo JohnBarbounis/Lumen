@@ -183,6 +183,22 @@ class AndroidQuickControls(
         return bluetoothStatus(on, outputs)
     }
 
+    override fun openWifiSettings(): Boolean =
+        startConnectionSettings(Intent(Settings.Panel.ACTION_WIFI)) || startConnectionSettings(Intent(Settings.ACTION_WIFI_SETTINGS))
+
+    override fun openBluetoothSettings(): Boolean = startConnectionSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
+    private fun startConnectionSettings(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), dev.odinportal.lumen.home.display.MainDisplayLaunch.options())
+        true
+    } catch (error: android.content.ActivityNotFoundException) {
+        android.util.Log.w("QuickControls", "Android connection settings unavailable", error)
+        false
+    } catch (error: SecurityException) {
+        android.util.Log.w("QuickControls", "Android connection settings denied", error)
+        false
+    }
+
     override fun hasRoot(): Boolean = root?.available == true
 
     override fun setWifiOn(on: Boolean) {

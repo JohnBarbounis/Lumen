@@ -32,6 +32,7 @@ class FakeQuickControls(
 ) : QuickControls {
     val calls = mutableListOf<String>()
     var accessOpens = true
+    var connectionSettingsOpen = true
 
     /** The brightness set by hand before automatic brightness took over, shown again when it is turned off. */
     private var manualBrightness = brightness ?: 50
@@ -81,6 +82,14 @@ class FakeQuickControls(
     }
     override fun wifi(): WifiStatus? = wifiNow
     override fun bluetooth(): BluetoothStatus? = bluetoothNow
+    override fun openWifiSettings(): Boolean {
+        calls += "wifi settings"
+        return connectionSettingsOpen
+    }
+    override fun openBluetoothSettings(): Boolean {
+        calls += "bluetooth settings"
+        return connectionSettingsOpen
+    }
     override fun hasRoot(): Boolean = root
     override fun setWifiOn(on: Boolean) {
         calls += if (on) "wifi on" else "wifi off"
@@ -291,7 +300,7 @@ class QuickPanelStateTest {
     @Test
     fun onlyRealControlsGetARowInTheOrderTheyAreUsed() {
         val panel = state()
-        assertEquals(listOf(QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE), panel.items)
+        assertEquals(listOf(QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS), panel.items)
         // one item a row
         assertTrue(panel.rows.all { it.size == 1 })
         // no root, no tuning, nothing of Lumen's: no Performance, Appearance or External display
@@ -302,7 +311,7 @@ class QuickPanelStateTest {
         controls.brightness = null
         controls.autoAvailable = false
         controls.steps = 0
-        assertEquals(listOf(QuickItem.AUTO_ROTATE), state().items)
+        assertEquals(listOf(QuickItem.AUTO_ROTATE, QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS), state().items)
     }
 
     @Test
@@ -313,7 +322,7 @@ class QuickPanelStateTest {
         assertEquals(
             listOf(
                 QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI,
-                QuickItem.BLUETOOTH, QuickItem.SCREENSHOT,
+                QuickItem.BLUETOOTH, QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.SCREENSHOT,
             ),
             state().items,
         )
@@ -322,6 +331,22 @@ class QuickPanelStateTest {
         controls.bluetoothNow = null
         assertFalse(QuickItem.WIFI in state().items)
         assertFalse(QuickItem.BLUETOOTH in state().items)
+        assertFalse(QuickItem.WIFI_SETTINGS in state().items)
+        assertFalse(QuickItem.BLUETOOTH_SETTINGS in state().items)
+    }
+
+    @Test
+    fun connectionSettingsOpenWithoutRootAndShowFailures() {
+        val panel = state(QuickItem.WIFI_SETTINGS)
+        panel.press(InputAction.CONFIRM)
+        assertEquals(listOf("wifi settings"), controls.calls)
+        assertEquals(listOf("close"), actions.calls)
+
+        controls.connectionSettingsOpen = false
+        panel.tap(QuickItem.BLUETOOTH_SETTINGS)
+        assertEquals(listOf("wifi settings", "bluetooth settings"), controls.calls)
+        assertEquals(listOf("close"), actions.calls)
+        assertEquals("Couldn't open Bluetooth settings.", rowLook(panel, QuickItem.BLUETOOTH_SETTINGS).why)
     }
 
     @Test
@@ -363,7 +388,7 @@ class QuickPanelStateTest {
             walked += panel.focused
         }
         assertEquals(panel.items, walked.distinct())
-        assertEquals(QuickItem.AUTO_ROTATE, panel.focused)
+        assertEquals(QuickItem.BLUETOOTH_SETTINGS, panel.focused)
         repeat(10) { panel.press(InputAction.UP) }
         assertEquals(QuickItem.VOLUME, panel.focused)
     }
@@ -735,7 +760,7 @@ class QuickPanelStateTest {
             QuickTab.SETTINGS to listOf(
                 QuickItem.VOLUME, QuickItem.MONO_AUDIO, QuickItem.BRIGHTNESS, QuickItem.NIGHT_LIGHT, QuickItem.REFRESH_RATE,
                 QuickItem.KEEP_SCREEN_ON, QuickItem.SCREEN_TIMEOUT, QuickItem.WIFI, QuickItem.BLUETOOTH,
-                QuickItem.AIRPLANE_MODE, QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS,
+                QuickItem.WIFI_SETTINGS, QuickItem.BLUETOOTH_SETTINGS, QuickItem.AIRPLANE_MODE, QuickItem.VIBRATION, QuickItem.HAPTICS, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS,
                 QuickItem.GAMEPAD_MOUSE, QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR, QuickItem.LIGHT_BRIGHTNESS, QuickItem.SCREENSHOT,
             ),
             QuickTab.DISCORD to listOf(QuickItem.DISCORD_OVERVIEW),
@@ -1153,6 +1178,7 @@ class QuickPanelStateTest {
         }
         assertEquals(all.distinct(), all)
         val device = QuickItem.entries.dropWhile { it != QuickItem.BRIGHTNESS }.takeWhile { it != QuickItem.SCREEN_TIMEOUT }
+            .filter { it != QuickItem.VIBRATION }
         assertTrue(all.containsAll(device))
     }
 
@@ -1330,7 +1356,7 @@ class QuickPanelStateTest {
     @Test
     fun chooseSetsTheControllerSettingsToo() {
         controls.withDeviceRoot(ALL_TUNING)
-        val panel = state(QuickItem.VIBRATION)
+        val panel = state(QuickItem.CONTROLLER_LAYOUT)
         panel.choose(QuickItem.CONTROLLER_LAYOUT, 0)
         assertEquals(QuickItem.CONTROLLER_LAYOUT, panel.focused)
         panel.choose(QuickItem.TRIGGERS, 1)
@@ -1375,29 +1401,17 @@ class QuickPanelStateTest {
     }
 
     @Test
-    fun vibrationStepsByTenthsWithinItsRange() {
+    fun vibrationControlsAreNotOfferedEvenWhenAvailable() {
         controls.withDeviceRoot(DeviceTuning(vibration = 9))
-        val panel = state(QuickItem.VIBRATION)
-        assertEquals("90%", rowLook(panel, QuickItem.VIBRATION).value)
-        panel.press(InputAction.RIGHT, InputAction.RIGHT)
-        assertEquals(10, panel.tuning?.vibration)
-        assertEquals("100%", rowLook(panel, QuickItem.VIBRATION).value)
-        // the second Right, at full, went on to the icon column; Left comes back
-        assertTrue(panel.railFocused)
-        panel.press(InputAction.LEFT)
-        assertFalse(panel.railFocused)
-        assertEquals(10, panel.tuning?.vibration)
-        panel.setLevel(QuickItem.VIBRATION, 0.04f)
-        assertEquals(0, panel.tuning?.vibration)
-        // Left at nothing stays on the slider
-        panel.press(InputAction.LEFT)
-        assertEquals(0, panel.tuning?.vibration)
-        assertFalse(panel.railFocused)
+        controls.hapticsNow = true
+        val panel = state()
+        assertFalse(QuickItem.VIBRATION in panel.items)
+        assertFalse(QuickItem.HAPTICS in panel.items)
         panel.setLevel(QuickItem.VIBRATION, 0.5f)
-        assertEquals(5, panel.tuning?.vibration)
-        // A does nothing on a slider
-        panel.press(InputAction.CONFIRM)
-        assertEquals(listOf("vibration 10", "vibration 0", "vibration 5"), controls.calls)
+        panel.tap(QuickItem.HAPTICS)
+        assertEquals(emptyList<String>(), controls.calls)
+        assertEquals(9, panel.tuning?.vibration)
+        assertEquals(true, controls.hapticsNow)
     }
 
     @Test
@@ -1693,7 +1707,7 @@ class QuickPanelStateTest {
         plain.refresh()
         plain.tapTab(QuickTab.SETTINGS)
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
-        assertTrue(QuickItem.HAPTICS in plain.items)
+        assertFalse(QuickItem.HAPTICS in plain.items)
         // Appearance rows only appear when Lumen can read a value.
         lumen.background = HomeBackground.GAME_ART
         assertEquals(listOf(QuickItem.HOME_BACKGROUND), state(QuickItem.HOME_BACKGROUND).items)
