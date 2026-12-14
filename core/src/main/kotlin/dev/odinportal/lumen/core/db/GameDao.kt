@@ -36,6 +36,12 @@ interface GameDao {
     @Query("SELECT id FROM games WHERE manual = 1 AND id IN (:ids)")
     suspend fun manualIds(ids: List<String>): List<String>
 
+    @Query("SELECT * FROM games WHERE source = 'ANDROID_NATIVE' AND manual = 1")
+    suspend fun manualAndroidGames(): List<GameEntity>
+
+    @Query("UPDATE games SET componentClass = :componentClass, installed = :installed WHERE id = :id AND source = 'ANDROID_NATIVE' AND manual = 1")
+    suspend fun updateManualAndroidLaunch(id: String, componentClass: String?, installed: Boolean)
+
     /** Upserts discovered rows but never touches a row the user added by hand with the same id. */
     @Transaction
     suspend fun upsertDiscovered(rows: List<DiscoveredGameRow>) {
@@ -97,12 +103,19 @@ interface GameDao {
 
     /**
      * Replaces what one source discovered: rows the source no longer reports become uninstalled
-     * (kept for their overrides and sessions), manual rows follow the provider's install state.
+     * (kept for their overrides and sessions). Manual provider rows follow the provider; Android rows use their own
+     * launcher availability, leaving their overrides and history intact.
      */
     @Transaction
-    suspend fun replaceDiscovered(source: String, rows: List<DiscoveredGameRow>, providerInstalled: Boolean) {
+    suspend fun replaceDiscovered(
+        source: String,
+        rows: List<DiscoveredGameRow>,
+        providerInstalled: Boolean,
+        manualAndroidLaunches: Map<String, String?> = emptyMap(),
+    ) {
         markDiscoveredUninstalled(source)
-        setManualInstalled(source, providerInstalled)
+        if (source != "ANDROID_NATIVE") setManualInstalled(source, providerInstalled)
+        manualAndroidLaunches.forEach { (id, component) -> updateManualAndroidLaunch(id, component, component != null) }
         upsertDiscovered(rows)
     }
 

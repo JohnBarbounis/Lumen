@@ -32,8 +32,8 @@ class AndroidNativeSource(private val context: Context) : LibrarySource {
 
         val apps = launchers
             .filter { isLibraryGame(it.activityInfo.applicationInfo, homeApps) }
-            .distinctBy { it.activityInfo.packageName }
-            .map { it.toDiscoveredGame(pm) }
+            .groupBy { it.activityInfo.packageName }
+            .map { (packageName, activities) -> preferredActivity(pm, packageName, activities).toDiscoveredGame(pm) }
         // games that are another app's shortcut pinned to Lumen ([PinnedShortcuts]), kept by every scan
         return apps + PinnedShortcuts.discover(context)
     }
@@ -53,10 +53,17 @@ class AndroidNativeSource(private val context: Context) : LibrarySource {
     /** [packageName] as a game whatever its category (the player adds it from Apps), or null when it has no launcher. */
     fun entryFor(packageName: String): DiscoveredGame? {
         val pm = context.packageManager
-        return pm.queryIntentActivities(
+        val activities = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName),
             PackageManager.ResolveInfoFlags.of(0),
-        ).firstOrNull()?.toDiscoveredGame(pm)
+        )
+        if (activities.isEmpty()) return null
+        return preferredActivity(pm, packageName, activities).toDiscoveredGame(pm)
+    }
+
+    private fun preferredActivity(pm: PackageManager, packageName: String, activities: List<ResolveInfo>): ResolveInfo {
+        val component = pm.getLaunchIntentForPackage(packageName)?.component
+        return activities.firstOrNull { it.activityInfo.name == component?.className } ?: activities.first()
     }
 
     private fun ResolveInfo.toDiscoveredGame(pm: PackageManager): DiscoveredGame {

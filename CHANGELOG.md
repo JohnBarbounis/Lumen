@@ -2,6 +2,8 @@
 
 ## 3.0.4
 
+- Refresh manually added Android games after app updates or uninstalling.
+
 - Smooth Spotlight artwork and row transitions.
 - Allow navigation to your Discord profile in quick controls.
 - Remove vibration and touch vibration controls from quick settings.

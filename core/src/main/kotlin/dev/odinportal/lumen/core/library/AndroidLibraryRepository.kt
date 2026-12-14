@@ -600,8 +600,17 @@ class AndroidLibraryRepository(
         // the PC host's imported apps are Moonlight games too: a rescan of the pins keeps them while Moonlight is there; an
         // imported app the player also pinned is one game (same id) and keeps its host mark
         val games = if (source.source == GameSource.MOONLIGHT && providerInstalled) (importedHostGames() + discovered).distinctBy { it.id } else discovered
+        val manualAndroidLaunches = if (source.source == GameSource.ANDROID_NATIVE) {
+            val native = AndroidNativeSource(context)
+            val discoveredById = games.associateBy { it.id }
+            gameDao.manualAndroidGames()
+                .filter { it.id == GameIds.android(it.packageName) && PinnedShortcuts.shortcutId(it.launchExtras) == null }
+                .associate { game ->
+                    game.id to (discoveredById[game.id] ?: native.entryFor(game.packageName))?.componentClass
+                }
+        } else emptyMap()
         val now = clock()
-        gameDao.replaceDiscovered(source.source.name, games.map { it.toRow(now) }, providerInstalled)
+        gameDao.replaceDiscovered(source.source.name, games.map { it.toRow(now) }, providerInstalled, manualAndroidLaunches)
         return SourceRefreshResult(source.source, discovered.size, null, source.folderProblem)
     }
 

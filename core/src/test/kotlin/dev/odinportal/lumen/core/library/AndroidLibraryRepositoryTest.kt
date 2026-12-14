@@ -107,6 +107,37 @@ class AndroidLibraryRepositoryTest {
     }
 
     @Test
+    fun manualAndroidGameRefreshesItsActivityAndTracksUninstallWithoutLosingHistory() = runBlocking {
+        val id = GameIds.android("example.game")
+        val repo = repository()
+        val original = DiscoveredGame(id, "Game", "example.game", "example.game.Old", GameSource.ANDROID_NATIVE)
+        native.games = listOf(original)
+        repo.refresh()
+        val stored = db.gameDao().get(id)!!
+        db.gameDao().upsertManual(stored.copy(manual = true))
+        repo.setFavourite(id, true)
+        repo.setCustomTitle(id, "My Game")
+        db.sessionDao().insert(SessionEntity(0, id, "example.game", 1_000, 61_000, "ANDROID_NATIVE", null))
+
+        native.games = listOf(original.copy(componentClass = "example.game.New"))
+        repo.refresh()
+        assertEquals("example.game.New", db.gameDao().get(id)!!.componentClass)
+        assertTrue(db.gameDao().get(id)!!.favourite)
+        assertEquals("My Game", db.gameDao().get(id)!!.customTitle)
+        assertEquals(60_000L, db.sessionDao().playStats(id)!!.totalPlayMillis)
+
+        native.games = emptyList()
+        repo.refresh()
+        assertFalse(db.gameDao().get(id)!!.installed)
+        assertEquals(0, repo.games.awaitSize(0).size)
+        native.games = listOf(original.copy(componentClass = "example.game.New"))
+        repo.refresh()
+        assertTrue(db.gameDao().get(id)!!.installed)
+        assertTrue(db.gameDao().get(id)!!.favourite)
+        assertEquals(60_000L, db.sessionDao().playStats(id)!!.totalPlayMillis)
+    }
+
+    @Test
     fun hiddenGamesMoveToHiddenList() = runBlocking {
         native.games = listOf(discovered("android:a", "Alpha"), discovered("android:b", "Beta"))
         val repo = repository()
@@ -138,6 +169,9 @@ class AndroidLibraryRepositoryTest {
         val repo = repository()
         assertEquals(id, repo.hideAndroidApp(packageName))
         assertEquals(id, repo.hiddenGames.awaitSize(1).single().id)
+        repo.refresh()
+        assertTrue(db.gameDao().get(id)!!.installed)
+        assertTrue(repo.hiddenGames.awaitSize(1).single().isAppOnly)
         repo.setFavourite(id, true)
         repo.setHidden(id, false)
         repo.hiddenGames.first { it.isEmpty() }
