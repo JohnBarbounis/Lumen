@@ -297,8 +297,8 @@ class OverlayLaunchCover(
     internal companion object {
         private const val TAG = "LumenLaunch"
 
-        /** Selene gives up after 45 s: a launcher or dialog may be waiting for the player. A safety net, not the trigger. */
-        private const val GIVE_UP_MS = 45_000L
+        /** A safety net in case a launcher or dialog is waiting for the player. */
+        private const val GIVE_UP_MS = 20_000L
 
         /** Android binds a service turned back on within a moment; a launch waits no longer than this for it. */
         const val CONNECT_WAIT_MS = 1_500L
