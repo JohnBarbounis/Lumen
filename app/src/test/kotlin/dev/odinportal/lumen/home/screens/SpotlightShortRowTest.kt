@@ -8,7 +8,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.input.InputRouter
@@ -30,8 +29,7 @@ import org.robolectric.annotation.Config
 import dev.odinportal.lumen.home.theme.LumenSpacing
 
 /**
- * QA 2026-12-05: Spotlight with only two games (All · Installed). The focused game rests in the anchor slot as in a long
- * row, and the last game's title beside it stays on screen.
+ * Spotlight with only two games (All · Installed): the focused game rests in the anchor slot as in a long row.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w832dp-h468dp-land-xhdpi")
@@ -72,7 +70,7 @@ class SpotlightShortRowTest {
     private fun x(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.x
 
     @Test
-    fun theLastOfTwoGamesRestsInTheAnchorSlotWithItsTitleOnScreen() {
+    fun theLastOfTwoGamesRestsInTheAnchorSlotWithoutADuplicateTitle() {
         start()
         // the cards at the start of the row: with the third one focused the row is unscrolled and it rests in the anchor slot
         repeat(12) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
@@ -83,13 +81,12 @@ class SpotlightShortRowTest {
         val slotTag = cardTags[LumenSpacing.SPOTLIGHT_ANCHOR_SLOT]
         compose.onNodeWithTag(slotTag).assertIsFocused()
         val slotX = x(slotTag)
+        compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertExists()
 
         repeat(cardTags.size - LumenSpacing.SPOTLIGHT_ANCHOR_SLOT + 1) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         compose.onNodeWithTag(HomeKeys.tile("g2")).assertIsFocused()
         assertEquals("the last game rests in the anchor slot", slotX, x(HomeKeys.tile("g2")), 2f)
-        val title = compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).fetchSemanticsNode()
-        val right = title.positionInRoot.x + title.size.width
-        val screen = compose.onRoot().fetchSemanticsNode().size.width
-        assertTrue("the title (right edge $right) stays on the screen ($screen)", right <= screen)
+        compose.onNodeWithTag(SPOTLIGHT_TITLE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(HomeKeys.SPOTLIGHT_NAME).assertExists()
     }
 }

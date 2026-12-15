@@ -500,7 +500,6 @@ internal fun SpotlightContent(
                     }
                     FocusedTileTitle(
                         intro = intro,
-                        selectedGame = selectedGame,
                         focusedTileIndex = focusedTileIndex,
                         cardOpen = cardOpen,
                         listState = listState,
@@ -904,7 +903,6 @@ private class SpotlightShowcaseActions(private val controller: ShellController) 
 @Composable
 private fun FocusedTileTitle(
     intro: IntroClock,
-    selectedGame: State<GameView?>,
     focusedTileIndex: MutableIntState,
     cardOpen: Boolean,
     listState: LazyListState,
@@ -916,7 +914,7 @@ private fun FocusedTileTitle(
     // Selene's ScheduleTitle: gone at once on a move (and while a direction is held), back 230 ms later over 200 ms. A new
     // tile, a new name in the same slot or a new row (L2 / R2) each count as a move.
     val index = focusedTileIndex.intValue
-    val text = cardTitle ?: selectedGame.value?.title.orEmpty()
+    val text = cardTitle.orEmpty()
     val shown = TitleFor(index, text, rowKey)
     val fade = remember { Animatable(0f) }
     // what the fade belongs to: until the effect below has restarted for a move it is the previous title's, and the new
@@ -925,12 +923,12 @@ private fun FocusedTileTitle(
     LaunchedEffect(shown) {
         fade.snapTo(0f)
         fadedFor.value = shown
-        if (index < 0) return@LaunchedEffect
+        if (index < 0 || cardTitle == null) return@LaunchedEffect
         if (motion.reduced) return@LaunchedEffect fade.snapTo(1f)
         kotlinx.coroutines.delay(TITLE_DELAY_MILLIS)
         fade.animateTo(1f, tween(TITLE_FADE_MILLIS, easing = LinearEasing))
     }
-    if (index < 0) return
+    if (index < 0 || cardTitle == null) return
     val leftOffsetPx = scale.px((if (cardOpen) SPOTLIGHT_ARTWORK_WIDTH else LumenSpacing.SPOTLIGHT_TILE * LumenFocus.tile.scale) + LumenSpacing.S18)
     val topPx = scale.px(LumenSpacing.S16 + LumenSpacing.SPOTLIGHT_TILE + LumenSpacing.S12)
     LText(
