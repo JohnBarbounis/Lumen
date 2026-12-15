@@ -59,7 +59,7 @@ private sealed interface ArtChoicesLoad {
  * keeps the focused one as the game's [kind] (as Next art does) and goes back, B goes back.
  */
 @Composable
-fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, gameId: String, kind: ArtKind) {
+fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, gameId: String, kind: ArtKind, discordOnly: Boolean = false) {
     val game = controller.deps.library.game(gameId)
     var load by remember(gameId, kind) { mutableStateOf<ArtChoicesLoad>(ArtChoicesLoad.Loading) }
     LaunchedEffect(gameId, kind) {
@@ -83,8 +83,17 @@ fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, game
     fun pick(choice: ArtChoice) {
         if (game == null) return
         controller.sounds.play(UiSound.CONFIRM)
-        controller.useProviderArt(game, kind, choice)
-        controller.back()
+        if (discordOnly) {
+            val current = controller.deps.metadata.gameOverrides.value[gameId] ?: dev.odinportal.lumen.core.metadata.GameMetadataOverrides()
+            controller.deps.scope.launch {
+                controller.deps.metadata.setGameOverrides(gameId, current.copy(discordArtworkUrl = choice.url))
+                controller.showNotice(game.title, "Discord image set", dev.odinportal.lumen.home.shell.NoticeKind.DONE)
+                controller.back()
+            }
+        } else {
+            controller.useProviderArt(game, kind, choice)
+            controller.back()
+        }
     }
 
     InitialFocus(focus, choices.size) { keys.take(1) }
@@ -138,7 +147,7 @@ fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, game
             color = colors.inkAt(0.5f),
             maxLines = 1,
         )
-        LText(kind.label, type.screenTitle, Modifier.padding(bottom = 24.su), maxLines = 1)
+        LText(if (discordOnly) "Discord image" else kind.label, type.screenTitle, Modifier.padding(bottom = 24.su), maxLines = 1)
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when (val state = load) {
                 ArtChoicesLoad.Loading -> SeleneLoadingMark(colors.ink, Modifier.align(Alignment.Center).size(96.su))

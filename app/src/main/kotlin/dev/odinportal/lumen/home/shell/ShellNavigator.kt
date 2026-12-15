@@ -40,6 +40,8 @@ sealed interface Destination {
     /** [playWith]: opens on Play with (a failed launch's way out); Back still lands on the options. */
     /** [playOn]: opens on Play on, the list of the places a game in several sources can start from. */
     data class GameOptions(val gameId: String, val playWith: Boolean = false, val playOn: Boolean = false) : Destination
+    data class GameInfo(val gameId: String) : Destination
+    data class GameInfoText(val gameId: String, val field: String) : Destination
     data object Capabilities : Destination
     data object HiddenGames : Destination
     data object TabOrder : Destination
@@ -127,7 +129,11 @@ sealed interface Destination {
     data class GameName(val gameId: String) : Destination
 
     /** SteamGridDB's pictures of [kind] for a game, to choose one from (Game options > Artwork). */
-    data class ArtworkPicker(val gameId: String, val kind: dev.odinportal.lumen.core.metadata.ArtKind) : Destination
+    data class ArtworkPicker(
+        val gameId: String,
+        val kind: dev.odinportal.lumen.core.metadata.ArtKind,
+        val discordOnly: Boolean = false,
+    ) : Destination
 }
 
 @Stable

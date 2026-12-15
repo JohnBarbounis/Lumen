@@ -4,6 +4,7 @@
 
 - Reveal the game after 20 seconds if the loading screen is still waiting.
 - Refresh manually added Android games after app updates or uninstalling.
+- Edit per-game information and screenshots, and set custom Discord Rich Presence artwork.
 ## 3.0.4
 
 

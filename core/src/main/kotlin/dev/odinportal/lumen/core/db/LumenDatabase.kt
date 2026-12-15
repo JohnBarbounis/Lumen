@@ -7,9 +7,9 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [GameEntity::class, SessionEntity::class, MetadataEntity::class, MetadataMatchEntity::class],
+    entities = [GameEntity::class, SessionEntity::class, MetadataEntity::class, MetadataMatchEntity::class, GameMetadataOverrideEntity::class],
     views = [PlayStats::class],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

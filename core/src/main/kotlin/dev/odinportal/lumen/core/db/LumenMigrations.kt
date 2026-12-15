@@ -152,8 +152,19 @@ object LumenMigrations {
         }
     }
 
+    /** Player-authored metadata and screenshot overrides survive future provider refreshes. */
+    val MIGRATION_12_13 = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `game_metadata_overrides` (`gameId` TEXT NOT NULL, `lookupName` TEXT, " +
+                    "`description` TEXT, `developer` TEXT, `publisher` TEXT, `releaseDate` TEXT, `genresJson` TEXT, " +
+                    "`screenshotsJson` TEXT, `discordArtworkUrl` TEXT, PRIMARY KEY(`gameId`))",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
+        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
     )
 }

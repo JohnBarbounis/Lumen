@@ -55,6 +55,20 @@ data class MetadataMatchEntity(
     val igdbId: Long? = null,
 )
 
+/** Player-authored game information, kept separately so metadata refreshes never overwrite it. */
+@Entity(tableName = "game_metadata_overrides")
+data class GameMetadataOverrideEntity(
+    @PrimaryKey val gameId: String,
+    val lookupName: String?,
+    val description: String?,
+    val developer: String?,
+    val publisher: String?,
+    val releaseDate: String?,
+    val genresJson: String?,
+    val screenshotsJson: String?,
+    val discordArtworkUrl: String?,
+)
+
 /** The artwork columns the library merges into [dev.odinportal.lumen.core.library.GameEntry]. */
 data class MetadataArtRow(
     val gameId: String,

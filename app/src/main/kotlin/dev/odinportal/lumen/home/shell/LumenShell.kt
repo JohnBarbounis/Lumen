@@ -259,6 +259,8 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.RetroAchievementsSignIn -> dev.odinportal.lumen.home.screens.RetroAchievementsSignInScreen(controller, entry)
                 is Destination.NotInstalled -> NotInstalledScreen(controller, entry, destination.gameId)
                 is Destination.GameOptions -> GameOptionsScreen(controller, entry, destination.gameId, playWith = destination.playWith, playOn = destination.playOn)
+                is Destination.GameInfo -> dev.odinportal.lumen.home.screens.GameInfoScreen(controller, entry, destination.gameId)
+                is Destination.GameInfoText -> dev.odinportal.lumen.home.screens.GameInfoTextScreen(controller, entry, destination.gameId, destination.field)
                 is Destination.Achievements -> AchievementsScreen(controller, entry, destination.gameId)
                 Destination.Search -> SearchScreen(controller, entry)
                 Destination.Apps -> AppsScreen(controller, entry)
@@ -298,7 +300,13 @@ private fun DestinationHost(controller: ShellController, saveableStateHolder: Sa
                 Destination.Collections -> dev.odinportal.lumen.home.screens.CollectionsScreen(controller, entry)
                 Destination.Platforms -> dev.odinportal.lumen.home.screens.CollectionsScreen(controller, entry, platforms = true)
                 is Destination.GameName -> dev.odinportal.lumen.home.screens.GameNameScreen(controller, entry, destination.gameId)
-                is Destination.ArtworkPicker -> dev.odinportal.lumen.home.screens.ArtworkPickerScreen(controller, entry, destination.gameId, destination.kind)
+                is Destination.ArtworkPicker -> dev.odinportal.lumen.home.screens.ArtworkPickerScreen(
+                    controller,
+                    entry,
+                    destination.gameId,
+                    destination.kind,
+                    discordOnly = destination.discordOnly,
+                )
                 is Destination.CollectionName ->
                     dev.odinportal.lumen.home.screens.CollectionNameScreen(controller, entry, destination.collectionId, destination.gameId, destination.platform)
             }

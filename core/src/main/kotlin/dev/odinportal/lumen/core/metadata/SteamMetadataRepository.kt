@@ -10,6 +10,7 @@ import android.util.Log
 import dev.odinportal.lumen.core.db.GameEntity
 import dev.odinportal.lumen.core.db.LumenDatabase
 import dev.odinportal.lumen.core.db.MetadataEntity
+import dev.odinportal.lumen.core.db.GameMetadataOverrideEntity
 import dev.odinportal.lumen.core.db.MetadataMatchEntity
 import dev.odinportal.lumen.core.db.MetadataStatus
 import dev.odinportal.lumen.core.library.GameEntry
@@ -108,6 +109,7 @@ class SteamMetadataRepository(
     private val metadataDao = database.metadataDao()
 
     private val userFiles = UserArtFiles(File(context.filesDir, "user_art"))
+    private val customScreenshotsRoot = File(context.filesDir, "user_game_screenshots")
     @Volatile private var wideGridAccessAvailable = false
 
     /** The pictures the player chose, by game and kind, as file URIs: laid over the downloaded art in [all]. */
@@ -115,6 +117,10 @@ class SteamMetadataRepository(
 
     override val userArt: StateFlow<Map<String, Set<ArtKind>>> = userUris
         .map { all -> all.mapValues { it.value.keys } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    override val gameOverrides: StateFlow<Map<String, GameMetadataOverrides>> = metadataDao.observeOverrides()
+        .map { rows -> rows.associate { it.gameId to it.toOverrides() } }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     init {
@@ -127,7 +133,8 @@ class SteamMetadataRepository(
         metadataDao.observeAll(),
         metadataDao.observeSteamMatches(),
         userUris,
-    ) { rows, steamMatches, chosen ->
+        metadataDao.observeOverrides(),
+    ) { rows, steamMatches, chosen, overrideRows ->
         val steamApps = steamMatches.mapNotNull { m -> m.providerId.toIntOrNull()?.takeIf { it > 0 }?.let { m.gameId to it } }.toMap()
         val downloaded = rows.filter { it.status == MetadataStatus.OK }.associate { row ->
             val wide = File(gameDir(row.gameId), WIDE_GRID_FILE).takeIf { !row.artEvicted && it.isFile }
@@ -137,17 +144,26 @@ class SteamMetadataRepository(
             )
             row.gameId to metadata
         }
-        if (chosen.isEmpty()) {
-            downloaded
-        } else {
-            // the player's pictures win, a game with none of the downloaded art too
-            val merged = downloaded.toMutableMap()
-            for ((gameId, uris) in chosen) {
-                val blur = uris[ArtKind.BACKGROUND]?.let { UserArtFiles.blurUri(userFiles.dir(gameId), it) }
-                merged[gameId] = (downloaded[gameId] ?: GameMetadata(gameId)).withUserArt(uris, blur)
-            }
-            merged
+        val merged = downloaded.toMutableMap()
+        for ((gameId, uris) in chosen) {
+            val blur = uris[ArtKind.BACKGROUND]?.let { UserArtFiles.blurUri(userFiles.dir(gameId), it) }
+            merged[gameId] = (merged[gameId] ?: GameMetadata(gameId)).withUserArt(uris, blur)
         }
+        for (row in overrideRows) {
+            val override = row.toOverrides()
+            val current = merged[row.gameId] ?: GameMetadata(row.gameId)
+            merged[row.gameId] = current.copy(
+                description = override.description ?: current.description,
+                developer = override.developer ?: current.developer,
+                publisher = override.publisher ?: current.publisher,
+                releaseDate = override.releaseDate ?: current.releaseDate,
+                genres = override.genres ?: current.genres,
+                screenshotUris = override.screenshots ?: current.screenshotUris,
+                screenshotFullUris = override.screenshots ?: current.screenshotFullUris,
+                discordArtworkUrl = override.discordArtworkUrl,
+            )
+        }
+        merged
     }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val ingest = MutableStateFlow<IngestState>(IngestState.Idle)
@@ -250,16 +266,18 @@ class SteamMetadataRepository(
     override fun metadata(gameId: String): Flow<GameMetadata?> = all.map { it[gameId] }.distinctUntilChanged()
 
     /**
-     * The best public cover URL for Discord, when game-art downloads are allowed. The UI keeps using its local copy;
-     * Discord cannot fetch it, so this resolves a source URL from the same providers without downloading the image.
+     * The public artwork URL for Discord, preferring a game-specific player override. Discord cannot fetch local files.
      */
     suspend fun discordArtworkUrl(gameId: String): String? = withContext(Dispatchers.IO + PresenceArtworkRequest()) {
+        metadataDao.getOverride(gameId)?.discordArtworkUrl?.takeIf(::isDiscordArtworkUrl)?.let { return@withContext it }
         val pause = pauseReason.value
         if (wanted()?.gameArt != true || userPaused() ||
             (pause != null && pause != IngestPolicy.PAUSE_GAME_RUNNING)
         ) return@withContext null
         val game = gameDao.get(gameId) ?: return@withContext null
-        val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
+        val title = metadataDao.getOverride(gameId)?.lookupName?.takeIf { it.isNotBlank() }
+            ?: game.customTitle?.takeIf { it.isNotBlank() }
+            ?: game.title
         val sgdb = sgdbAccess()
         val match = resolveMatch(game, title, sgdb, force = false)
         val collected = collect(match, title, sgdb) ?: return@withContext null
@@ -645,7 +663,9 @@ class SteamMetadataRepository(
         if (wanted()?.gameArt != true) return emptyList()
         val sgdb = sgdbAccess() ?: return emptyList()
         val game = gameDao.get(gameId) ?: return emptyList()
-        val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
+        val title = metadataDao.getOverride(gameId)?.lookupName?.takeIf { it.isNotBlank() }
+            ?: game.customTitle?.takeIf { it.isNotBlank() }
+            ?: game.title
         val match = metadataDao.match(gameId)
         val sgdbGameId = if (kind == ArtKind.WIDE_GRID) {
             wideGridGameId(game, title, sgdb, match)
@@ -739,6 +759,95 @@ class SteamMetadataRepository(
         }
     }
 
+    override suspend fun setGameOverrides(gameId: String, overrides: GameMetadataOverrides) = withContext(Dispatchers.IO) {
+        val previous = metadataDao.getOverride(gameId)?.toOverrides()
+        if (overrides.isEmpty) {
+            metadataDao.deleteOverride(gameId)
+            screenshotDirectory(gameId).deleteRecursively()
+        } else {
+            metadataDao.upsertOverride(overrides.toEntity(gameId))
+        }
+        if (previous?.screenshots != null && overrides.screenshots == null) {
+            screenshotDirectory(gameId).deleteRecursively()
+        }
+        if (previous?.lookupName != overrides.lookupName) {
+            metadataDao.match(gameId)?.takeIf { !it.manual }?.let { metadataDao.deleteMatch(gameId) }
+        }
+    }
+
+    override suspend fun clearGameOverrides(gameId: String) = withContext(Dispatchers.IO) {
+        metadataDao.deleteOverride(gameId)
+        screenshotDirectory(gameId).deleteRecursively()
+        Unit
+    }
+
+    override suspend fun addGameScreenshot(gameId: String, uri: String): Boolean = withContext(Dispatchers.IO) {
+        val bytes = try {
+            context.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readNBytes(MetadataHttp.MAX_IMAGE_BYTES + 1) }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } ?: return@withContext false
+        if (bytes.isEmpty() || bytes.size > MetadataHttp.MAX_IMAGE_BYTES) return@withContext false
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext false
+
+        val directory = screenshotDirectory(gameId)
+        if (!directory.exists() && !directory.mkdirs()) return@withContext false
+        val bitmap = ArtProcessor.decode(bytes, Derivative.SCREENSHOT_FULL.width, Derivative.SCREENSHOT_FULL.height)
+            ?: return@withContext false
+        val file = File(directory, "${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}.webp")
+        ArtProcessor.writeWebp(bitmap, file, alpha = false)
+
+        val current = metadataDao.getOverride(gameId)?.toOverrides() ?: GameMetadataOverrides()
+        val base = current.screenshots.orEmpty()
+        if (base.size >= MAX_SCREENSHOTS) {
+            file.delete()
+            return@withContext false
+        }
+        val updated = current.copy(screenshots = base + Uri.fromFile(file).toString())
+        metadataDao.upsertOverride(updated.toEntity(gameId))
+        true
+    }
+
+    override suspend fun removeGameScreenshot(gameId: String, uri: String) = withContext(Dispatchers.IO) {
+        val current = metadataDao.getOverride(gameId)?.toOverrides() ?: GameMetadataOverrides()
+        val base = current.screenshots ?: return@withContext
+        val updatedScreenshots = base.filterNot { it == uri }
+        val file = Uri.parse(uri).path?.let(::File)
+        val directory = screenshotDirectory(gameId).canonicalFile
+        if (file != null && file.canonicalFile.parentFile == directory) file.delete()
+        metadataDao.upsertOverride(current.copy(screenshots = updatedScreenshots).toEntity(gameId))
+    }
+
+    private fun screenshotDirectory(gameId: String): File =
+        File(customScreenshotsRoot, URLEncoder.encode(gameId, Charsets.UTF_8))
+
+    private fun GameMetadataOverrideEntity.toOverrides() = GameMetadataOverrides(
+        lookupName = lookupName,
+        description = description,
+        developer = developer,
+        publisher = publisher,
+        releaseDate = releaseDate,
+        genres = genresJson?.let(MetadataMapping::decodeStrings),
+        screenshots = screenshotsJson?.let(MetadataMapping::decodeStrings),
+        discordArtworkUrl = discordArtworkUrl,
+    )
+
+    private fun GameMetadataOverrides.toEntity(gameId: String) = GameMetadataOverrideEntity(
+        gameId = gameId,
+        lookupName = lookupName,
+        description = description,
+        developer = developer,
+        publisher = publisher,
+        releaseDate = releaseDate,
+        genresJson = genres?.let(MetadataMapping::encodeStrings),
+        screenshotsJson = screenshots?.let(MetadataMapping::encodeStrings),
+        discordArtworkUrl = discordArtworkUrl,
+    )
+
     /** Game options > Next square art (Selene's): the next of SteamGridDB's squares for [gameId], fetched now. */
     override fun nextSquareArt(gameId: String) {
         scope.launch(ingestDispatcher) {
@@ -771,7 +880,9 @@ class SteamMetadataRepository(
         for (row in metadataDao.getAll()) {
             if (row.status != MetadataStatus.OK || row.artEvicted) continue
             val game = gameDao.get(row.gameId) ?: continue
-            val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
+            val title = metadataDao.getOverride(row.gameId)?.lookupName?.takeIf { it.isNotBlank() }
+                ?: game.customTitle?.takeIf { it.isNotBlank() }
+                ?: game.title
             val dir = (row.heroUri ?: row.coverUri)?.let { Uri.parse(it).path }?.let(::File)?.parentFile?.takeIf { it.isDirectory } ?: continue
             val bitmap = try {
                 val appId = IngestPolicy.steamAppIdOf(game) ?: metadataDao.match(row.gameId)?.takeIf { it.provider == MetadataProviders.STEAM }?.providerId?.toIntOrNull()
@@ -1105,7 +1216,9 @@ class SteamMetadataRepository(
         val wanted = wanted() ?: throw DownloadsStopped()
         val game = gameDao.get(gameId) ?: return
         val existing = metadataDao.get(gameId)
-        val title = game.customTitle?.takeIf { it.isNotBlank() } ?: game.title
+        val title = metadataDao.getOverride(gameId)?.lookupName?.takeIf { it.isNotBlank() }
+            ?: game.customTitle?.takeIf { it.isNotBlank() }
+            ?: game.title
         val staleHostApp = IngestPolicy.isStaleStreamHostApp(game.source, title, existing) && metadataDao.match(gameId)?.manual != true
         if (!force && !staleHostApp && !IngestPolicy.isDue(existing, clock(), wanted.gameArt, roomForEvicted())) {
             if (wanted.gameArt && existing != null && IngestPolicy.isLogoRetryDue(existing, clock())) {
@@ -1250,7 +1363,8 @@ class SteamMetadataRepository(
     }
 
     private suspend fun resolveMatch(game: GameEntity, title: String, sgdb: SgdbAccess?, force: Boolean): Match {
-        val knownAppId = IngestPolicy.steamAppIdOf(game)
+        val hasCustomLookupName = metadataDao.getOverride(game.id)?.lookupName?.isNotBlank() == true
+        val knownAppId = if (hasCustomLookupName) null else IngestPolicy.steamAppIdOf(game)
         val stored = metadataDao.match(game.id)
         // a streaming host's own app (Desktop...): Moonlight's box art only, never a game of the same name
         if (stored?.manual != true && IngestPolicy.isStreamHostApp(game.source, title)) {

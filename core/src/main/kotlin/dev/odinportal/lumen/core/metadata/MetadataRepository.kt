@@ -29,7 +29,25 @@ data class GameMetadata(
     val steamAppId: Int? = null,
     /** A separate landscape grid for Spotlight, never the background or square tile. */
     val wideGridUri: String? = null,
+    /** A public image URL explicitly chosen for this game's Discord Rich Presence. */
+    val discordArtworkUrl: String? = null,
 )
+
+/** Locally authored per-game values. Null means use the provider's value; an empty screenshot list hides provider shots. */
+data class GameMetadataOverrides(
+    val lookupName: String? = null,
+    val description: String? = null,
+    val developer: String? = null,
+    val publisher: String? = null,
+    val releaseDate: String? = null,
+    val genres: List<String>? = null,
+    val screenshots: List<String>? = null,
+    val discordArtworkUrl: String? = null,
+) {
+    val isEmpty: Boolean
+        get() = lookupName == null && description == null && developer == null && publisher == null &&
+            releaseDate == null && genres == null && screenshots == null && discordArtworkUrl == null
+}
 
 sealed interface IngestState {
     data object Idle : IngestState
@@ -49,6 +67,14 @@ interface MetadataRepository {
 
     /** The games the player chose pictures for, and which ones (Game options > Artwork). */
     val userArt: StateFlow<Map<String, Set<ArtKind>>> get() = NoUserArt
+
+    /** Player-authored per-game metadata, independent of provider refreshes. */
+    val gameOverrides: StateFlow<Map<String, GameMetadataOverrides>> get() = NoGameOverrides
+
+    suspend fun setGameOverrides(gameId: String, overrides: GameMetadataOverrides) = Unit
+    suspend fun clearGameOverrides(gameId: String) = Unit
+    suspend fun addGameScreenshot(gameId: String, uri: String): Boolean = false
+    suspend fun removeGameScreenshot(gameId: String, uri: String) = Unit
 
     /** [gameId]'s [kind] from the picture at [uri] (a document the player picked). False when it can't be read as a picture. */
     suspend fun setUserArt(gameId: String, kind: ArtKind, uri: String): Boolean = false
@@ -84,3 +110,4 @@ interface MetadataRepository {
 
 private val NoArtPending: StateFlow<Set<String>> = MutableStateFlow(emptySet())
 private val NoUserArt: StateFlow<Map<String, Set<ArtKind>>> = MutableStateFlow(emptyMap())
+private val NoGameOverrides: StateFlow<Map<String, GameMetadataOverrides>> = MutableStateFlow(emptyMap())

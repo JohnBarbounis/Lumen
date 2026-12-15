@@ -325,6 +325,41 @@ class LumenMigrationTest {
     }
 
     @Test
+    fun migrationTwelveToThirteenAddsPerGameOverridesWithoutChangingExistingData() = runBlocking {
+        createVersion(12)
+        SQLiteDatabase.openDatabase(context.getDatabasePath(dbName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("UPDATE games SET favourite = 1 WHERE id = 'android:com.example'")
+            db.execSQL(
+                "INSERT INTO metadata (gameId, description, fetchedAtMillis) " +
+                    "VALUES ('android:com.example', 'Fetched description', 77)",
+            )
+        }
+
+        val db = Room.databaseBuilder(context, LumenDatabase::class.java, dbName)
+            .addMigrations(*LumenMigrations.ALL)
+            .build()
+            .also { room = it }
+
+        assertEquals("Fetched description", db.metadataDao().get("android:com.example")!!.description)
+        assertEquals(true, db.gameDao().get("android:com.example")!!.favourite)
+        db.metadataDao().upsertOverride(
+            GameMetadataOverrideEntity(
+                gameId = "android:com.example",
+                lookupName = "Custom lookup",
+                description = "Custom description",
+                developer = null,
+                publisher = null,
+                releaseDate = null,
+                genresJson = null,
+                screenshotsJson = "[]",
+                discordArtworkUrl = "https://images.example/game.webp",
+            ),
+        )
+        assertEquals("Custom lookup", db.metadataDao().getOverride("android:com.example")!!.lookupName)
+        assertEquals("[]", db.metadataDao().getOverride("android:com.example")!!.screenshotsJson)
+    }
+
+    @Test
     fun migrationTenToElevenKeepsEveryGameInTheLibraryWithItsData() = runBlocking {
         createVersion(10)
         SQLiteDatabase.openDatabase(context.getDatabasePath(dbName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->

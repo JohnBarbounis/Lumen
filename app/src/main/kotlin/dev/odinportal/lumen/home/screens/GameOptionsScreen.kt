@@ -454,6 +454,9 @@ private fun gameOptions(controller: ShellController, game: GameEntry, emulatorCh
         })
     }
     add(GameOption("Artwork", null, LumenIcon.COLLECTION, opens = true) { open(OptionLevel.ARTWORK) })
+    add(GameOption("Game information", "Screenshots, details and Rich Presence image.", LumenIcon.EDIT, opens = true) {
+        controller.navigate(Destination.GameInfo(game.id))
+    })
     // Selene's last two rows, each asking first. Remove takes any game out of the lists (a rescan doesn't bring it back;
     // Settings > Hidden games does); Android's own games uninstall through Android.
     add(GameOption("Remove from library", null, LumenIcon.CLOSE, warn = true) { askRemove(controller, game) })

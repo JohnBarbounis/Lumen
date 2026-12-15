@@ -62,4 +62,16 @@ interface MetadataDao {
 
     @Query("DELETE FROM metadata_match WHERE gameId = :gameId")
     suspend fun deleteMatch(gameId: String)
+
+    @Query("SELECT * FROM game_metadata_overrides")
+    fun observeOverrides(): Flow<List<GameMetadataOverrideEntity>>
+
+    @Query("SELECT * FROM game_metadata_overrides WHERE gameId = :gameId")
+    suspend fun getOverride(gameId: String): GameMetadataOverrideEntity?
+
+    @Upsert
+    suspend fun upsertOverride(override: GameMetadataOverrideEntity)
+
+    @Query("DELETE FROM game_metadata_overrides WHERE gameId = :gameId")
+    suspend fun deleteOverride(gameId: String)
 }
