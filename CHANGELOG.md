@@ -1,12 +1,16 @@
 # Changelog
 
+## 3.0.5
+
+- Edit game information and screenshots, refresh with a custom lookup name, and choose a Discord Rich Presence image.
+- Make the Now Playing indicator green.
+
 ## 3.0.4.1
 
 - Reveal the game after 20 seconds if the loading screen is still waiting.
 - Refresh manually added Android games after app updates or uninstalling.
-- Edit per-game information and screenshots, and set custom Discord Rich Presence artwork.
-## 3.0.4
 
+## 3.0.4
 
 - Smooth Spotlight artwork and row transitions.
 - Allow navigation to your Discord profile in quick controls.
