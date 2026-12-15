@@ -540,12 +540,13 @@ fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Selene's "now playing" chip (`Main.xaml` under the logo): a pulsing success dot and NOW PLAYING, on light glass with an
+ * Selene's "now playing" chip (`Main.xaml` under the logo): a pulsing green dot and NOW PLAYING, on light glass with an
  * ink-25 edge. Selene's "Continue where you left off" after it is left out (it restates the chip; AGENTS.md §1a).
  */
 @Composable
 fun NowPlayingChip(modifier: Modifier = Modifier) {
     val colors = Lumen.colors
+    val playingColor = colors.fixed.nowPlaying
     val type = Lumen.typography
     val scale = Lumen.scale
     val motion = Lumen.motion
@@ -578,12 +579,12 @@ fun NowPlayingChip(modifier: Modifier = Modifier) {
                         scaleY = grow
                         alpha = 0.45f * (1f - ring)
                     }
-                    .background(colors.success, Lumen.shapes.circle),
+                    .background(playingColor, Lumen.shapes.circle),
             )
-            Box(Modifier.size(9.su).background(colors.success, Lumen.shapes.circle))
+            Box(Modifier.size(9.su).background(playingColor, Lumen.shapes.circle))
         }
         Spacer(Modifier.width(9.su))
-        LText("NOW PLAYING", type.badge.copy(fontSize = scale.sp(14f)), color = colors.success)
+        LText("NOW PLAYING", type.badge.copy(fontSize = scale.sp(14f)), color = playingColor)
     }
 }
 

@@ -67,6 +67,7 @@ object LumenAlpha {
 @Immutable
 class FixedColors(
     val noticeRed: Color = Color(0xFFFF453A),
+    val nowPlaying: Color = Color(0xFF34C759),
     val gold: Color = Color(0xFFE8C46A),
     val silver: Color = Color(0xFFB8BBC0),
     val bronze: Color = Color(0xFFCD8E5E),
