@@ -20,6 +20,8 @@ android {
         version = release(37) { minorApiLevel = 2 }
     }
 
+    val hasDiscordSdk = file("libs/discord_partner_sdk.aar").isFile
+
     defaultConfig {
         applicationId = "dev.odinportal.lumen.home"
         minSdk = 33
@@ -28,9 +30,11 @@ android {
         versionCode = 12
         versionName = "3.0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++20"
+        if (hasDiscordSdk) {
+            externalNativeBuild {
+                cmake {
+                    cppFlags += "-std=c++20"
+                }
             }
         }
         // the deployed artwork server (server/art-proxy), e.g. -Plumen.artServerUrl=https://lumen-art.<account>.workers.dev;
@@ -91,13 +95,21 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-        prefab = true
+        prefab = hasDiscordSdk
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "4.1.2"
+    if (hasDiscordSdk) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "4.1.2"
+            }
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            kotlin.directories.add(if (hasDiscordSdk) "src/withDiscord/kotlin" else "src/withoutDiscord/kotlin")
         }
     }
 
@@ -118,7 +130,9 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":privileged"))
-    implementation(files("libs/discord_partner_sdk.aar"))
+    if (file("libs/discord_partner_sdk.aar").isFile) {
+        implementation(files("libs/discord_partner_sdk.aar"))
+    }
     implementation(libs.browser)
 
     implementation(platform(libs.compose.bom))

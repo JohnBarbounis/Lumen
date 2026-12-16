@@ -855,7 +855,8 @@ class QuickPanelState(
 
     private fun activate(item: QuickItem) {
         if (item !in items()) return
-        sound(UiSound.CONFIRM)
+        // closeGame() triggers ShellController.closeRunningGame(), which already plays UiSound.CONFIRM.
+        if (item != QuickItem.CLOSE_GAME) sound(UiSound.CONFIRM)
         when (item) {
             QuickItem.RETURN_TO_GAME -> actions.returnToGame()
             QuickItem.CLOSE_GAME -> actions.closeGame()

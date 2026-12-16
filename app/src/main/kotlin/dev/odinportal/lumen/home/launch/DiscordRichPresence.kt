@@ -12,7 +12,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.os.SystemClock
-import com.discord.socialsdk.DiscordSocialSdkInit
 import dev.odinportal.lumen.core.metadata.CredentialStore
 import dev.odinportal.lumen.core.metadata.DiscordAuthTokens
 import org.json.JSONArray
@@ -118,31 +117,71 @@ internal class AndroidDiscordPresencePlatform : DiscordPresencePlatform {
     private var events: DiscordPresenceEvents? = null
 
     override fun attachActivity(activity: Activity) {
-        DiscordSocialSdkInit.setEngineActivity(activity)
+        if (!DiscordSdkBridge.available) return
+        DiscordSdkBridge.setEngineActivity(activity)
         if (!loaded) {
-            System.loadLibrary("lumen_discord")
+            DiscordSdkBridge.loadNative()
             loaded = true
         }
     }
 
     override fun start(applicationId: String, events: DiscordPresenceEvents): Boolean {
+        if (!DiscordSdkBridge.available) return false
         this.events = events
         return nativeStart(applicationId)
     }
 
-    override fun runCallbacks() = nativeRunCallbacks()
-    override fun authorize() = nativeAuthorize()
-    override fun authorizeForMessages() = nativeAuthorizeForMessages()
-    override fun connect(accessToken: String, refreshToken: String) = nativeConnect(accessToken, refreshToken)
-    override fun refresh(refreshToken: String) = nativeRefresh(refreshToken)
-    override fun loadMessageSummaries() = nativeLoadMessageSummaries()
-    override fun openConversation(recipientId: String) = nativeOpenConversation(recipientId)
-    override fun sendMessage(recipientId: String, content: String) = nativeSendMessage(recipientId, content)
-    override fun setChatVisible(visible: Boolean) = nativeSetChatVisible(visible)
-    override fun update(title: String, artworkUrl: String?) = nativeUpdate(title, artworkUrl)
-    override fun clear() = nativeClear()
-    override fun disconnect() = nativeDisconnect()
-    override fun signOut() = nativeSignOut()
+    override fun runCallbacks() {
+        if (DiscordSdkBridge.available) nativeRunCallbacks()
+    }
+
+    override fun authorize() {
+        if (DiscordSdkBridge.available) nativeAuthorize()
+    }
+
+    override fun authorizeForMessages() {
+        if (DiscordSdkBridge.available) nativeAuthorizeForMessages()
+    }
+
+    override fun connect(accessToken: String, refreshToken: String) {
+        if (DiscordSdkBridge.available) nativeConnect(accessToken, refreshToken)
+    }
+
+    override fun refresh(refreshToken: String) {
+        if (DiscordSdkBridge.available) nativeRefresh(refreshToken)
+    }
+
+    override fun loadMessageSummaries() {
+        if (DiscordSdkBridge.available) nativeLoadMessageSummaries()
+    }
+
+    override fun openConversation(recipientId: String) {
+        if (DiscordSdkBridge.available) nativeOpenConversation(recipientId)
+    }
+
+    override fun sendMessage(recipientId: String, content: String) {
+        if (DiscordSdkBridge.available) nativeSendMessage(recipientId, content)
+    }
+
+    override fun setChatVisible(visible: Boolean) {
+        if (DiscordSdkBridge.available) nativeSetChatVisible(visible)
+    }
+
+    override fun update(title: String, artworkUrl: String?) {
+        if (DiscordSdkBridge.available) nativeUpdate(title, artworkUrl)
+    }
+
+    override fun clear() {
+        if (DiscordSdkBridge.available) nativeClear()
+    }
+
+    override fun disconnect() {
+        if (DiscordSdkBridge.available) nativeDisconnect()
+    }
+
+    override fun signOut() {
+        if (DiscordSdkBridge.available) nativeSignOut()
+    }
 
     private fun onNativeTokensUpdated(accessToken: String, refreshToken: String, grantedScopes: String) {
         events?.onTokensUpdated(accessToken, refreshToken, grantedScopes)

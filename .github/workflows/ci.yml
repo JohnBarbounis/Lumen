@@ -28,6 +28,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore Discord Social SDK
+        env:
+          DISCORD_SDK: ${{ secrets.DISCORD_PARTNER_SDK_AAR_BASE64 }}
+        run: |
+          if [ -n "$DISCORD_SDK" ]; then
+            mkdir -p app/libs
+            printf '%s' "$DISCORD_SDK" | base64 -d > app/libs/discord_partner_sdk.aar
+          fi
+
       # No local.properties or release key needed: the SDK comes from ANDROID_HOME and debug builds use the debug key.
       # build only: the UI is checked on the device, and its unit tests are run locally while it changes
       - name: Build
