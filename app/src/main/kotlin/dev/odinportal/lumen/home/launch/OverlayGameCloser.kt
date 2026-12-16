@@ -1,5 +1,6 @@
 package dev.odinportal.lumen.home.launch
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -7,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Display
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -24,8 +26,10 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.shell.GameCloserPort
+import dev.odinportal.lumen.home.shell.LaunchOrigin
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenTheme
+import dev.odinportal.lumen.home.ui.CLOSING_COLLAPSE_MS
 import dev.odinportal.lumen.home.ui.ClosingScreen
 import dev.odinportal.lumen.home.ui.GameView
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +48,10 @@ class OverlayGameCloser(
 
     override fun canClose(): Boolean = GameScreenService.isConnected()
 
-    override fun close(game: GameView, packageName: String, onDone: (Boolean) -> Unit) {
+    override fun close(game: GameView, packageName: String, onDone: (Boolean) -> Unit) =
+        close(game, packageName, origin = null, onDone = onDone)
+
+    override fun close(game: GameView, packageName: String, origin: (() -> LaunchOrigin?)?, onDone: (Boolean) -> Unit) {
         val service = GameScreenService.service()
         if (service == null || closing) {
             onDone(false)
@@ -62,16 +69,29 @@ class OverlayGameCloser(
             setViewTreeViewModelStoreOwner(owner)
             setContent {
                 val alpha = remember { Animatable(0f) }
+                val collapse = remember { Animatable(0f) }
+                var collapseOrigin by remember { mutableStateOf<LaunchOrigin?>(null) }
                 LaunchedEffect(leaving) {
                     if (!leaving) {
                         alpha.animateTo(1f, tween(FADE_IN_MS, easing = LumenEasing.CubicOut))
                     } else {
-                        alpha.animateTo(0f, tween(FADE_OUT_MS, easing = OverlayLaunchCover.SineInOut))
+                        val resolved = if (!settings.reducedMotion) origin?.invoke() else null
+                        if (resolved != null) {
+                            collapseOrigin = resolved
+                            collapse.animateTo(1f, tween(CLOSING_COLLAPSE_MS, easing = OverlayLaunchCover.SineInOut))
+                        } else {
+                            alpha.animateTo(0f, tween(FADE_OUT_MS, easing = OverlayLaunchCover.SineInOut))
+                        }
                         main.post { remove() }
                     }
                 }
                 LumenTheme(settings = settings, reducedMotion = settings.reducedMotion) {
-                    ClosingScreen(game, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value })
+                    ClosingScreen(
+                        game,
+                        Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value },
+                        collapseProgress = collapse.value,
+                        collapseOrigin = collapseOrigin,
+                    )
                 }
             }
         }
@@ -109,19 +129,47 @@ class OverlayGameCloser(
                 // front again before the screen lifts: a failure never leaves Settings open on the player.
                 service.leaveSettings(backs) {
                     context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { home ->
+                        val options = ActivityOptions.makeCustomAnimation(context, 0, 0).apply {
+                            if (dev.odinportal.lumen.home.display.MainDisplayLaunch.pinned) {
+                                setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                            }
+                        }.toBundle()
                         runCatching {
                             context.startActivity(
                                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                                options,
                             )
                         }
                     }
-                    main.postDelayed({
+                    awaitLumenAndLeave(service, System.currentTimeMillis()) {
                         leaving = true
                         onDone(ok)
-                    }, SETTLE_MS)
+                    }
                 }
             }
         }, FADE_IN_MS.toLong())
+    }
+
+    private fun awaitLumenAndLeave(
+        service: GameScreenService,
+        startedAtMs: Long,
+        seenAtMs: Long = 0L,
+        onReady: () -> Unit,
+    ) {
+        val now = System.currentTimeMillis()
+        val elapsed = now - startedAtMs
+        val inFront = service.isLumenInFront()
+        val frontSince = when {
+            !inFront -> 0L
+            seenAtMs > 0L -> seenAtMs
+            else -> now
+        }
+        val settled = inFront && elapsed >= SETTLE_MS && (now - frontSince) >= FRONT_SETTLE_MS
+        if (settled || elapsed >= MAX_SETTLE_MS) {
+            onReady()
+            return
+        }
+        main.postDelayed({ awaitLumenAndLeave(service, startedAtMs, frontSince, onReady) }, SETTLE_POLL_MS)
     }
 
     private companion object {
@@ -129,5 +177,8 @@ class OverlayGameCloser(
         const val FADE_IN_MS = 320
         const val FADE_OUT_MS = 450
         const val SETTLE_MS = 650L
+        const val FRONT_SETTLE_MS = 160L
+        const val MAX_SETTLE_MS = 1_500L
+        const val SETTLE_POLL_MS = 50L
     }
 }

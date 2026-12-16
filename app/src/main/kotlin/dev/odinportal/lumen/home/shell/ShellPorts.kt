@@ -428,6 +428,10 @@ interface GameCloserPort {
 
     /** Shows the closing screen and ends [packageName]; [onDone] gets whether it worked. */
     fun close(game: GameView, packageName: String, onDone: (Boolean) -> Unit)
+
+    /** Shows the closing screen and collapses back to [origin] (when non-null) once [packageName] ends. */
+    fun close(game: GameView, packageName: String, origin: (() -> LaunchOrigin?)?, onDone: (Boolean) -> Unit) =
+        close(game, packageName, onDone)
 }
 
 object NoGameCloser : GameCloserPort {

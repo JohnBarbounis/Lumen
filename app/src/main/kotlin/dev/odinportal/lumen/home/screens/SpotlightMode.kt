@@ -292,6 +292,13 @@ internal fun SpotlightContent(
             wide = wideCoords != null,
         )
     }
+    val originProvider = remember { { id: String -> launchOriginFor(id) } }
+    DisposableEffect(controller) {
+        controller.spotlightOriginProvider = originProvider
+        onDispose {
+            if (controller.spotlightOriginProvider === originProvider) controller.spotlightOriginProvider = null
+        }
+    }
 
     // Selene's home: a section card (or "Background only") shows the backdrop instead of a game's art
     val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == HomeBackground.BACKGROUND_ONLY

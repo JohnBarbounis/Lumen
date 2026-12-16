@@ -4,12 +4,18 @@ import android.app.Application
 import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import dev.odinportal.lumen.home.ui.CLOSING_COLLAPSE_MS
+import dev.odinportal.lumen.home.ui.CLOSING_SCREEN_TAG
+import dev.odinportal.lumen.home.ui.ClosingScreenHost
 import dev.odinportal.lumen.core.library.GameSource
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.fakes.FakeShell
@@ -167,5 +173,41 @@ class LaunchExpansionTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test
+    fun closingScreenCollapsesBackToOriginWhenDismissed() {
+        compose.mainClock.autoAdvance = false
+        val game = GameView(fakeGame(3, GameSource.ANDROID_NATIVE), null)
+        val origin = LaunchOrigin(
+            leftPx = 120f,
+            topPx = 180f,
+            widthPx = 200f,
+            heightPx = 200f,
+            cornerPx = 14f,
+            wide = false,
+        )
+        var closing by mutableStateOf<GameView?>(game)
+        var density = 1f
+        compose.setContent {
+            density = LocalDensity.current.density
+            LumenTheme(settings = UiSettings(), reducedMotion = false) {
+                Box(Modifier.size(800.dp, 450.dp)) {
+                    ClosingScreenHost(closing, origin = { origin })
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(360L)
+        val fullBounds = compose.onNodeWithTag(CLOSING_SCREEN_TAG).getBoundsInRoot()
+        assertEquals(800f, fullBounds.right.value - fullBounds.left.value, 2f)
+
+        closing = null
+        compose.mainClock.advanceTimeBy((CLOSING_COLLAPSE_MS / 2).toLong())
+        val midBounds = compose.onNodeWithTag(CLOSING_SCREEN_TAG).getBoundsInRoot()
+        val midWidth = midBounds.right.value - midBounds.left.value
+        assertTrue("expected midWidth ($midWidth) between tile and full", midWidth in (origin.widthPx / density + 1f)..799f)
+
+        compose.mainClock.advanceTimeBy(CLOSING_COLLAPSE_MS.toLong())
+        compose.onNodeWithTag(CLOSING_SCREEN_TAG).assertDoesNotExist()
     }
 }

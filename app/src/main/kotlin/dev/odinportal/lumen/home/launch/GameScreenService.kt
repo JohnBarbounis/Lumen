@@ -512,6 +512,8 @@ class GameScreenService : AccessibilityService() {
     }
 
     /** The package of the top application window, Lumen's own included. */
+    internal fun isLumenInFront(): Boolean = topAppPackage() == packageName
+
     private fun topAppPackage(): String? {
         refreshWindows()
         val top = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION } ?: return null

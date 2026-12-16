@@ -163,7 +163,7 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
                     dev.odinportal.lumen.home.ui.PinPadHost(controller.pinPad, controller::tapPinKey)
                     // a question's own hints while it is open, not the screen's behind it
                     if (overlayOpen) HintBar(controller.dialog?.hints ?: controller.hints[current.id], Modifier.align(Alignment.BottomCenter), hintExtents)
-                    ClosingScreenHost(controller.closingGame)
+                    ClosingScreenHost(controller.closingGame, origin = controller::spotlightOrigin)
                     DimScrim(idle.screenDimmed)
                     controller.music.player?.Host()
                 } else {

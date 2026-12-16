@@ -895,6 +895,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     var launchingOrigin by mutableStateOf<LaunchOrigin?>(null)
         private set
 
+    private val lastLaunchOrigins = mutableMapOf<String, LaunchOrigin>()
+    internal var spotlightOriginProvider: ((String) -> LaunchOrigin?)? = null
+
+    fun spotlightOrigin(gameId: String): LaunchOrigin? = spotlightOriginProvider?.invoke(gameId) ?: lastLaunchOrigins[gameId]
+
     /** False while the loading screen covers a launch: it plays the GameReady chime when the game shows. */
     private var chimeWhenStopped = true
 
@@ -1298,6 +1303,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     private var waitingForCover = false
 
     private fun launchBehindCover(game: GameEntry, view: GameView, resume: Boolean, covers: Boolean, origin: LaunchOrigin? = null) {
+        if (origin != null) lastLaunchOrigins[game.id] = origin
         if (covers) {
             deps.launchCover.show(
                 view,
@@ -1555,7 +1561,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             }
         }
         if (deps.closer.canClose()) {
-            deps.closer.close(view, pkg, closed)
+            deps.closer.close(view, pkg, { spotlightOrigin(entry.id) }, closed)
             return
         }
         closingGame = view

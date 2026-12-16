@@ -53,6 +53,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import dev.odinportal.lumen.home.shell.LaunchOrigin
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -793,111 +798,203 @@ private const val SESSION_CARD_HEIGHT = 156f
  * and fades out over 450 ms once the game is gone.
  */
 @Composable
-fun ClosingScreenHost(game: GameView?) {
+fun ClosingScreenHost(game: GameView?, origin: ((String) -> LaunchOrigin?)? = null) {
     val shown = remember { mutableStateOf<GameView?>(null) }
+    val alpha = remember { Animatable(0f) }
+    val collapse = remember { Animatable(0f) }
+    var collapseOrigin by remember { mutableStateOf<LaunchOrigin?>(null) }
+    val reducedMotion = Lumen.motion.reduced
+
     if (game != null) shown.value = game
     val visible = game != null
-    val alpha by animateFloatAsState(
-        if (visible) 1f else 0f,
-        tween(if (visible) 320 else 450, easing = if (visible) LumenEasing.CubicOut else CubicInOutEasing),
-        label = "closingScreen",
-        finishedListener = { if (it == 0f) shown.value = null },
-    )
+
+    LaunchedEffect(visible, game?.id) {
+        val current = shown.value
+        if (visible) {
+            collapseOrigin = null
+            collapse.snapTo(0f)
+            alpha.animateTo(1f, tween(320, easing = LumenEasing.CubicOut))
+        } else if (current != null) {
+            val resolved = if (!reducedMotion) origin?.invoke(current.id) else null
+            if (resolved != null) {
+                collapseOrigin = resolved
+                collapse.animateTo(1f, tween(CLOSING_COLLAPSE_MS, easing = CubicInOutEasing))
+            } else {
+                alpha.animateTo(0f, tween(450, easing = CubicInOutEasing))
+            }
+            shown.value = null
+            collapseOrigin = null
+            collapse.snapTo(0f)
+        }
+    }
+
     val current = shown.value ?: return
-    ClosingScreen(current, Modifier.graphicsLayer { this.alpha = alpha })
+    ClosingScreen(
+        current,
+        Modifier.graphicsLayer { this.alpha = alpha.value },
+        collapseProgress = collapse.value,
+        collapseOrigin = collapseOrigin,
+    )
 }
+
+const val CLOSING_COLLAPSE_MS = 560
 
 private val CubicInOutEasing = androidx.compose.animation.core.Easing { t ->
     if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
 }
 
 @Composable
-fun ClosingScreen(game: GameView, modifier: Modifier = Modifier) {
+fun ClosingScreen(
+    game: GameView,
+    modifier: Modifier = Modifier,
+    collapseProgress: Float = 0f,
+    collapseOrigin: LaunchOrigin? = null,
+) {
     val scale = Lumen.scale
     val type = Lumen.typography
     val lift = remember { androidx.compose.animation.core.Animatable(18f) }
     LaunchedEffect(game.id) {
         lift.animateTo(0f, tween(520, easing = androidx.compose.animation.core.Easing { 1f - (1f - it).let { r -> r * r * r * r * r } }))
     }
-    Box(modifier.fillMaxSize().background(Color.Black).testTag(CLOSING_SCREEN_TAG)) {
-        val art = game.heroArt ?: game.tileArt
-        if (art != null) {
-            ArtImage(
-                art,
-                Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = 1.1f
-                    scaleY = 1.1f
-                    alpha = 0.55f
-                }.blur(scale.dp(40f)),
-                decodeWidth = scale.px(1280f).toInt(),
-            )
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var containerScreenOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val p = collapseProgress.coerceIn(0f, 1f)
+    val collapsing = collapseOrigin != null && p > 0f && containerSize.width > 0 && containerSize.height > 0
+    val innerAlpha = if (collapsing) (1f - p / 0.55f).coerceIn(0f, 1f) else 1f
+    val tileArtAlpha = if (collapsing) (p / 0.45f).coerceIn(0f, 1f) else 0f
+    val cardEndAlpha = if (collapsing) (1f - ((p - 0.84f) / 0.16f)).coerceIn(0f, 1f) else 1f
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                containerSize = coords.size
+                containerScreenOrigin = coords.localToScreen(androidx.compose.ui.geometry.Offset.Zero)
+            },
+    ) {
+        val cardModifier = if (collapsing) {
+            val fullW = containerSize.width.toFloat()
+            val fullH = containerSize.height.toFloat()
+            val targetLeft = collapseOrigin.leftPx - containerScreenOrigin.x
+            val targetTop = collapseOrigin.topPx - containerScreenOrigin.y
+            Modifier
+                .layout { measurable, _ ->
+                    val w = lerp(fullW, collapseOrigin.widthPx, p).roundToInt().coerceAtLeast(1)
+                    val h = lerp(fullH, collapseOrigin.heightPx, p).roundToInt().coerceAtLeast(1)
+                    val placeable = measurable.measure(Constraints.fixed(w, h))
+                    layout(placeable.width, placeable.height) {
+                        val x = lerp(0f, targetLeft, p).roundToInt()
+                        val y = lerp(0f, targetTop, p).roundToInt()
+                        placeable.place(x, y)
+                    }
+                }
+                .graphicsLayer {
+                    this.alpha = cardEndAlpha
+                    clip = true
+                    shape = RoundedCornerShape(lerp(0f, collapseOrigin.cornerPx, p))
+                }
+        } else {
+            Modifier.fillMaxSize()
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(0f to Color.Black.copy(alpha = 0x55 / 255f), 1f to Color.Black.copy(alpha = 0xB0 / 255f)),
-            ),
-        )
-        Column(
-            Modifier.align(Alignment.Center).graphicsLayer { translationY = scale.px(lift.value) },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val tile = game.tileArt
-            if (tile != null) {
-                val tileShape = Lumen.shapes.tileFace
+        Box(cardModifier.background(Color.Black).testTag(CLOSING_SCREEN_TAG)) {
+            if (collapsing) {
+                val tileArt = if (collapseOrigin.wide) game.wideGridArt ?: game.tileArt else game.tileArt
+                ArtOrGeneratedCover(
+                    game = game,
+                    art = tileArt,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = tileArtAlpha },
+                    decodeWidth = null,
+                    decodeHeight = null,
+                )
+            }
+            val art = game.heroArt ?: game.tileArt
+            if (art != null && innerAlpha > 0f) {
                 ArtImage(
-                    tile,
+                    art,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = 1.1f
+                        scaleY = 1.1f
+                        alpha = 0.55f * innerAlpha
+                    }.blur(scale.dp(12f)),
+                    decodeWidth = scale.px(320f).toInt(),
+                )
+            }
+            if (innerAlpha > 0f) {
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer { this.alpha = innerAlpha }.background(
+                        Brush.radialGradient(0f to Color.Black.copy(alpha = 0x55 / 255f), 1f to Color.Black.copy(alpha = 0xB0 / 255f)),
+                    ),
+                )
+                Column(
                     Modifier
-                        .size(220.su)
-                        .lumenDropShadow(tileShape, Shadow(radius = scale.dp(46f), color = Color.Black, alpha = 0.65f))
-                        .clip(tileShape)
-                        .border(scale.strokeDp(2f), Color.White.copy(alpha = 0x40 / 255f), tileShape),
-                    decodeWidth = scale.px(440f).toInt(),
-                    decodeHeight = scale.px(440f).toInt(),
-                    fallback = {},
-                )
-            }
-            val logo = game.logoArt
-            val title = @Composable {
-                LText(
-                    game.title,
-                    type.title.copy(fontSize = scale.sp(38f), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                    Modifier.padding(top = 34.su),
-                    maxLines = 2,
-                    color = Color.White,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-            if (logo != null) {
-                GameLogo(logo, Modifier.padding(top = 34.su).width(520.su).height(150.su), alignment = Alignment.Center, fallback = title)
-            } else {
-                title()
-            }
-            Row(Modifier.padding(top = 14.su), verticalAlignment = Alignment.CenterVertically) {
-                LText("Closing game", type.bodyLarge.copy(fontSize = scale.sp(24f)), color = Color.White.copy(alpha = 0xB8 / 255f))
-                val dots = rememberInfiniteTransition(label = "closingDots")
-                repeat(3) { i ->
-                    val dot by dots.animateFloat(
-                        initialValue = 0.25f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(
-                            tween(480, delayMillis = 0),
-                            repeatMode = RepeatMode.Reverse,
-                            initialStartOffset = androidx.compose.animation.core.StartOffset(i * 160),
-                        ),
-                        label = "closingDot$i",
-                    )
-                    Box(
-                        Modifier
-                            .padding(start = (if (i == 0) 12f else 6f).su, top = 6.su)
-                            .size(7.su)
-                            .graphicsLayer { alpha = dot }
-                            .background(Color.White, Lumen.shapes.circle),
-                    )
+                        .align(Alignment.Center)
+                        .graphicsLayer {
+                            this.alpha = innerAlpha
+                            translationY = scale.px(lift.value)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val tile = game.tileArt
+                    if (tile != null) {
+                        val tileShape = Lumen.shapes.tileFace
+                        ArtImage(
+                            tile,
+                            Modifier
+                                .size(220.su)
+                                .lumenDropShadow(tileShape, Shadow(radius = scale.dp(46f), color = Color.Black, alpha = 0.65f))
+                                .clip(tileShape)
+                                .border(scale.strokeDp(2f), Color.White.copy(alpha = 0x40 / 255f), tileShape),
+                            decodeWidth = scale.px(440f).toInt(),
+                            decodeHeight = scale.px(440f).toInt(),
+                            fallback = {},
+                        )
+                    }
+                    val logo = game.logoArt
+                    val title = @Composable {
+                        LText(
+                            game.title,
+                            type.title.copy(fontSize = scale.sp(38f), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                            Modifier.padding(top = 34.su),
+                            maxLines = 2,
+                            color = Color.White,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                    if (logo != null) {
+                        GameLogo(logo, Modifier.padding(top = 34.su).width(520.su).height(150.su), alignment = Alignment.Center, fallback = title)
+                    } else {
+                        title()
+                    }
+                    Row(Modifier.padding(top = 14.su), verticalAlignment = Alignment.CenterVertically) {
+                        LText("Closing game", type.bodyLarge.copy(fontSize = scale.sp(24f)), color = Color.White.copy(alpha = 0xB8 / 255f))
+                        val dots = rememberInfiniteTransition(label = "closingDots")
+                        repeat(3) { i ->
+                            val dot by dots.animateFloat(
+                                initialValue = 0.25f,
+                                targetValue = 1f,
+                                animationSpec = infiniteRepeatable(
+                                    tween(480, delayMillis = 0),
+                                    repeatMode = RepeatMode.Reverse,
+                                    initialStartOffset = androidx.compose.animation.core.StartOffset(i * 160),
+                                ),
+                                label = "closingDot$i",
+                            )
+                            Box(
+                                Modifier
+                                    .padding(start = (if (i == 0) 12f else 6f).su, top = 6.su)
+                                    .size(7.su)
+                                    .graphicsLayer { alpha = dot }
+                                    .background(Color.White, Lumen.shapes.circle),
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+private fun lerp(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
 
 const val CLOSING_SCREEN_TAG = "closing_screen"
 
