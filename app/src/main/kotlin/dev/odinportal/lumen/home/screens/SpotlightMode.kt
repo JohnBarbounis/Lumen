@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -86,11 +87,13 @@ import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import dev.odinportal.lumen.home.shell.Destination
+import dev.odinportal.lumen.home.shell.LaunchOrigin
 import dev.odinportal.lumen.home.shell.ScreenFocus
 import dev.odinportal.lumen.home.shell.ShellController
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenFocus
+import dev.odinportal.lumen.home.theme.LumenShapes
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.ActionPill
@@ -264,6 +267,31 @@ internal fun SpotlightContent(
     val tileShifts = remember { mutableStateMapOf<Int, State<Float>>() }
     val artworkPushes = remember { mutableStateMapOf<Int, State<Float>>() }
     val artworkOpens = remember { mutableStateMapOf<Int, State<Float>>() }
+    val tileCoords = remember { HashMap<String, LayoutCoordinates>() }
+    val expandedCoords = remember { HashMap<String, LayoutCoordinates>() }
+    fun launchOriginFor(gameId: String): LaunchOrigin? {
+        val wide = expandedGame?.id == gameId
+        val wideCoords = if (wide) expandedCoords[gameId]?.takeIf { it.isAttached } else null
+        val coords = wideCoords ?: tileCoords[gameId]?.takeIf { it.isAttached } ?: return null
+        val topLeft = coords.localToScreen(Offset.Zero)
+        val bottomRight = coords.localToScreen(Offset(coords.size.width.toFloat(), coords.size.height.toFloat()))
+        val width = (bottomRight.x - topLeft.x).coerceAtLeast(1f)
+        val height = (bottomRight.y - topLeft.y).coerceAtLeast(1f)
+        if (!topLeft.x.isFinite() || !topLeft.y.isFinite()) return null
+        val cornerPx = if (wideCoords != null) {
+            scale.px(LumenShapes.SPOTLIGHT_CARD_SU)
+        } else {
+            scale.px(LumenShapes.SPOTLIGHT_CARD_SU) * LumenFocus.tile.scale
+        }
+        return LaunchOrigin(
+            leftPx = topLeft.x,
+            topPx = topLeft.y,
+            widthPx = width,
+            heightPx = height,
+            cornerPx = cornerPx,
+            wide = wideCoords != null,
+        )
+    }
 
     // Selene's home: a section card (or "Background only") shows the backdrop instead of a game's art
     val backgroundOnly = controller.deps.uiSettings.collectAsStateWithLifecycle().value.homeBackground == HomeBackground.BACKGROUND_ONLY
@@ -484,7 +512,8 @@ internal fun SpotlightContent(
                                     ambientAllowed = chrome.idle.ambientActive,
                                     cardProgress = { artworkOpen.value },
                                     cardPush = { artworkPush.value },
-                                    onActivate = { if (moving.value != null) onDrop() else controller.launch(game.entry) },
+                                    onActivate = { if (moving.value != null) onDrop() else controller.launch(game.entry, origin = launchOriginFor(game.id)) },
+                                    onTilePlaced = { tileCoords[game.id] = it },
                                     onFocusChanged = { focused ->
                                         if (focused) {
                                             selection.value = game.id
@@ -536,6 +565,7 @@ internal fun SpotlightContent(
                                             }
                                             .introFlight(index, intro, introPlan, introPx)
                                             .testTag(expandedArtworkTag(game.id)),
+                                        onArtworkPlaced = { expandedCoords[game.id] = it },
                                     )
                                 }
                             }
@@ -586,7 +616,7 @@ internal fun SpotlightContent(
                     logoDrop = { logoDrop.value },
                     cardBottomPx = { rowTopPx.floatValue + scale.px(LumenSpacing.S16 + SPOTLIGHT_ARTWORK_HEIGHT + LumenFocus.tile.ringGapSu) },
                     focus = focus,
-                    onPlay = { selectedGame.value?.let { controller.launch(it.entry) } },
+                    onPlay = { selectedGame.value?.let { controller.launch(it.entry, origin = launchOriginFor(it.id)) } },
                     onDetails = { selectedGame.value?.let { controller.navigate(Destination.Details(it.id)) } },
                     onClose = { selectedGame.value?.let { controller.closeGame(it.entry) } },
                     onFavourite = { controller.setFavourite(it.entry, !it.entry.isFavourite) },

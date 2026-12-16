@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
@@ -399,17 +401,30 @@ fun SpotlightTile(
     modifier: Modifier = Modifier,
     shadowAlpha: () -> Float = { 1f },
     glide: GlideHighlight? = null,
+    onTilePlaced: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     SpotlightTileFrame(focus, focusKey, shift, ambientAllowed, cardProgress, cardPush, onActivate, onFocusChanged, modifier, glint = true, shadowAlpha = shadowAlpha, glide = glide) {
-        TileContent(game)
+        TileContent(game, onTilePlaced = onTilePlaced)
     }
 }
 
 /** A tile's face as the row draws it: its art (or fallback), dimmed with a download badge when not installed. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.TileContent(game: GameView, zoom: Float = LumenFocus.tile.scale) {
+private fun androidx.compose.foundation.layout.BoxScope.TileContent(
+    game: GameView,
+    zoom: Float = LumenFocus.tile.scale,
+    onTilePlaced: ((LayoutCoordinates) -> Unit)? = null,
+) {
     val notInstalled = game.entry.installState == InstallState.NOT_INSTALLED
-    TileFace(game, Modifier.fillMaxSize().notInstalledDim(notInstalled).clip(Lumen.shapes.spotlightCardClip), zoom)
+    TileFace(
+        game,
+        Modifier
+            .fillMaxSize()
+            .then(if (onTilePlaced != null) Modifier.onGloballyPositioned(onTilePlaced) else Modifier)
+            .notInstalledDim(notInstalled)
+            .clip(Lumen.shapes.spotlightCardClip),
+        zoom,
+    )
     if (notInstalled) DownloadBadge(Modifier.align(Alignment.BottomEnd).padding(end = 8.su, bottom = 8.su))
 }
 
@@ -637,7 +652,11 @@ private fun TileFace(game: GameView, modifier: Modifier, zoom: Float) {
 }
 
 @Composable
-internal fun ExpandedSpotlightArtwork(game: GameView, modifier: Modifier = Modifier) {
+internal fun ExpandedSpotlightArtwork(
+    game: GameView,
+    modifier: Modifier = Modifier,
+    onArtworkPlaced: ((LayoutCoordinates) -> Unit)? = null,
+) {
     val scale = Lumen.scale
     val shape = Lumen.shapes.spotlightCardFace
     Box(
@@ -660,6 +679,7 @@ internal fun ExpandedSpotlightArtwork(game: GameView, modifier: Modifier = Modif
         val height = decodePx(scale, SPOTLIGHT_ARTWORK_HEIGHT, 1f)
         Box(
             Modifier.fillMaxSize()
+                .then(if (onArtworkPlaced != null) Modifier.onGloballyPositioned(onArtworkPlaced) else Modifier)
                 .notInstalledDim(game.entry.installState == InstallState.NOT_INSTALLED)
                 .clip(Lumen.shapes.spotlightCardClip),
         ) {

@@ -892,6 +892,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     var launchingGame by mutableStateOf<GameView?>(null)
         private set
 
+    var launchingOrigin by mutableStateOf<LaunchOrigin?>(null)
+        private set
+
     /** False while the loading screen covers a launch: it plays the GameReady chime when the game shows. */
     private var chimeWhenStopped = true
 
@@ -899,11 +902,11 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      * Selene's Play: the loading screen fades in, the game starts behind it, and it stays over the game until the game
      * is there ([LaunchCoverPort]). An owned Steam game GameNative hasn't installed opens the install prompt instead.
      */
-    fun launch(game: GameEntry, askSource: Boolean = true) {
+    fun launch(game: GameEntry, askSource: Boolean = true, origin: LaunchOrigin? = null) {
         if (askSource) {
             // Play with chose a PC runner for this game: its shortcut there starts without asking (issue 18)
             runnerCopy(game)?.let { copy ->
-                launch(copy, askSource = false)
+                launch(copy, askSource = false, origin = origin)
                 return
             }
         }
@@ -925,13 +928,13 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                     if (PlayTime.reached(kids.limit, kidsPlayedToday())) {
                         showNotice("Play time's up", "Daily limit ${kids.limit.label}", NoticeKind.INFO)
                     } else {
-                        startLaunch(game)
+                        startLaunch(game, origin)
                     }
                 }
                 return
             }
         }
-        startLaunch(game)
+        startLaunch(game, origin)
     }
 
     /** The signed-in kids' profile's play time today (0 for anyone else). */
@@ -1012,7 +1015,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         handlePin(pad, pad.tap(index, deps.processes.now()))
     }
 
-    private fun startLaunch(game: GameEntry) {
+    private fun startLaunch(game: GameEntry, origin: LaunchOrigin? = null) {
         if (game.hostOffline) {
             // Moonlight would only show a connection error: the player hears it from Lumen instead
             val host = game.launchExtras[dev.odinportal.lumen.core.library.Integrations.MOONLIGHT_EXTRA_NAME]?.takeIf { it.isNotBlank() } ?: "the PC"
@@ -1025,7 +1028,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             return
         }
         if (serviceRestore?.isActive == true) return
-        if (keepServiceOn(thenLaunch = { launch(game, askSource = false) })) return
+        if (keepServiceOn(thenLaunch = { launch(game, askSource = false, origin = origin) })) return
         otherGameInHostedRunner(game)?.let { open ->
             askToCloseForRunner(open, game)
             return
@@ -1042,7 +1045,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             ?.let { deps.library.game(it) }
             ?.takeIf { it.packageName != game.packageName }
         if (pausedPackage == null && targetSlot == null && switchOutgoing == null) {
-            if (game.source == GameSource.EMULATION && runningPackage != game.packageName) playOverOpenEmulator(game, resumeIntent) else playFromLibrary(game, resumeIntent)
+            if (game.source == GameSource.EMULATION && runningPackage != game.packageName) playOverOpenEmulator(game, resumeIntent, origin) else playFromLibrary(game, resumeIntent, origin)
             return
         }
         // another game is paused or running behind Lumen, and/or the one being launched is already suspended in the background
@@ -1057,7 +1060,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 suspendOutgoingForSwitch(switchOutgoing, game.packageName)
             }
             // the game being launched is itself a suspended slot: bring its live task back instead of a fresh launch
-            if (targetSlot != null) resumeSlotNow(game, targetSlot) else playFromLibrary(game, resumeIntent)
+            if (targetSlot != null) resumeSlotNow(game, targetSlot) else playFromLibrary(game, resumeIntent, origin)
         }
     }
 
@@ -1090,9 +1093,9 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      * game and hangs it on "Launching game...". If its task is still there, its task is moved instead (an instant return,
      * no reload); only a genuinely gone game is launched fresh. Everything else plays as before.
      */
-    private fun playFromLibrary(game: GameEntry, resumeIntent: Boolean) {
+    private fun playFromLibrary(game: GameEntry, resumeIntent: Boolean, origin: LaunchOrigin? = null) {
         if (!GameExit.isHosted(game.source, game.packageName)) {
-            play(game, resume = resumeIntent)
+            play(game, resume = resumeIntent, origin = origin)
             return
         }
         deps.scope.launch {
@@ -1102,12 +1105,12 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 // (Hades running, Play on Persona 5 resumed Hades; user, 2026-12-10)
                 val holder = withTimeoutOrNull(PRIVILEGED_LOOK_MILLIS) { gameHoldingRunner(game.packageName) }
                 if (holder != null && holder.id != game.id) {
-                    askToCloseForRunner(holder, game) { closeGame(holder, holder.packageName) { play(game, resume = false) } }
+                    askToCloseForRunner(holder, game) { closeGame(holder, holder.packageName) { play(game, resume = false, origin = origin) } }
                     return@launch
                 }
                 if (startGame(game, resume = true, taskId = taskId)) return@launch
             }
-            play(game, resume = resumeIntent)
+            play(game, resume = resumeIntent, origin = origin)
         }
     }
 
@@ -1270,7 +1273,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
     }
 
     /** Starts [game] behind the loading screen; [resume] uses the intent that brings back the game's task if it has one. */
-    private fun play(game: GameEntry, resume: Boolean) {
+    private fun play(game: GameEntry, resume: Boolean, origin: LaunchOrigin? = null) {
         sounds.play(UiSound.GAME_STARTING)
         holdMusicForLaunch = true
         val view = GameView(game, deps.metadata.all.value[game.id])
@@ -1284,20 +1287,21 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                 } finally {
                     waitingForCover = false
                 }
-                launchBehindCover(game, view, resume, covers)
+                launchBehindCover(game, view, resume, covers, origin)
             }
             return
         }
-        launchBehindCover(game, view, resume, deps.launchCover.canCoverGames())
+        launchBehindCover(game, view, resume, deps.launchCover.canCoverGames(), origin)
     }
 
     /** A launch waiting for the loading-screen service ([LaunchCoverPort.awaitCover]); a second Play meanwhile does nothing. */
     private var waitingForCover = false
 
-    private fun launchBehindCover(game: GameEntry, view: GameView, resume: Boolean, covers: Boolean) {
+    private fun launchBehindCover(game: GameEntry, view: GameView, resume: Boolean, covers: Boolean, origin: LaunchOrigin? = null) {
         if (covers) {
             deps.launchCover.show(
                 view,
+                origin,
                 launch = { startGame(game, resume).also { started -> chimeWhenStopped = !started } },
                 onCancel = { started ->
                     holdMusicForLaunch = false
@@ -1321,8 +1325,24 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
             return
         }
         chimeWhenStopped = true
+        val expandInApp = origin != null && !deps.uiSettings.value.reducedMotion
+        launchingOrigin = if (expandInApp) origin else null
         launchingGame = view
-        if (!startGame(game, resume)) launchingGame = null
+        if (expandInApp) {
+            deps.scope.launch {
+                delay(dev.odinportal.lumen.home.launch.LaunchCoverTiming.EXPAND_MS.toLong())
+                if (launchingGame !== view) return@launch
+                if (!startGame(game, resume)) {
+                    launchingGame = null
+                    launchingOrigin = null
+                }
+            }
+        } else {
+            if (!startGame(game, resume)) {
+                launchingGame = null
+                launchingOrigin = null
+            }
+        }
     }
 
     /**
@@ -1634,15 +1654,15 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
      * nothing until the player closed it from Recents (user, 2026-12-10). The last game played in it comes back as it was
      * left; another game asks to close the open one first. Without a privileged look it plays as before.
      */
-    private fun playOverOpenEmulator(game: GameEntry, resumeIntent: Boolean) {
+    private fun playOverOpenEmulator(game: GameEntry, resumeIntent: Boolean, origin: LaunchOrigin? = null) {
         deps.scope.launch {
             val open = withTimeoutOrNull(PRIVILEGED_LOOK_MILLIS) { deps.processes.runState(game.packageName) }
-            if (open == null || !open.hasTask || !open.hasAppProcess) return@launch playFromLibrary(game, resumeIntent)
+            if (open == null || !open.hasTask || !open.hasAppProcess) return@launch playFromLibrary(game, resumeIntent, origin)
             val last = deps.library.games.value
                 .filter { it.packageName == game.packageName && it.lastPlayedAtMillis != null }
                 .maxByOrNull { it.lastPlayedAtMillis ?: 0L }
             if (last == null || last.id == game.id) {
-                playFromLibrary(game, resumeIntent = true)
+                playFromLibrary(game, resumeIntent = true, origin = origin)
                 return@launch
             }
             openDialog(
@@ -1654,7 +1674,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
                     noLabel = "Cancel",
                     warning = true,
                     widthSu = ShellDialog.WIDTH,
-                    onYes = { closeGame(last, last.packageName) { playFromLibrary(game, resumeIntent) } },
+                    onYes = { closeGame(last, last.packageName) { playFromLibrary(game, resumeIntent, origin) } },
                     onNo = { sounds.play(UiSound.BACK) },
                 ),
             )
@@ -1916,6 +1936,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         holdMusicForLaunch = false
         launchedSinceResume = false
         launchingGame = null
+        launchingOrigin = null
         // asked before the cover goes: still up means the player saw nothing of the game
         val coverUp = deps.launchCover.covering()
         deps.launchCover.dismissNow()

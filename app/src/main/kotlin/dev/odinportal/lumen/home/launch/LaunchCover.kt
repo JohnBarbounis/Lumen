@@ -11,22 +11,32 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import dev.odinportal.lumen.home.shell.LaunchOrigin
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.ArtImage
+import dev.odinportal.lumen.home.ui.ArtOrGeneratedCover
 import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LText
 import kotlinx.coroutines.launch
@@ -39,7 +49,9 @@ import kotlin.math.roundToInt
 /** Selene's launch timings (`HomeNav.ShowCoverWindow`, `CloseCoverWindow`). */
 object LaunchCoverTiming {
     const val FADE_IN_MS = 360
+    const val EXPAND_MS = 720
     const val LOGO_DELAY_MS = 60
+    const val EXPAND_LOGO_DELAY_MS = 300
     const val LOGO_FADE_MS = 750
     const val LOGO_RISE_MS = 1000
     const val LOGO_RISE_SU = 30f
@@ -121,9 +133,11 @@ fun rememberCoverMotion(reducedMotion: Boolean): CoverMotion {
 /**
  * Selene's loading screen (`HomeNav.cs:7811`): the game's art full screen with a slow 8 % drift that never stops
  * ([CoverDrift]), a soft radial dim, and the logo (or the name) rising gently into the centre, then breathing while the
- * game loads. Reduced motion keeps all of it still. It fades in over whatever is behind it ([fadeIn]). [dark] (the
- * game's window is up) darkens it slowly to black and keeps it there (`DarkenCover`); [revealing] (the game is on
- * screen) finishes the fade to black if needed (`CloseCoverWindow`), then [onBlack] runs so the host can melt it away.
+ * game loads. When [origin] is provided and [reducedMotion] is false, the tile's artwork expands smoothly from its
+ * Spotlight tile bounds into full screen. Reduced motion keeps all of it still. It fades in over whatever is behind it
+ * ([fadeIn]). [dark] (the game's window is up) darkens it slowly to black and keeps it there (`DarkenCover`);
+ * [revealing] (the game is on screen) finishes the fade to black if needed (`CloseCoverWindow`), then [onBlack] runs so
+ * the host can melt it away.
  */
 @Composable
 fun LaunchCover(
@@ -132,18 +146,28 @@ fun LaunchCover(
     revealing: Boolean,
     reducedMotion: Boolean,
     dark: Boolean = false,
+    origin: LaunchOrigin? = null,
     onBlack: () -> Unit,
 ) {
-    val alpha = remember { Animatable(if (fadeIn) 0f else 1f) }
+    val expanding = origin != null && !reducedMotion
+    val alpha = remember { Animatable(if (fadeIn && !expanding) 0f else 1f) }
+    val expand = remember { Animatable(if (expanding) 0f else 1f) }
     val motion = rememberCoverMotion(reducedMotion)
     val logoAlpha = remember { Animatable(0f) }
     val logoRise = remember { Animatable(LaunchCoverTiming.LOGO_RISE_SU) }
     val black = remember { Animatable(0f) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var containerScreenOrigin by remember { mutableStateOf(Offset.Zero) }
 
     LaunchedEffect(Unit) {
-        launch { alpha.animateTo(1f, tween(LaunchCoverTiming.FADE_IN_MS, easing = CubicOut)) }
-        launch { logoAlpha.animateTo(1f, tween(LaunchCoverTiming.LOGO_FADE_MS, LaunchCoverTiming.LOGO_DELAY_MS, SineOut)) }
-        launch { logoRise.animateTo(0f, tween(LaunchCoverTiming.LOGO_RISE_MS, LaunchCoverTiming.LOGO_DELAY_MS, QuinticOut)) }
+        if (expanding) {
+            launch { expand.animateTo(1f, tween(LaunchCoverTiming.EXPAND_MS, easing = QuinticOut)) }
+        } else {
+            launch { alpha.animateTo(1f, tween(LaunchCoverTiming.FADE_IN_MS, easing = CubicOut)) }
+        }
+        val logoDelay = if (expanding) LaunchCoverTiming.EXPAND_LOGO_DELAY_MS else LaunchCoverTiming.LOGO_DELAY_MS
+        launch { logoAlpha.animateTo(1f, tween(LaunchCoverTiming.LOGO_FADE_MS, logoDelay, SineOut)) }
+        launch { logoRise.animateTo(0f, tween(LaunchCoverTiming.LOGO_RISE_MS, logoDelay, QuinticOut)) }
     }
     LaunchedEffect(dark, revealing) {
         if (revealing) {
@@ -162,27 +186,114 @@ fun LaunchCover(
             1f to Color.Black.copy(alpha = LaunchCoverTiming.DIM_EDGE),
         )
     }
-    Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }.background(Color.Black)) {
-        val hero = game.heroArt
-        if (hero != null) {
-            ArtImage(
-                hero,
-                Modifier.fillMaxSize().graphicsLayer {
-                    val zoom = motion.zoom
-                    scaleX = zoom
-                    scaleY = zoom
-                    translationX = motion.pan * size.width
-                },
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                containerSize = coords.size
+                containerScreenOrigin = coords.localToScreen(Offset.Zero)
+            },
+    ) {
+        if (expanding) {
+            // Dim the home screen smoothly behind the expanding tile.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { this.alpha = (expand.value * 1.35f).coerceIn(0f, 1f) }
+                    .background(Color.Black),
             )
+            if (containerSize.width > 0 && containerSize.height > 0) {
+                val fullW = containerSize.width.toFloat()
+                val fullH = containerSize.height.toFloat()
+                val startLeft = origin.leftPx - containerScreenOrigin.x
+                val startTop = origin.topPx - containerScreenOrigin.y
+                val hero = game.heroArt
+                val tileArt = if (origin.wide) game.wideGridArt ?: game.tileArt else game.tileArt
+                Box(
+                    Modifier
+                        .testTag(LAUNCH_EXPANDING_TILE_TAG)
+                        .layout { measurable, _ ->
+                            val p = expand.value
+                            val w = lerp(origin.widthPx, fullW, p).roundToInt().coerceAtLeast(1)
+                            val h = lerp(origin.heightPx, fullH, p).roundToInt().coerceAtLeast(1)
+                            val placeable = measurable.measure(Constraints.fixed(w, h))
+                            layout(placeable.width, placeable.height) {
+                                val x = lerp(startLeft, 0f, p).roundToInt()
+                                val y = lerp(startTop, 0f, p).roundToInt()
+                                placeable.place(x, y)
+                            }
+                        }
+                        .graphicsLayer {
+                            clip = true
+                            shape = RoundedCornerShape(lerp(origin.cornerPx, 0f, expand.value))
+                        }
+                        .background(Color.Black),
+                ) {
+                    val p = expand.value
+                    val heroFade = ((p - 0.10f) / 0.65f).coerceIn(0f, 1f)
+                    if (hero == null || heroFade < 1f) {
+                        ArtOrGeneratedCover(
+                            game = game,
+                            art = tileArt,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    this.alpha = if (hero != null) 1f - heroFade else 1f
+                                    val tileWarp = lerp(1f, 1.14f, heroFade)
+                                    scaleX = tileWarp
+                                    scaleY = tileWarp
+                                },
+                            decodeWidth = null,
+                            decodeHeight = null,
+                        )
+                    }
+                    if (hero != null) {
+                        ArtImage(
+                            hero,
+                            Modifier.fillMaxSize().graphicsLayer {
+                                this.alpha = heroFade
+                                val zoom = lerp(0.82f, motion.zoom, p)
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = motion.pan * size.width * p
+                            },
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { this.alpha = (p * 1.2f).coerceIn(0f, 1f) }
+                            .background(dimBrush),
+                    )
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }.background(Color.Black)) {
+                val hero = game.heroArt
+                if (hero != null) {
+                    ArtImage(
+                        hero,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val zoom = motion.zoom
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = motion.pan * size.width
+                        },
+                    )
+                }
+                // the dim is part of the picture from its first frame, not faded in: the in-app cover and the overlay cover that
+                // takes over from it each faded theirs in from nothing, so it dipped and came back while the game loaded (user
+                // 2026-12-07)
+                Box(Modifier.fillMaxSize().background(dimBrush))
+            }
         }
-        // the dim is part of the picture from its first frame, not faded in: the in-app cover and the overlay cover that
-        // takes over from it each faded theirs in from nothing, so it dipped and came back while the game loaded (user
-        // 2026-12-07)
-        Box(Modifier.fillMaxSize().background(dimBrush))
+        val logoScale = if (expanding) lerp(0.78f, 1f, expand.value) else 1f
         val logoModifier = Modifier
             .align(Alignment.Center)
             .graphicsLayer {
                 this.alpha = logoAlpha.value * motion.pulse
+                scaleX = logoScale
+                scaleY = logoScale
                 translationY = scale.px(logoRise.value)
             }
         val logo = game.logoArt
@@ -211,3 +322,7 @@ fun LaunchCover(
         Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = black.value }.background(Color.Black))
     }
 }
+
+internal const val LAUNCH_EXPANDING_TILE_TAG = "launchCover:expandingTile"
+
+private fun lerp(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction

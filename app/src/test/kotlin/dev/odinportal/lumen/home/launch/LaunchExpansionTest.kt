@@ -1,0 +1,171 @@
+package dev.odinportal.lumen.home.launch
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import dev.odinportal.lumen.core.library.GameSource
+import dev.odinportal.lumen.core.settings.UiSettings
+import dev.odinportal.lumen.home.fakes.FakeShell
+import dev.odinportal.lumen.home.fakes.fakeGame
+import dev.odinportal.lumen.home.shell.LaunchCoverPort
+import dev.odinportal.lumen.home.shell.LaunchOrigin
+import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.theme.LumenTheme
+import dev.odinportal.lumen.home.ui.GameView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, qualifiers = "w800dp-h450dp")
+class LaunchExpansionTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun launchCoverExpandsFromOriginBoundsToFullScreen() {
+        compose.mainClock.autoAdvance = false
+        val game = GameView(fakeGame(1, GameSource.ANDROID_NATIVE), null)
+        val origin = LaunchOrigin(
+            leftPx = 120f,
+            topPx = 180f,
+            widthPx = 200f,
+            heightPx = 200f,
+            cornerPx = 14f,
+            wide = false,
+        )
+        var density = 1f
+        compose.setContent {
+            density = LocalDensity.current.density
+            LumenTheme(settings = UiSettings(), reducedMotion = false) {
+                Box(Modifier.size(800.dp, 450.dp)) {
+                    LaunchCover(
+                        game = game,
+                        fadeIn = true,
+                        revealing = false,
+                        reducedMotion = false,
+                        origin = origin,
+                        onBlack = {},
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val startBounds = compose.onNodeWithTag(LAUNCH_EXPANDING_TILE_TAG).getBoundsInRoot()
+        assertEquals(origin.widthPx / density, startBounds.right.value - startBounds.left.value, 2f)
+        assertEquals(origin.heightPx / density, startBounds.bottom.value - startBounds.top.value, 2f)
+
+        compose.mainClock.advanceTimeBy(LaunchCoverTiming.EXPAND_MS.toLong() + 32L)
+        val endBounds = compose.onNodeWithTag(LAUNCH_EXPANDING_TILE_TAG).getBoundsInRoot()
+        assertEquals(800f, endBounds.right.value - endBounds.left.value, 2f)
+        assertEquals(450f, endBounds.bottom.value - endBounds.top.value, 2f)
+        assertEquals(0f, endBounds.left.value, 2f)
+        assertEquals(0f, endBounds.top.value, 2f)
+    }
+
+    @Test
+    fun reducedMotionSkipsTileExpansion() {
+        val game = GameView(fakeGame(2, GameSource.ANDROID_NATIVE), null)
+        val origin = LaunchOrigin(100f, 100f, 200f, 200f, 14f, wide = false)
+        compose.setContent {
+            LumenTheme(settings = UiSettings(reducedMotion = true), reducedMotion = true) {
+                Box(Modifier.size(800.dp, 450.dp)) {
+                    LaunchCover(
+                        game = game,
+                        fadeIn = true,
+                        revealing = false,
+                        reducedMotion = true,
+                        origin = origin,
+                        onBlack = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag(LAUNCH_EXPANDING_TILE_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun controllerPassesOriginToOverlayCover() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        try {
+            var capturedOrigin: LaunchOrigin? = null
+            val cover = object : LaunchCoverPort {
+                override fun canCoverGames() = true
+                override fun isTurnedOn() = true
+                override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
+                    launch()
+                }
+                override fun show(
+                    game: GameView,
+                    origin: LaunchOrigin?,
+                    launch: () -> Boolean,
+                    onCancel: (Boolean) -> Unit,
+                    onShowing: () -> Unit,
+                ) {
+                    capturedOrigin = origin
+                    launch()
+                }
+                override fun dismissNow() = Unit
+                override fun openWatchSettings() = false
+            }
+            val game = fakeGame(1, GameSource.ANDROID_NATIVE)
+            val shell = FakeShell(games = listOf(game), scope = scope, launchCover = cover)
+            val controller = ShellController(shell.deps, startWithOnboarding = false)
+            val origin = LaunchOrigin(50f, 80f, 220f, 220f, 14f, wide = false)
+
+            controller.launch(game, origin = origin)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(origin, capturedOrigin)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun inAppFallbackWaitsForExpansionBeforeStartingGame() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        try {
+            val game = fakeGame(1, GameSource.ANDROID_NATIVE)
+            val shell = FakeShell(games = listOf(game), scope = scope)
+            shell.settings.state.value = UiSettings(reducedMotion = false)
+            val controller = ShellController(shell.deps, startWithOnboarding = false)
+            val origin = LaunchOrigin(50f, 80f, 220f, 220f, 14f, wide = false)
+
+            controller.launch(game, origin = origin)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertNotNull(controller.launchingGame)
+            assertEquals(origin, controller.launchingOrigin)
+            assertTrue(shell.launcher.launched.isEmpty())
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(LaunchCoverTiming.EXPAND_MS.toLong() + 50L))
+
+            assertEquals(listOf(game), shell.launcher.launched)
+            controller.onLumenResumed()
+            assertNull(controller.launchingGame)
+            assertNull(controller.launchingOrigin)
+        } finally {
+            scope.cancel()
+        }
+    }
+}

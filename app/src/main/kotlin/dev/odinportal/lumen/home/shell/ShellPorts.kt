@@ -164,6 +164,19 @@ interface HomeAliasControl {
 }
 
 /** Android system screens Lumen links to. Each returns false when the screen could not be opened. */
+/**
+ * Screen-space bounds (in px) of the Spotlight tile a game was launched from, used to expand its artwork
+ * smoothly to full screen when launching.
+ */
+data class LaunchOrigin(
+    val leftPx: Float,
+    val topPx: Float,
+    val widthPx: Float,
+    val heightPx: Float,
+    val cornerPx: Float,
+    val wide: Boolean,
+)
+
 /** Selene's loading screen kept over the game until it shows (needs Lumen's loading-screen accessibility service). */
 interface LaunchCoverPort {
     /** The service is running, so the cover can stay over the game. */
@@ -183,6 +196,17 @@ interface LaunchCoverPort {
      * [onCancel] receives whether the launch started; [onShowing] runs when the game itself is on screen.
      */
     fun show(game: GameView, launch: () -> Boolean, onCancel: (started: Boolean) -> Unit, onShowing: () -> Unit)
+
+    /**
+     * Shows the cover for [game], expanding from [origin] when non-null, then calls [launch] behind it.
+     */
+    fun show(
+        game: GameView,
+        origin: LaunchOrigin?,
+        launch: () -> Boolean,
+        onCancel: (started: Boolean) -> Unit,
+        onShowing: () -> Unit,
+    ) = show(game, launch, onCancel, onShowing)
 
     /** Lumen is in front again: the cover goes at once. */
     fun dismissNow()

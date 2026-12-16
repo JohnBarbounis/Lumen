@@ -175,7 +175,16 @@ fun LumenShell(controller: ShellController, systemReducedMotion: Boolean) {
                     IdleScreen(games, (captures as? CaptureState.Loaded)?.captures.orEmpty(), expired = idle.idleScreenExpired)
                 }
                 controller.launchingGame?.let { game ->
-                    key(game.id) { LaunchCover(game, fadeIn = true, revealing = false, reducedMotion = reducedMotion, onBlack = {}) }
+                    key(game.id) {
+                        LaunchCover(
+                            game,
+                            fadeIn = true,
+                            revealing = false,
+                            reducedMotion = reducedMotion,
+                            origin = controller.launchingOrigin,
+                            onBlack = {},
+                        )
+                    }
                 }
             }
         }

@@ -49,6 +49,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.odinportal.lumen.core.settings.UiSettings
 import dev.odinportal.lumen.home.shell.LaunchCoverPort
+import dev.odinportal.lumen.home.shell.LaunchOrigin
 import dev.odinportal.lumen.home.shell.LocalInputDispatch
 import dev.odinportal.lumen.home.shell.ServiceTurnOn
 import dev.odinportal.lumen.home.input.InputAction
@@ -143,7 +144,16 @@ class OverlayLaunchCover(
         return ServiceTurnOn.ON
     }
 
-    override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) {
+    override fun show(game: GameView, launch: () -> Boolean, onCancel: (Boolean) -> Unit, onShowing: () -> Unit) =
+        show(game, origin = null, launch = launch, onCancel = onCancel, onShowing = onShowing)
+
+    override fun show(
+        game: GameView,
+        origin: LaunchOrigin?,
+        launch: () -> Boolean,
+        onCancel: (Boolean) -> Unit,
+        onShowing: () -> Unit,
+    ) {
         dismissNow()
         val service = GameScreenService.service()
         if (service == null) {
@@ -172,6 +182,7 @@ class OverlayLaunchCover(
                             fadeIn = true,
                             revealing = false,
                             reducedMotion = settings.reducedMotion,
+                            origin = origin,
                             onBlack = {},
                         )
                         LaunchCancelHint(
@@ -198,6 +209,7 @@ class OverlayLaunchCover(
         val current = Shown(view, windowManager, owner, state, onCancel, cancelTouch)
         GameScreenService.keyHandler = { event -> onKey(event.keyCode, event) }
         shown = current
+        val entryDelayMs = if (origin != null && !settings.reducedMotion) LaunchCoverTiming.EXPAND_MS else LaunchCoverTiming.FADE_IN_MS
         main.postDelayed({
             if (shown !== current) return@postDelayed
             if (!launch()) {
@@ -207,7 +219,7 @@ class OverlayLaunchCover(
             current.started = true
             current.watchScreen(game, onShowing)
             main.postDelayed({ if (shown === current) reveal("the game did not show within ${GIVE_UP_MS / 1000} s") }, GIVE_UP_MS)
-        }, LaunchCoverTiming.FADE_IN_MS.toLong())
+        }, entryDelayMs.toLong())
     }
 
     override fun dismissNow() {
