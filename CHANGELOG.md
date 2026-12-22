@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.7
+
+- Fix Discord Rich Presence fallback index guard when sharing is disabled.
+- Reduce background CPU usage in Discord Rich Presence callback interval.
+- Reset Discord retry delay on manual sign-in/reconnect.
+- Fix GameDao updateAndroidApp to preserve null componentClass values.
+- Improve Quick Panel Discord focus handling when sharing is toggled.
+
 ## 3.0.6
 
 - Restore Discord connections after interruptions and save refreshed sign-ins more reliably.

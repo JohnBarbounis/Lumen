@@ -95,7 +95,7 @@ interface GameDao {
         updateAndroidApp(game.id, extras, hidden, game.componentClass, appOnly)
     }
 
-    @Query("UPDATE games SET launchExtras = :extras, hidden = :hidden, removed = 0, manual = CASE WHEN :appOnly THEN 1 ELSE manual END, installed = 1, componentClass = :componentClass WHERE id = :id")
+    @Query("UPDATE games SET launchExtras = :extras, hidden = :hidden, removed = 0, manual = CASE WHEN :appOnly THEN 1 ELSE manual END, installed = CASE WHEN :componentClass IS NULL THEN installed ELSE 1 END, componentClass = CASE WHEN :componentClass IS NULL THEN componentClass ELSE :componentClass END WHERE id = :id")
     suspend fun updateAndroidApp(id: String, extras: Map<String, String>, hidden: Boolean, componentClass: String?, appOnly: Boolean): Int
 
     @Query("UPDATE games SET launchExtras = :extras WHERE id = :id")

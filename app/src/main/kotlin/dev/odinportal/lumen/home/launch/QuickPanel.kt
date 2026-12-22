@@ -678,7 +678,8 @@ class QuickPanelState(
         }
         val current = positions.indexOf(discordFriendIndex).coerceAtLeast(0)
         discordFallbackIndex = positions[Math.floorMod(current + step, positions.size)]
-        discordFocusedFriendId = friends.getOrNull(discordFallbackIndex)?.id?.takeIf(String::isNotBlank)
+        // Only set focused friend ID for valid friend indices (>= 0)
+        discordFocusedFriendId = if (discordFallbackIndex >= 0) friends.getOrNull(discordFallbackIndex)?.id?.takeIf(String::isNotBlank) else null
         sound(UiSound.MOVE)
     }
 
@@ -691,7 +692,11 @@ class QuickPanelState(
     }
 
     fun focusDiscordSharing() {
-        if (!isDiscordFriendList() || discordRichPresence == null) return
+        if (!isDiscordFriendList() || discordRichPresence == null) {
+            // Reset fallback index when sharing is disabled to avoid stale -2 value
+            discordFallbackIndex = 0
+            return
+        }
         railFocused = false
         discordFallbackIndex = -2
         discordFocusedFriendId = null
@@ -702,12 +707,18 @@ class QuickPanelState(
         val enabled = discordRichPresence ?: return
         lumen.setDiscordRichPresence(!enabled)
         discordRichPresence = lumen.discordRichPresence()
+        // Reset fallback index when sharing is disabled
+        if (discordRichPresence == null) {
+            discordFallbackIndex = 0
+            discordFocusedFriendId = null
+        }
     }
 
     private fun activateDiscord() {
         val controller = discordPresence ?: return
         if (controller.conversationFriendId.value != null || controller.state.value.status == DiscordLoginStatus.OFFLINE) return
-        if (controller.state.value.status == DiscordLoginStatus.SIGNED_IN && discordFriendIndex == -2) {
+        // Toggle sharing off if -2 (sharing selected) but sharing is actually disabled
+        if (controller.state.value.status == DiscordLoginStatus.SIGNED_IN && discordFriendIndex == -2 && discordRichPresence != null) {
             toggleDiscordSharing()
             return
         }
@@ -795,7 +806,9 @@ class QuickPanelState(
     private fun rememberDiscordFocus() {
         if (tab != QuickTab.DISCORD) return
         val friends = discordPresence?.friends?.value.orEmpty()
-        discordFocusedFriendId = friends.getOrNull(discordFriendIndex)?.id?.takeIf(String::isNotBlank)
+        // Only remember focus for valid friend indices
+        val index = discordFriendIndex.takeIf { it >= 0 } ?: return
+        discordFocusedFriendId = friends.getOrNull(index)?.id?.takeIf(String::isNotBlank)
     }
 
     private fun sideways(step: Int) {

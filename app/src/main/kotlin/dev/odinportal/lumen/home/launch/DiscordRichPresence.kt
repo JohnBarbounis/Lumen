@@ -492,6 +492,7 @@ class DiscordPresenceController internal constructor(
         ) return
         retryJob?.cancel()
         retryJob = null
+        retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS
         explicitlySignedOut = false
         ensureCallbacksRunning()
         mutableState.value = DiscordAccountState(DiscordLoginStatus.AUTHORIZING)
@@ -504,6 +505,7 @@ class DiscordPresenceController internal constructor(
         ) return
         retryJob?.cancel()
         retryJob = null
+        retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS
         explicitlySignedOut = false
         ensureCallbacksRunning()
         mutableState.value = mutableState.value.copy(status = DiscordLoginStatus.AUTHORIZING, message = null)
@@ -899,7 +901,7 @@ class DiscordPresenceController internal constructor(
     }
 
     private companion object {
-        const val CALLBACK_INTERVAL_MILLIS = 50L
+        const val CALLBACK_INTERVAL_MILLIS = 100L
         const val INITIAL_RETRY_DELAY_MILLIS = 30_000L
         const val MAX_RETRY_DELAY_MILLIS = 300_000L
         const val SCREEN_OFF_DISCONNECT_DELAY_MILLIS = 120_000L
