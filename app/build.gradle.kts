@@ -27,8 +27,8 @@ android {
         minSdk = 33
         targetSdk = 35
         ndkVersion = "30.0.16248370"
-        versionCode = 13
-        versionName = "3.0.7"
+        versionCode = 14
+        versionName = "3.0.7.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (hasDiscordSdk) {
             externalNativeBuild {
