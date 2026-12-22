@@ -1,11 +1,33 @@
 package dev.odinportal.lumen.home.launch
 
+import android.app.Application
+import android.content.Intent
+import android.provider.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class GameAppInfoIntentTest {
+    @Test
+    fun appInfoTargetsGameWithoutAddingTaskToRecents() {
+        val intent = gameAppInfoIntent("example.game")
+
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:example.game", intent.data.toString())
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0)
+    }
+}
 
 /** Close game finds App info's Force stop and the confirmation's OK in any language, and never presses the wrong button. */
 class ForceStopMatchTest {

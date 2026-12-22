@@ -34,6 +34,13 @@ import dev.odinportal.lumen.home.ui.ClosingScreen
 import dev.odinportal.lumen.home.ui.GameView
 import kotlinx.coroutines.flow.StateFlow
 
+internal fun gameAppInfoIntent(packageName: String): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+        )
+
 /**
  * Selene's Close game on stock Android. No app may end another, so Lumen's loading-screen service does what a player
  * would: the game's App info page opens under Selene's closing screen (an accessibility overlay over everything), the
@@ -117,13 +124,13 @@ class OverlayGameCloser(
         }
 
         main.postDelayed({
-            val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            val appInfo = gameAppInfoIntent(packageName)
             if (runCatching { context.startActivity(appInfo, dev.odinportal.lumen.home.display.MainDisplayLaunch.options()) }.isFailure) {
                 leaving = true
                 onDone(false)
                 return@postDelayed
             }
+
             service.forceStop(packageName) { ok, backs ->
                 // App info (and its confirmation, when the button was found but not the OK) closes, and Lumen is in
                 // front again before the screen lifts: a failure never leaves Settings open on the player.
