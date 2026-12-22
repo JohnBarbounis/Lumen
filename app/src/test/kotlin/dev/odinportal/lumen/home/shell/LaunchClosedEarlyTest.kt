@@ -125,6 +125,28 @@ class LaunchClosedEarlyTest {
     private fun failedCalls() = shell.sessionTracker.calls.filter { it.startsWith("launchFailed") }
 
     @Test
+    fun quickPanelCloseUsesTheHomeScreenCloser() {
+        launch(app, thenMillis = 60_000)
+        shell.gamePause.onCloseRequested()
+        idle()
+
+        assertEquals(listOf(app.packageName), closer.closed)
+        assertNull(controller.runningGameId)
+    }
+
+    @Test
+    fun quickPanelCloseReportsFailureAndKeepsTheGame() {
+        launch(app, thenMillis = 60_000)
+        closer.result = false
+        shell.gamePause.onCloseRequested()
+        idle()
+
+        assertEquals(listOf(app.packageName), closer.closed)
+        assertEquals(app.id, controller.runningGameId)
+        assertEquals("Close it from Recents", controller.notice?.body)
+    }
+
+    @Test
     fun cancelBeforeLaunchDoesNotStartOrCloseTheGame() {
         cover.startImmediately = false
         controller.launch(app)

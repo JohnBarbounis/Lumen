@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.8
+
+- Quick Controls' Close game now uses the same close action as the home screen.
+
 ## 3.0.7
 
 - Fix Discord Rich Presence fallback index guard when sharing is disabled.
