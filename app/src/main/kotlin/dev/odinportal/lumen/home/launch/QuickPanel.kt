@@ -196,6 +196,8 @@ interface QuickLumen {
     fun setUiSize(size: dev.odinportal.lumen.core.settings.UiSize) = Unit
     fun reducedMotion(): Boolean? = null
     fun setReducedMotion(on: Boolean) = Unit
+    fun discordRichPresence(): Boolean? = null
+    fun setDiscordRichPresence(on: Boolean) = Unit
 
     /** The connected external display, null when there is none. */
     fun externalDisplay(): ExternalDisplayInfo? = null
@@ -350,7 +352,8 @@ class QuickPanelState(
     val discordFriendIndex: Int
         get() {
             val friends = discordPresence?.friends?.value.orEmpty()
-            if (discordFallbackIndex == -1 || friends.isEmpty()) return -1
+            if (discordFallbackIndex < 0) return discordFallbackIndex
+            if (friends.isEmpty() || discordPresence?.state?.value?.communicationEnabled != true) return -1
             val focusedIndex = friends.indexOfFirst { it.id.isNotBlank() && it.id == discordFocusedFriendId }
             return if (focusedIndex >= 0) focusedIndex else discordFallbackIndex.coerceIn(0, friends.lastIndex)
         }
@@ -365,6 +368,8 @@ class QuickPanelState(
     var uiSize: dev.odinportal.lumen.core.settings.UiSize? by mutableStateOf(null)
         private set
     var reducedMotion: Boolean? by mutableStateOf(null)
+        private set
+    var discordRichPresence: Boolean? by mutableStateOf(null)
         private set
     var externalDisplay: ExternalDisplayInfo? by mutableStateOf(null)
         private set
@@ -469,7 +474,6 @@ class QuickPanelState(
         screenTimeoutMs = controls.screenTimeoutMs()
         haptics = controls.hapticFeedback()
         airplane = controls.airplaneMode()
-        batterySaver = controls.batterySaver()
         wifiName = controls.wifiName()
         perf = controls.perf()
         chargeMinutesLeft = controls.chargeMinutesLeft()
@@ -505,10 +509,9 @@ class QuickPanelState(
         homeBackground = lumen.homeBackground()
         uiSize = lumen.uiSize()
         reducedMotion = lumen.reducedMotion()
+        discordRichPresence = lumen.discordRichPresence()
         externalDisplay = lumen.externalDisplay()
         secondScreen = lumen.secondScreen()
-        notificationAccess = lumen.notificationAccess()
-        notices = if (notificationAccess == true) lumen.notifications() else emptyList()
         canRestart = lumen.canRestart()
         hasPulse = lumen.hasPulse()
         perfOverlay = lumen.perfOverlay()
@@ -563,7 +566,6 @@ class QuickPanelState(
                 if (device?.bypassCharging != null) add(QuickItem.BYPASS_CHARGING)
                 if (device?.chargeLimit != null) add(QuickItem.CHARGE_LIMIT)
                 if (device?.chargingSpeed != null) add(QuickItem.CHARGING_SPEED)
-                if (batterySaver != null) add(QuickItem.BATTERY_SAVER)
             }
             QuickTab.APPEARANCE -> {
                 if (homeBackground != null) add(QuickItem.HOME_BACKGROUND)
@@ -662,14 +664,20 @@ class QuickPanelState(
     private fun isDiscordFriendList(): Boolean =
         discordPresence?.let { controller ->
             tab == QuickTab.DISCORD && controller.conversationFriendId.value == null &&
-                controller.state.value.status == DiscordLoginStatus.SIGNED_IN &&
-                controller.state.value.communicationEnabled
+                controller.state.value.status == DiscordLoginStatus.SIGNED_IN
         } == true
 
     private fun moveDiscordFriend(step: Int) {
-        val friends = discordPresence?.friends?.value.orEmpty()
-        if (friends.isEmpty()) return
-        discordFallbackIndex = Math.floorMod(discordFriendIndex + 1 + step, friends.size + 1) - 1
+        val controller = discordPresence ?: return
+        val friends = if (controller.state.value.communicationEnabled) controller.friends.value else emptyList()
+        val hasSharing = discordRichPresence != null
+        val positions = buildList {
+            add(-1)
+            if (hasSharing) add(-2)
+            addAll(friends.indices)
+        }
+        val current = positions.indexOf(discordFriendIndex).coerceAtLeast(0)
+        discordFallbackIndex = positions[Math.floorMod(current + step, positions.size)]
         discordFocusedFriendId = friends.getOrNull(discordFallbackIndex)?.id?.takeIf(String::isNotBlank)
         sound(UiSound.MOVE)
     }
@@ -682,9 +690,27 @@ class QuickPanelState(
         sound(UiSound.MOVE)
     }
 
+    fun focusDiscordSharing() {
+        if (!isDiscordFriendList() || discordRichPresence == null) return
+        railFocused = false
+        discordFallbackIndex = -2
+        discordFocusedFriendId = null
+        sound(UiSound.MOVE)
+    }
+
+    fun toggleDiscordSharing() {
+        val enabled = discordRichPresence ?: return
+        lumen.setDiscordRichPresence(!enabled)
+        discordRichPresence = lumen.discordRichPresence()
+    }
+
     private fun activateDiscord() {
         val controller = discordPresence ?: return
         if (controller.conversationFriendId.value != null || controller.state.value.status == DiscordLoginStatus.OFFLINE) return
+        if (controller.state.value.status == DiscordLoginStatus.SIGNED_IN && discordFriendIndex == -2) {
+            toggleDiscordSharing()
+            return
+        }
         if (controller.state.value.status != DiscordLoginStatus.SIGNED_IN ||
             !controller.state.value.communicationEnabled
         ) {
@@ -1081,7 +1107,7 @@ class QuickPanelState(
         )
 
         /** The pages after Battery, each only with something on it. */
-        val LUMEN_TABS = listOf(QuickTab.APPEARANCE, QuickTab.EXTERNAL_DISPLAY, QuickTab.NOTIFICATIONS, QuickTab.POWER)
+        val LUMEN_TABS = listOf(QuickTab.EXTERNAL_DISPLAY, QuickTab.POWER)
 
         /** A second A on a Power row within this long does it. */
         const val CONFIRM_MS = 4_000L

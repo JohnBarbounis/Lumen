@@ -74,8 +74,9 @@ class QuickPanelUiTest {
         onRail: Boolean = false,
         motion: Boolean = false,
         discordPresence: DiscordPresenceController? = null,
+        lumen: QuickLumen = object : QuickLumen {},
     ) {
-        state = QuickPanelState(controls, actions, "Hades", initial, discordPresence = discordPresence)
+        state = QuickPanelState(controls, actions, "Hades", initial, lumen = lumen, discordPresence = discordPresence)
         if (!onRail) state.tapTab(state.tab)
         router = InputRouter(scope, swapConfirmBack = { false })
         router.sink = dev.odinportal.lumen.home.input.InputSink { action, repeat -> state.onAction(action, repeat) }
@@ -194,10 +195,10 @@ class QuickPanelUiTest {
         // no row looks focused while the icons have it
         compose.onNodeWithTag(tagOf(QuickItem.VOLUME)).assertIsNotSelected()
         press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
-        assertShows(QuickTab.NOTIFICATIONS)
-        compose.onNodeWithText("Do Not Disturb").assertExists()
+        assertShows(QuickTab.POWER)
+        compose.onNodeWithText("Sleep").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFocused(QuickItem.DO_NOT_DISTURB)
+        assertFocused(QuickItem.SLEEP)
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertTrue(state.railFocused)
         assertEquals(emptyList<String>(), actions.calls)
@@ -263,6 +264,32 @@ class QuickPanelUiTest {
         compose.onNodeWithText("Online").assertExists()
         compose.onNodeWithText("YOU").assertDoesNotExist()
         compose.onNodeWithText("null").assertDoesNotExist()
+    }
+
+    @Test
+    fun discordSharingCanBeToggledByControllerAndTouchWithoutMessagingPermission() {
+        val platform = FakeDiscordPresencePlatform()
+        val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
+        val lumen = object : QuickLumen {
+            var sharing = false
+            override fun discordRichPresence() = sharing
+            override fun setDiscordRichPresence(on: Boolean) { sharing = on }
+        }
+        discord.start()
+        platform.events?.onTokensUpdated("access", "refresh", "openid sdk.social_layer_presence")
+        platform.events?.onReady(DiscordProfile("123", "Player", "player", null))
+        start(onRail = true, discordPresence = discord, lumen = lumen)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag("discordShareActivity", useUnmergedTree = true).assertIsSelected()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue(lumen.sharing)
+        compose.onNodeWithTag("discordShareActivity", useUnmergedTree = true).performClick()
+        assertFalse(lumen.sharing)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(1, platform.messagingAuthorizations)
     }
 
     @Test
@@ -617,9 +644,6 @@ class QuickPanelUiTest {
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShows(QuickTab.BATTERY)
         compose.onNodeWithTag(BATTERY_TAG, useUnmergedTree = true).assertExists()
-        press(KeyEvent.KEYCODE_BUTTON_R1)
-        assertShows(QuickTab.NOTIFICATIONS)
-        compose.onNodeWithText("Do Not Disturb").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_R1)
         assertShows(QuickTab.POWER)
         compose.onNodeWithText("Sleep").assertExists()

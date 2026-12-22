@@ -1,6 +1,12 @@
 package dev.odinportal.lumen.home
 
 import android.app.Application
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import dev.odinportal.lumen.core.capability.AndroidCapabilityProbe
@@ -51,6 +57,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -70,6 +77,62 @@ class AppGraph(private val app: Application) {
     val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val mainScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var discordArtworkJob: Job? = null
+    private val sessionEvents = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    fun registerPlaySessionScreenState() {
+        mainScope.launch {
+            for (event in sessionEvents) {
+                try {
+                    event()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.e("LumenPlayTime", "Couldn't update the play session", error)
+                }
+            }
+        }
+        val power = app.getSystemService(PowerManager::class.java)
+        val keyguard = app.getSystemService(KeyguardManager::class.java)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val at = System.currentTimeMillis()
+                val action = intent.action
+                val canResume = power.isInteractive && !keyguard.isKeyguardLocked
+                val foreground = if (action != Intent.ACTION_SCREEN_OFF && canResume) {
+                    val pause = gamePause
+                    pause.game?.packageName?.takeIf {
+                        !pause.paused.value && (!pause.serviceWatching || pause.isGameInFront())
+                    }
+                } else null
+                val pending = goAsync()
+                val result = sessionEvents.trySend {
+                    try {
+                        when (action) {
+                            Intent.ACTION_SCREEN_OFF -> sessionTracker.onScreenOff(at)
+                            Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                                if (canResume) sessionTracker.onScreenOn(at, foreground)
+                            }
+                        }
+                    } finally {
+                        pending.finish()
+                    }
+                }
+                if (result.isFailure) {
+                    pending.finish()
+                    Log.e("LumenPlayTime", "Couldn't queue screen state", result.exceptionOrNull())
+                }
+            }
+        }
+        app.registerReceiver(receiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }, Context.RECEIVER_NOT_EXPORTED)
+        if (!power.isInteractive || keyguard.isKeyguardLocked) {
+            val at = System.currentTimeMillis()
+            sessionEvents.trySend { sessionTracker.onScreenOff(at) }
+        }
+    }
 
     val crashGuard: CrashGuard by lazy { CrashGuard(app) }
     val database: LumenDatabase by lazy { LumenDatabase.create(app) }
@@ -190,9 +253,10 @@ class AppGraph(private val app: Application) {
             }
             pause.onGameInFront = { packageName ->
                 val at = System.currentTimeMillis()
-                backgroundScope.launch {
+                val result = sessionEvents.trySend {
                     if (packageName != null) sessionTracker.onGameInFront(packageName, at) else sessionTracker.onGameHidden(at)
                 }
+                if (result.isFailure) Log.e("LumenPlayTime", "Couldn't queue game visibility", result.exceptionOrNull())
             }
         }
     }

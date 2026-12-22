@@ -110,6 +110,41 @@ class GameDaoTest {
     }
 
     @Test
+    fun hidingPreviouslyDiscoveredAppKeepsItInstalledAcrossScans() = runBlocking {
+        games.upsertDiscovered(listOf(row("android:tool", "Tool")))
+        games.setFavourite("android:tool", true)
+        games.putAndroidApp(
+            entity("android:tool", "Tool", "ANDROID_NATIVE", manual = true).copy(componentClass = "ToolActivity"),
+            appOnly = true,
+            hidden = true,
+        )
+        games.replaceDiscovered(
+            "ANDROID_NATIVE", emptyList(), providerInstalled = true,
+            manualAndroidLaunches = mapOf("android:tool" to "ToolActivity"),
+        )
+
+        val app = games.observeLibrary().first().single().game
+        assertTrue(app.hidden)
+        assertTrue(app.manual)
+        assertTrue(app.favourite)
+    }
+
+    @Test
+    fun hiddenDiscoveredAppStillInstalledAfterItStopsBeingAGame() = runBlocking {
+        games.upsertDiscovered(listOf(row("android:tool", "Tool")))
+        games.setHidden("android:tool", true)
+        games.replaceDiscovered(
+            "ANDROID_NATIVE", emptyList(), providerInstalled = true,
+            hiddenAndroidLaunches = mapOf("android:tool" to "ToolActivity"),
+        )
+
+        val app = games.observeLibrary().first().single().game
+        assertTrue(app.hidden)
+        assertFalse(app.manual)
+        assertEquals("ToolActivity", app.componentClass)
+    }
+
+    @Test
     fun manualGamesFollowProviderInstallState() = runBlocking {
         games.insert(entity("manual", "Desktop", source = "MOONLIGHT", manual = true))
 

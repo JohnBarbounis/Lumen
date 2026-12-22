@@ -303,9 +303,8 @@ class QuickPanelStateTest {
         assertEquals(listOf(QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI, QuickItem.BLUETOOTH), panel.items)
         // one item a row
         assertTrue(panel.rows.all { it.size == 1 })
-        // no root, no tuning, nothing of Lumen's: no Performance, Appearance or External display
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB), state(QuickItem.DO_NOT_DISTURB).items)
+        // no root, no tuning, nothing of Lumen's: no Performance or External display
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.POWER), panel.tabs)
         assertEquals(listOf(QuickItem.SLEEP, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), state(QuickItem.SLEEP).items)
         // automatic brightness, no light sensor, a fixed volume
         controls.brightness = null
@@ -355,7 +354,7 @@ class QuickPanelStateTest {
         controls.withDeviceRoot()
         panel.refresh()
         assertEquals(true, rowLook(panel, QuickItem.WIFI).switchOn)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.POWER), panel.tabs)
     }
 
     @Test
@@ -778,17 +777,13 @@ class QuickPanelStateTest {
             ),
             QuickTab.DISCORD to listOf(QuickItem.DISCORD_OVERVIEW),
             QuickTab.PERFORMANCE to listOf(QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.OPEN_PULSE),
-            QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED, QuickItem.BATTERY_SAVER),
-            QuickTab.APPEARANCE to listOf(
-                QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION,
-            ),
+            QuickTab.BATTERY to listOf(QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT, QuickItem.CHARGING_SPEED),
             QuickTab.EXTERNAL_DISPLAY to listOf(QuickItem.SECOND_SCREEN),
-            QuickTab.NOTIFICATIONS to listOf(QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS, QuickItem.CLEAR_NOTIFICATIONS),
             QuickTab.POWER to listOf(QuickItem.SLEEP, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN),
         )
         for ((page, items) in pages) for (item in items) assertEquals(item.name, page, QuickPanelState.tabOf(item))
         controls.withDeviceRoot(ALL_TUNING)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), state().tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.POWER), state().tabs)
         // everything there: every page, Lumen's after Battery
         lumen.background = HomeBackground.GAME_ART
         lumen.display = ExternalDisplayInfo("TV", 1920, 1080, 60f)
@@ -830,7 +825,7 @@ class QuickPanelStateTest {
     fun theShouldersSwitchPagesAndStopAtTheEnds() {
         controls.withDeviceRoot()
         val panel = state()
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.POWER), panel.tabs)
         assertEquals(QuickTab.SETTINGS, panel.tab)
         panel.press(InputAction.NEXT_TAB)
         assertEquals(QuickTab.DISCORD, panel.tab)
@@ -844,9 +839,8 @@ class QuickPanelStateTest {
         panel.press(InputAction.NEXT_TAB)
         assertEquals(QuickTab.BATTERY, panel.tab)
         panel.press(InputAction.NEXT_TAB)
-        assertEquals(QuickTab.NOTIFICATIONS, panel.tab)
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB), panel.items)
-        panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
+        assertEquals(QuickTab.POWER, panel.tab)
+        panel.press(InputAction.NEXT_TAB)
         assertEquals(QuickTab.POWER, panel.tab)
         panel.press(InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB, InputAction.PREV_TAB)
         assertEquals(QuickTab.SETTINGS, panel.tab)
@@ -861,14 +855,14 @@ class QuickPanelStateTest {
     @Test
     fun rightOnAPlainRowEntersTheIconColumnWhereUpAndDownSwitchPages() {
         controls.withDeviceRoot(DeviceTuning(performanceMode = 2, fanMode = 4, vibration = 6))
-        val panel = state(QuickItem.DO_NOT_DISTURB)
+        val panel = state(QuickItem.SLEEP)
         // Left on a plain row does nothing
         panel.press(InputAction.LEFT)
         assertFalse(panel.railFocused)
-        assertEquals(QuickItem.DO_NOT_DISTURB, panel.focused)
+        assertEquals(QuickItem.SLEEP, panel.focused)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
-        assertEquals(QuickTab.NOTIFICATIONS, panel.tab)
+        assertEquals(QuickTab.POWER, panel.tab)
         // Right again stays put
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
@@ -954,7 +948,7 @@ class QuickPanelStateTest {
         controls.withDeviceRoot(DeviceTuning())
         val panel = state()
         assertEquals(QuickItem.VOLUME, panel.focused)
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.NOTIFICATIONS, QuickTab.POWER), panel.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.PERFORMANCE, QuickTab.BATTERY, QuickTab.POWER), panel.tabs)
         panel.press(InputAction.NEXT_TAB, InputAction.NEXT_TAB)
         assertEquals(QuickTab.PERFORMANCE, panel.tab)
         assertTrue(panel.rows.isEmpty())
@@ -1164,7 +1158,7 @@ class QuickPanelStateTest {
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         panel.press(InputAction.PREV_TAB)
-        assertEquals(QuickTab.NOTIFICATIONS, panel.tab)
+        assertEquals(QuickTab.BATTERY, panel.tab)
         panel.press(InputAction.NEXT_TAB)
         assertEquals(QuickTab.POWER, panel.tab)
     }
@@ -1659,33 +1653,24 @@ class QuickPanelStateTest {
         assertFalse(QuickItem.SHUT_DOWN in plain.items)
     }
 
-    /** Appearance's rows set Lumen's own settings and show what Lumen reads back afterwards. */
     @Test
-    fun appearanceRowsSetLumensSettingsAndShowWhatItReadsBack() {
+    fun removedPagesStayOutEvenWhenTheirSettingsAreAvailable() {
         lumen.background = HomeBackground.GAME_ART
         lumen.size = UiSize.DEFAULT
         lumen.motion = false
-        val panel = state(QuickItem.HOME_BACKGROUND)
-        assertEquals(QuickTab.APPEARANCE, panel.tab)
-        assertEquals(
-            listOf(QuickItem.HOME_BACKGROUND, QuickItem.UI_SIZE, QuickItem.REDUCED_MOTION),
-            panel.items,
-        )
-        panel.press(InputAction.CONFIRM)
-        assertEquals("Backdrop", rowLook(panel, QuickItem.HOME_BACKGROUND).value)
-        panel.choose(QuickItem.UI_SIZE, 2)
-        assertEquals("Large", rowLook(panel, QuickItem.UI_SIZE).value)
-        panel.tap(QuickItem.REDUCED_MOTION)
-        assertEquals(true, rowLook(panel, QuickItem.REDUCED_MOTION).switchOn)
-        assertEquals(
-            listOf("background BACKGROUND_ONLY", "size LARGE", "motion true"),
-            lumen.calls,
-        )
+        lumen.access = true
+        lumen.notices = listOf(NoticeLine("Mail", "Hi", null))
+        val panel = state()
+        assertFalse(QuickTab.APPEARANCE in panel.tabs)
+        assertFalse(QuickTab.NOTIFICATIONS in panel.tabs)
+        panel.tapTab(QuickTab.APPEARANCE)
+        assertEquals(QuickTab.SETTINGS, panel.tab)
+        panel.tapTab(QuickTab.NOTIFICATIONS)
+        assertEquals(QuickTab.SETTINGS, panel.tab)
     }
 
-    /** Airplane mode and battery saver go through root: the switch moves only once root has read the new value. */
     @Test
-    fun airplaneModeAndBatterySaverShowTheNewValueOnlyOnceRootReadsItBack() {
+    fun airplaneModeWaitsForRootAndBatterySaverIsAbsent() {
         controls.withDeviceRoot()
         controls.airplaneNow = false
         controls.saverNow = false
@@ -1700,11 +1685,9 @@ class QuickPanelStateTest {
         assertEquals(true, rowLook(panel, QuickItem.AIRPLANE_MODE).switchOn)
 
         panel.tapTab(QuickTab.BATTERY)
+        assertFalse(QuickItem.BATTERY_SAVER in panel.items)
         panel.tap(QuickItem.BATTERY_SAVER)
-        assertEquals(false, rowLook(panel, QuickItem.BATTERY_SAVER).switchOn)
-        controls.finishPending()
-        assertEquals(true, rowLook(panel, QuickItem.BATTERY_SAVER).switchOn)
-        assertEquals(listOf("airplane on", "saver on"), controls.calls)
+        assertEquals(listOf("airplane on"), controls.calls)
     }
 
     /** A setting Lumen can't read (no root, no access, nothing to choose from) has no row at all. */
@@ -1721,24 +1704,6 @@ class QuickPanelStateTest {
         plain.tapTab(QuickTab.SETTINGS)
         assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertFalse(QuickItem.HAPTICS in plain.items)
-        // Appearance rows only appear when Lumen can read a value.
-        lumen.background = HomeBackground.GAME_ART
-        assertEquals(listOf(QuickItem.HOME_BACKGROUND), state(QuickItem.HOME_BACKGROUND).items)
-        // nothing of Appearance at all: no page
-        lumen.background = null
-        assertFalse(QuickTab.APPEARANCE in state().tabs)
-        // notifications: Allow without access, Clear all only with something to clear
-        lumen.access = false
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB, QuickItem.NOTIFICATION_ACCESS), state(QuickItem.DO_NOT_DISTURB).items)
-        lumen.access = true
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB), state(QuickItem.DO_NOT_DISTURB).items)
-        lumen.notices = listOf(NoticeLine("Mail", "Hi", null))
-        val notices = state(QuickItem.CLEAR_NOTIFICATIONS)
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB, QuickItem.CLEAR_NOTIFICATIONS), notices.items)
-        notices.press(InputAction.CONFIRM)
-        assertEquals(listOf("clear"), lumen.calls)
-        assertEquals(listOf(QuickItem.DO_NOT_DISTURB), notices.items)
-        assertEquals(QuickItem.DO_NOT_DISTURB, notices.focused)
     }
 
     /** External display is a page only while a display is connected. */
@@ -1749,7 +1714,7 @@ class QuickPanelStateTest {
         assertFalse(QuickTab.EXTERNAL_DISPLAY in none.tabs)
         lumen.display = ExternalDisplayInfo("LG TV", 1920, 1080, 59.94f)
         none.refresh()
-        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.EXTERNAL_DISPLAY, QuickTab.NOTIFICATIONS, QuickTab.POWER), none.tabs)
+        assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.EXTERNAL_DISPLAY, QuickTab.POWER), none.tabs)
         val panel = state(QuickItem.SECOND_SCREEN)
         assertEquals(QuickTab.EXTERNAL_DISPLAY, panel.tab)
         assertEquals(listOf(QuickItem.SECOND_SCREEN), panel.items)

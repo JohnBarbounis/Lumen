@@ -55,6 +55,8 @@ internal class AndroidQuickLumen(
     override fun setUiSize(size: UiSize) = update { it.copy(uiSize = size) }
     override fun reducedMotion(): Boolean = settings.reducedMotion
     override fun setReducedMotion(on: Boolean) = update { it.copy(reducedMotion = on) }
+    override fun discordRichPresence(): Boolean = settings.discordRichPresence
+    override fun setDiscordRichPresence(on: Boolean) = update { it.copy(discordRichPresence = on) }
 
     override fun externalDisplay(): ExternalDisplayInfo? {
         val manager = context.getSystemService(DisplayManager::class.java) ?: return null

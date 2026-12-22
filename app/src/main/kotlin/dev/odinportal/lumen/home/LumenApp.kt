@@ -15,6 +15,7 @@ class LumenApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         graph = AppGraph(this)
         graph.crashGuard.installUncaughtHandler()
+        graph.registerPlaySessionScreenState()
         graph.discordPresence.registerScreenState(this)
         graph.discordPresence.registerConnectivity(this)
         dev.odinportal.lumen.home.launch.StickLightFade.register(this, graph.stickLightFade)

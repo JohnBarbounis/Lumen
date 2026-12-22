@@ -70,6 +70,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.IntOffset
 import dev.odinportal.lumen.home.shell.BatteryInfo
 import dev.odinportal.lumen.home.shell.sliderDrag
@@ -273,8 +275,8 @@ private fun DiscordOverview(
     val friendBounds = remember { mutableMapOf<Int, Pair<Float, Float>>() }
     val selectedIndex = state.discordFriendIndex
     LaunchedEffect(selectedIndex, friends.map { it.id }, state.railFocused, account.status, account.communicationEnabled) {
-        if (state.railFocused || account.status != DiscordLoginStatus.SIGNED_IN || !account.communicationEnabled) return@LaunchedEffect
-        if (selectedIndex == -1) {
+        if (state.railFocused || account.status != DiscordLoginStatus.SIGNED_IN) return@LaunchedEffect
+        if (selectedIndex < 0) {
             scroll.animateScrollTo(0)
             return@LaunchedEffect
         }
@@ -302,9 +304,9 @@ private fun DiscordOverview(
         verticalArrangement = Arrangement.spacedBy(10.su),
     ) {
         val profile = account.profile
-        val selfSelected = account.status == DiscordLoginStatus.SIGNED_IN && account.communicationEnabled &&
+        val selfSelected = account.status == DiscordLoginStatus.SIGNED_IN &&
             !state.railFocused && selectedIndex == -1
-        val selfFocus = if (account.status == DiscordLoginStatus.SIGNED_IN && account.communicationEnabled) {
+        val selfFocus = if (account.status == DiscordLoginStatus.SIGNED_IN) {
             Modifier.tapToFocus(selfSelected, onFocus = state::focusDiscordSelf, onActivate = {})
         } else Modifier
         Row(
@@ -338,6 +340,28 @@ private fun DiscordOverview(
             }
         }
         if (account.status == DiscordLoginStatus.SIGNED_IN) {
+            state.discordRichPresence?.let { enabled ->
+                val selected = !state.railFocused && selectedIndex == -2
+                Row(
+                    Modifier.fillMaxWidth()
+                        .testTag("discordShareActivity")
+                        .semantics {
+                            this.selected = selected
+                            toggleableState = ToggleableState(enabled)
+                        }
+                        .clip(RoundedCornerShape(6.su))
+                        .background(if (selected) Deck.rail else Color.Transparent)
+                        .clickable {
+                            state.focusDiscordSharing()
+                            state.toggleDiscordSharing()
+                        }
+                        .padding(8.su),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LText("Share activity", Lumen.typography.body, Modifier.weight(1f), color = Deck.text)
+                    DeckSwitch(enabled)
+                }
+            }
             if (!account.communicationEnabled) {
                 LText(
                     "Discord messaging needs permission. Continue to sign in again.",

@@ -39,8 +39,14 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE source = 'ANDROID_NATIVE' AND manual = 1")
     suspend fun manualAndroidGames(): List<GameEntity>
 
+    @Query("SELECT * FROM games WHERE source = 'ANDROID_NATIVE' AND manual = 0 AND hidden = 1")
+    suspend fun hiddenDiscoveredAndroidGames(): List<GameEntity>
+
     @Query("UPDATE games SET componentClass = :componentClass, installed = :installed WHERE id = :id AND source = 'ANDROID_NATIVE' AND manual = 1")
     suspend fun updateManualAndroidLaunch(id: String, componentClass: String?, installed: Boolean)
+
+    @Query("UPDATE games SET componentClass = :componentClass, installed = 1 WHERE id = :id AND source = 'ANDROID_NATIVE' AND manual = 0 AND hidden = 1")
+    suspend fun keepHiddenAndroidApp(id: String, componentClass: String)
 
     /** Upserts discovered rows but never touches a row the user added by hand with the same id. */
     @Transaction
@@ -86,11 +92,11 @@ interface GameDao {
         if (get(game.id) == null) upsertManual(game)
         val existing = checkNotNull(get(game.id))
         val extras = if (appOnly) existing.launchExtras + (APP_ONLY_EXTRA to "true") else existing.launchExtras - APP_ONLY_EXTRA
-        updateAndroidApp(game.id, extras, hidden)
+        updateAndroidApp(game.id, extras, hidden, game.componentClass, appOnly)
     }
 
-    @Query("UPDATE games SET launchExtras = :extras, hidden = :hidden, removed = 0 WHERE id = :id")
-    suspend fun updateAndroidApp(id: String, extras: Map<String, String>, hidden: Boolean): Int
+    @Query("UPDATE games SET launchExtras = :extras, hidden = :hidden, removed = 0, manual = CASE WHEN :appOnly THEN 1 ELSE manual END, installed = 1, componentClass = :componentClass WHERE id = :id")
+    suspend fun updateAndroidApp(id: String, extras: Map<String, String>, hidden: Boolean, componentClass: String?, appOnly: Boolean): Int
 
     @Query("UPDATE games SET launchExtras = :extras WHERE id = :id")
     suspend fun setLaunchExtras(id: String, extras: Map<String, String>): Int
@@ -112,10 +118,12 @@ interface GameDao {
         rows: List<DiscoveredGameRow>,
         providerInstalled: Boolean,
         manualAndroidLaunches: Map<String, String?> = emptyMap(),
+        hiddenAndroidLaunches: Map<String, String> = emptyMap(),
     ) {
         markDiscoveredUninstalled(source)
         if (source != "ANDROID_NATIVE") setManualInstalled(source, providerInstalled)
         manualAndroidLaunches.forEach { (id, component) -> updateManualAndroidLaunch(id, component, component != null) }
+        hiddenAndroidLaunches.forEach { (id, component) -> keepHiddenAndroidApp(id, component) }
         upsertDiscovered(rows)
     }
 

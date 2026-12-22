@@ -21,7 +21,7 @@ and Downloads.
 | News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
 | Check for updates (when selected in Settings > System) | GitHub (`api.github.com`, `github.com` and GitHub's download hosts) | Your IP address; downloads occur only when you choose to update |
 | ROM achievements (only if you sign in during setup or in Settings) | RetroAchievements (`retroachievements.org`, badges from `media.retroachievements.org`) | Your RetroAchievements username and Web API key, and matched game IDs. The achievements hub and Activity screen can check library ROMs; Lumen hashes ROMs on the device, without uploading them |
-| Discord account, friends, game activity, and direct messages (only after you sign in during setup or in Settings; game activity sharing only when enabled in Settings > Users and Accounts > Discord) | Discord, through its Social SDK and OAuth sign-in; avatar images from `cdn.discordapp.com` | Discord receives the account-link request and friend-list requests. When sharing is enabled, it also receives the title and public HTTPS cover URL (or the per-game image URL you chose) of the game Lumen launched while it is open. If you grant the separate messaging permission, Lumen can load recent DM history and receive new messages while connected; messages are sent to Discord only when you choose Send. Lumen loads friend avatars from Discord's CDN |
+| Discord account, friends, game activity, and direct messages (only after you sign in during setup or in Settings; game activity sharing only when enabled in Settings > Users and Accounts > Discord or Quick Controls) | Discord, through its Social SDK and OAuth sign-in; avatar images from `cdn.discordapp.com` | Discord receives the account-link request and friend-list requests. When sharing is enabled, it also receives the title and public HTTPS cover URL (or the per-game image URL you chose) of the game Lumen launched while it is open. If you grant the separate messaging permission, Lumen can load recent DM history and receive new messages while connected; messages are sent to Discord only when you choose Send. Lumen loads friend avatars from Discord's CDN |
 
 ## On your device only
 
@@ -78,10 +78,9 @@ GameNative's download notification to see when a download finishes. All of this 
 Steam games GameNative has installed: Lumen keeps just each game's Steam app number, installed or not, how it knew and
 when, on the device (not in backups), and no screen or notification text. Nothing else it sees is stored, and nothing
 leaves the device. For Quick settings, Lumen can also change the screen
-brightness, screen timeout, touch vibration, auto-rotate and Do Not Disturb once you allow each in Android's settings, and reads
-whether Wi-Fi and Bluetooth are on. Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. With notification access, its Notifications page lists your current notifications and can
-clear them; their text is only shown, never stored. On an AYN handheld whose built-in root service (PServer) Lumen can use,
-Quick settings also allows those for Lumen itself, switches Wi-Fi, Bluetooth, airplane mode and battery saver, shows the
+brightness, screen timeout and auto-rotate once you allow each in Android's settings, and reads
+whether Wi-Fi and Bluetooth are on. Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. On an AYN handheld whose built-in root service (PServer) Lumen can use,
+Quick settings also allows those for Lumen itself, switches Wi-Fi, Bluetooth and airplane mode, shows the
 connected Wi-Fi network's name, reads and sets the device's performance mode, fan mode and vibration strength, and reads the
 frame rate, CPU and GPU load, memory in use and temperatures for its Performance page and overlay. A game's own performance
 profile (its performance mode, fan and refresh rate) is stored on the device for that game only, with the values to put back

@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.6
+
+- Restore Discord connections after interruptions and save refreshed sign-ins more reliably.
+- Toggle Discord activity sharing in Quick Controls.
+- Stop counting play time while the screen is off or locked.
+- Keep hidden Android apps hidden after library scans.
+- Remove Appearance and Notifications from Quick Controls, and Battery saver from its Battery page.
+
 ## 3.0.5
 
 - Edit game information and screenshots, refresh with a custom lookup name, and choose a Discord Rich Presence image.

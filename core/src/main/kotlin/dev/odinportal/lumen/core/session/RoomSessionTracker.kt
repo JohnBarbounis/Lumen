@@ -27,6 +27,8 @@ class RoomSessionTracker(
 ) : SessionTracker, PlayHistoryStore {
     private val sessions = database.sessionDao()
     private val mutex = Mutex()
+    private var screenInteractive = true
+    private var screenPausedSessionId: Long? = null
 
     override suspend fun onGameLaunched(game: GameEntry, atMillis: Long) {
         mutex.withLock {
@@ -45,7 +47,7 @@ class RoomSessionTracker(
             open.filter { it !== mine }.forEach { close(it, atMillis, SessionEndReason.SUPERSEDED) }
             if (mine == null) {
                 open(game, atMillis)
-            } else if (mine.segmentStartedAt == null) {
+            } else if (screenInteractive && mine.segmentStartedAt == null) {
                 sessions.updateOpen(mine.id, mine.playedMillis, atMillis)
             }
         }
@@ -53,13 +55,39 @@ class RoomSessionTracker(
 
     override suspend fun onGameInFront(packageName: String, atMillis: Long) {
         mutex.withLock {
+            if (!screenInteractive) return
             val session = sessions.openSessions().firstOrNull { it.packageName == packageName } ?: return
             if (session.segmentStartedAt == null) sessions.updateOpen(session.id, session.playedMillis, atMillis)
         }
     }
 
     override suspend fun onGameHidden(atMillis: Long) {
-        mutex.withLock { sessions.openSessions().forEach { stopCounting(it, atMillis) } }
+        mutex.withLock {
+            if (screenInteractive) sessions.openSessions().forEach { stopCounting(it, atMillis) }
+        }
+    }
+
+    suspend fun onScreenOff(atMillis: Long) {
+        mutex.withLock {
+            if (!screenInteractive) return
+            screenInteractive = false
+            val open = sessions.openSessions()
+            screenPausedSessionId = open.firstOrNull { it.segmentStartedAt != null }?.id
+            open.forEach { stopCounting(it, atMillis) }
+        }
+    }
+
+    suspend fun onScreenOn(atMillis: Long, foregroundPackage: String?) {
+        mutex.withLock {
+            if (screenInteractive) return
+            screenInteractive = true
+            val pausedId = screenPausedSessionId
+            screenPausedSessionId = null
+            val session = sessions.openSessions().firstOrNull {
+                it.id == pausedId && it.packageName == foregroundPackage && it.segmentStartedAt == null
+            } ?: return
+            sessions.updateOpen(session.id, session.playedMillis, atMillis)
+        }
     }
 
     override suspend fun onLumenResumed(atMillis: Long, runningGameId: String?): List<EndedSession> = mutex.withLock {
@@ -160,7 +188,7 @@ class RoomSessionTracker(
                 source = game.source.name,
                 endReason = null,
                 playedMillis = 0,
-                segmentStartedAt = atMillis,
+                segmentStartedAt = atMillis.takeIf { screenInteractive },
             ),
         )
     }

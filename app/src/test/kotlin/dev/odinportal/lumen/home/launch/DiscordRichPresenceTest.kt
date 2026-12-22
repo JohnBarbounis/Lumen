@@ -146,6 +146,43 @@ class DiscordRichPresenceTest {
     }
 
     @Test
+    fun transientFailureRetriesWithTheLatestSavedTokens() = runTest {
+        val tokens = FakeTokenStore(DiscordAuthTokens("old-access", "old-refresh"))
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(platform, APPLICATION_ID, backgroundScope, tokens)
+        controller.start()
+        runCurrent()
+        platform.events?.onTokensUpdated("new-access", "new-refresh", "openid")
+        platform.events?.onFailure("Discord couldn't update the sign-in.")
+        runCurrent()
+
+        assertEquals(DiscordLoginStatus.ERROR, controller.state.value.status)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals("new-access" to "new-refresh", platform.connections.last())
+        platform.events?.onReady(profile())
+        runCurrent()
+        assertEquals(DiscordLoginStatus.SIGNED_IN, controller.state.value.status)
+    }
+
+    @Test
+    fun signingOutCancelsScheduledReconnect() = runTest {
+        val platform = FakeDiscordPresencePlatform()
+        val controller = DiscordPresenceController(
+            platform, APPLICATION_ID, backgroundScope, FakeTokenStore(DiscordAuthTokens("access", "refresh")),
+        )
+        controller.start()
+        runCurrent()
+        platform.events?.onFailure("Connection failed")
+        controller.signOut()
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(1, platform.connections.size)
+        assertEquals(DiscordLoginStatus.SIGNED_OUT, controller.state.value.status)
+    }
+
+    @Test
     fun internetReturningAfterSignOutDoesNotRestoreSession() = runTest {
         val platform = FakeDiscordPresencePlatform()
         val controller = DiscordPresenceController(

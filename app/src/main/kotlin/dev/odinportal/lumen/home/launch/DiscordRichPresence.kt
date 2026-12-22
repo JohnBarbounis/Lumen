@@ -352,6 +352,8 @@ class DiscordPresenceController internal constructor(
     private val seenMessageIds = LinkedHashSet<String>()
     private var started = false
     private var restoreJob: Job? = null
+    private var retryJob: Job? = null
+    private var retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS
     private var callbackJob: Job? = null
     private var tokenWriteJob: Job? = null
     private var screenOffJob: Job? = null
@@ -408,12 +410,16 @@ class DiscordPresenceController internal constructor(
         if (!started || screenSuspended) return
         val status = mutableState.value.status
         if (!available) {
+            retryJob?.cancel()
+            retryJob = null
             if (sessionWanted && status != DiscordLoginStatus.SIGNED_OUT && status != DiscordLoginStatus.AUTHORIZING) {
                 offlineAttemptInFlight = status == DiscordLoginStatus.CONNECTING
                 showOffline()
             }
             return
         }
+        retryJob?.cancel()
+        retryJob = null
         when (status) {
             DiscordLoginStatus.OFFLINE -> when {
                 !sessionWanted -> mutableState.value = DiscordAccountState()
@@ -484,6 +490,8 @@ class DiscordPresenceController internal constructor(
         if (!started || mutableState.value.status == DiscordLoginStatus.AUTHORIZING ||
             mutableState.value.status == DiscordLoginStatus.CONNECTING || mutableState.value.status == DiscordLoginStatus.OFFLINE
         ) return
+        retryJob?.cancel()
+        retryJob = null
         explicitlySignedOut = false
         ensureCallbacksRunning()
         mutableState.value = DiscordAccountState(DiscordLoginStatus.AUTHORIZING)
@@ -494,6 +502,8 @@ class DiscordPresenceController internal constructor(
         if (!started || mutableState.value.status == DiscordLoginStatus.AUTHORIZING ||
             mutableState.value.status == DiscordLoginStatus.CONNECTING || mutableState.value.status == DiscordLoginStatus.OFFLINE
         ) return
+        retryJob?.cancel()
+        retryJob = null
         explicitlySignedOut = false
         ensureCallbacksRunning()
         mutableState.value = mutableState.value.copy(status = DiscordLoginStatus.AUTHORIZING, message = null)
@@ -540,6 +550,8 @@ class DiscordPresenceController internal constructor(
         sessionWanted = false
         retryAfterConnection = false
         offlineAttemptInFlight = false
+        retryJob?.cancel()
+        retryJob = null
         restoreJob?.cancel()
         restoreJob = null
         val pendingTokenWrite = tokenWriteJob
@@ -592,6 +604,8 @@ class DiscordPresenceController internal constructor(
         screenSuspended = true
         retryAfterConnection = false
         offlineAttemptInFlight = false
+        retryJob?.cancel()
+        retryJob = null
         restoreJob?.cancel()
         restoreJob = null
         platform.clear()
@@ -738,6 +752,9 @@ class DiscordPresenceController internal constructor(
             }
             offlineAttemptInFlight = false
             retryAfterConnection = false
+            retryJob?.cancel()
+            retryJob = null
+            retryDelayMillis = INITIAL_RETRY_DELAY_MILLIS
             mutableState.value = DiscordAccountState(
                 status = DiscordLoginStatus.SIGNED_IN,
                 username = profile.displayName.takeIf(String::isNotBlank)
@@ -816,13 +833,24 @@ class DiscordPresenceController internal constructor(
                 showOffline()
                 return
             }
-            val retry = retryAfterConnection && internetAvailable == true && sessionWanted &&
-                mutableState.value.status != DiscordLoginStatus.AUTHORIZING
+            val canRetry = sessionWanted && mutableState.value.status != DiscordLoginStatus.AUTHORIZING
+            val retry = retryAfterConnection && internetAvailable == true && canRetry
             retryAfterConnection = false
             mutableFriends.value = emptyList()
             friendActivitySnapshot = null
             fail(message)
-            if (retry) restoreSession()
+            if (retry) {
+                restoreSession()
+            } else if (canRetry) {
+                retryJob?.cancel()
+                val wait = retryDelayMillis
+                retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
+                retryJob = scope.launch {
+                    delay(wait)
+                    retryJob = null
+                    if (!screenSuspended && !explicitlySignedOut && internetAvailable != false) restoreSession()
+                }
+            }
         }
     }
 
@@ -872,6 +900,8 @@ class DiscordPresenceController internal constructor(
 
     private companion object {
         const val CALLBACK_INTERVAL_MILLIS = 50L
+        const val INITIAL_RETRY_DELAY_MILLIS = 30_000L
+        const val MAX_RETRY_DELAY_MILLIS = 300_000L
         const val SCREEN_OFF_DISCONNECT_DELAY_MILLIS = 120_000L
         const val MAX_TITLE_LENGTH = 128
         const val MAX_IMAGE_URL_LENGTH = 300

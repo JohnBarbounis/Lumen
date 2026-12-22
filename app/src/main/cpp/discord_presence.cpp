@@ -354,11 +354,10 @@ void connectWithToken(
         return;
     }
     refreshToken = newRefreshToken;
+    callTokensCallback(newAccessToken, newRefreshToken, scopes);
     const bool wasConnected = connected;
     client->UpdateToken(tokenType, newAccessToken, [
-        newAccessToken = std::move(newAccessToken),
-        newRefreshToken = std::move(newRefreshToken),
-        scopes = std::move(scopes),
+        newAccessToken,
         wasConnected](discordpp::ClientResult result) {
         if (!result.Successful()) {
             refreshing = false;
@@ -369,7 +368,6 @@ void connectWithToken(
         }
         accessToken = newAccessToken;
         refreshing = false;
-        callTokensCallback(newAccessToken, newRefreshToken, scopes);
         if (!wasConnected) {
             connecting = true;
             client->Connect();

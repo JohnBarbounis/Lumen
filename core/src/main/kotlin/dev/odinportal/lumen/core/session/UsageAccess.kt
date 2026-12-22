@@ -119,43 +119,55 @@ data class UsageEventRecord(val timeMillis: Long, val type: Int, val packageName
 object ForegroundTime {
     /**
      * Sums the time any activity of [packageName] was resumed, until PAUSED (or STOPPED when it died on screen, see
-     * [OpenActivities]). DEVICE_SHUTDOWN closes open intervals;
+     * [OpenActivities]). Screen-off and lock-screen intervals are excluded. DEVICE_SHUTDOWN closes open intervals;
      * a DEVICE_STARTUP without a shutdown (power loss) closes them at the last event before it.
      */
     fun sum(events: Sequence<UsageEventRecord>, packageName: String, fromMillis: Long, toMillis: Long): Long? {
         val resumed = HashSet<String>()
-        var openedAt = 0L
+        var openedAt: Long? = null
+        var interactive = true
+        var locked = false
         var lastEventAt = fromMillis
         var sawResume = false
         var total = 0L
 
-        fun closeAt(time: Long) {
-            if (resumed.isEmpty()) return
-            total += (time.coerceIn(fromMillis, toMillis) - openedAt).coerceAtLeast(0)
-            resumed.clear()
+        fun updateInterval(time: Long) {
+            val count = resumed.isNotEmpty() && interactive && !locked
+            val opened = openedAt
+            if (!count && opened != null) {
+                total += (time.coerceIn(fromMillis, toMillis) - opened).coerceAtLeast(0)
+                openedAt = null
+            } else if (count && opened == null) {
+                openedAt = time.coerceIn(fromMillis, toMillis)
+            }
         }
 
         for (event in events) {
             val time = event.timeMillis
             when {
-                event.type == UsageEvents.Event.DEVICE_SHUTDOWN -> closeAt(time)
-                event.type == UsageEvents.Event.DEVICE_STARTUP -> closeAt(lastEventAt)
+                event.type == UsageEvents.Event.DEVICE_SHUTDOWN || event.type == UsageEvents.Event.DEVICE_STARTUP -> {
+                    resumed.clear()
+                    updateInterval(if (event.type == UsageEvents.Event.DEVICE_STARTUP) lastEventAt else time)
+                }
+                event.type == UsageEvents.Event.SCREEN_NON_INTERACTIVE -> interactive = false
+                event.type == UsageEvents.Event.SCREEN_INTERACTIVE -> interactive = true
+                event.type == UsageEvents.Event.KEYGUARD_SHOWN -> locked = true
+                event.type == UsageEvents.Event.KEYGUARD_HIDDEN -> locked = false
                 event.packageName != packageName -> Unit
                 event.type == UsageEvents.Event.ACTIVITY_RESUMED -> {
                     sawResume = true
-                    if (resumed.isEmpty()) openedAt = time.coerceIn(fromMillis, toMillis)
                     resumed += event.className.orEmpty()
                 }
                 // STOPPED with no PAUSED before it: the process died while the activity was on screen
                 event.type == UsageEvents.Event.ACTIVITY_PAUSED || event.type == UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    if (resumed.remove(event.className.orEmpty()) && resumed.isEmpty()) {
-                        total += (time.coerceIn(fromMillis, toMillis) - openedAt).coerceAtLeast(0)
-                    }
+                    resumed.remove(event.className.orEmpty())
                 }
             }
+            updateInterval(time)
             lastEventAt = maxOf(lastEventAt, time)
         }
-        closeAt(toMillis)
+        resumed.clear()
+        updateInterval(toMillis)
         return if (sawResume) total else null
     }
 }

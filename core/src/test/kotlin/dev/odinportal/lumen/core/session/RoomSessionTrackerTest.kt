@@ -86,6 +86,33 @@ class RoomSessionTrackerTest {
     }
 
     @Test
+    fun screenOffStopsPlaytimeUntilTheSameGameReturns() = runBlocking {
+        val tracker = tracker(usageAccess = null)
+        tracker.onGameLaunched(game("a"), 0)
+        tracker.onScreenOff(60_000)
+        tracker.onGameInFront("pkg.a", 120_000)
+        assertEquals(60_000L, tracker.openPlayedMillis("pkg.a", 180_000))
+
+        tracker.onScreenOn(300_000, "pkg.a")
+        assertEquals(EndedSession("a", 120_000), tracker.onGameEnded("a", 360_000))
+    }
+
+    @Test
+    fun wakingDoesNotResumeAnAlreadyHiddenOrDifferentGame() = runBlocking {
+        val tracker = tracker(usageAccess = null)
+        tracker.onGameLaunched(game("a"), 0)
+        tracker.onGameHidden(60_000)
+        tracker.onScreenOff(90_000)
+        tracker.onScreenOn(300_000, "pkg.a")
+        assertEquals(60_000L, tracker.openPlayedMillis("pkg.a", 360_000))
+
+        tracker.onGameInFront("pkg.a", 360_000)
+        tracker.onScreenOff(420_000)
+        tracker.onScreenOn(600_000, "pkg.other")
+        assertEquals(120_000L, tracker.openPlayedMillis("pkg.a", 660_000))
+    }
+
+    @Test
     fun anOpenSessionCountsInThePlayFiguresWithTheTimeSoFar() = runBlocking {
         val tracker = tracker(usageAccess = null)
 
@@ -153,6 +180,19 @@ class RoomSessionTrackerTest {
         )
 
         assertEquals(10_000L, ForegroundTime.sum(events, "pkg.a", 1_000, 90_000))
+    }
+
+    @Test
+    fun foregroundTimeExcludesSleepAndLockScreenWithoutActivityPause() {
+        val events = sequenceOf(
+            event(1_000, RESUMED, "pkg.a", "Main"),
+            event(11_000, UsageEvents.Event.SCREEN_NON_INTERACTIVE, "android", null),
+            event(50_000, UsageEvents.Event.KEYGUARD_SHOWN, "android", null),
+            event(60_000, UsageEvents.Event.SCREEN_INTERACTIVE, "android", null),
+            event(70_000, UsageEvents.Event.KEYGUARD_HIDDEN, "android", null),
+            event(80_000, PAUSED, "pkg.a", "Main"),
+        )
+        assertEquals(20_000L, ForegroundTime.sum(events, "pkg.a", 0, 90_000))
     }
 
     @Test
