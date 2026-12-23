@@ -93,7 +93,7 @@ private const val GLIDE_FADE_MILLIS = 120
  * focus growth's curve (LumenMotion.focus, CubicOut), so it lands with the tile instead of trailing it (user,
  * 2026-12-07: "it gets left behind").
  */
-private const val LIVE_GLIDE_MILLIS = 180
+private const val LIVE_GLIDE_MILLIS = 230
 private val LiveGlideCurve = LumenEasing.CubicOut
 private const val FRAME_NANOS = 16_666_667L
 

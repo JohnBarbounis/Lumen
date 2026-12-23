@@ -296,30 +296,36 @@ fun LaunchCover(
                 scaleY = logoScale
                 translationY = scale.px(logoRise.value)
             }
-        val logo = game.logoArt
-        val name = @Composable {
-            LText(
-                game.title,
-                Lumen.typography.displayLarge.copy(fontSize = scale.sp(76f)),
-                logoModifier.widthIn(max = minOf(1200f, scale.viewWidthSu * 0.7f).su),
-                maxLines = 3,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-            )
-        }
-        if (logo != null) {
-            dev.odinportal.lumen.home.ui.GameLogo(
-                logo,
-                logoModifier
-                    .width(minOf(980f, scale.viewWidthSu * 0.5f).su)
-                    .height(minOf(420f, scale.viewHeightSu * 0.38f).su),
-                alignment = Alignment.Center,
-                fallback = name,
-            )
-        } else {
-            name()
-        }
+        LaunchGameLogo(game, logoModifier)
         Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = black.value }.background(Color.Black))
+    }
+}
+
+@Composable
+internal fun LaunchGameLogo(game: GameView, modifier: Modifier = Modifier) {
+    val scale = Lumen.scale
+    val name = @Composable {
+        LText(
+            game.title,
+            Lumen.typography.displayLarge.copy(fontSize = scale.sp(76f)),
+            modifier.widthIn(max = minOf(1200f, scale.viewWidthSu * 0.7f).su),
+            maxLines = 3,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+    }
+    val logo = game.logoArt
+    if (logo != null) {
+        dev.odinportal.lumen.home.ui.GameLogo(
+            logo,
+            modifier
+                .width(minOf(980f, scale.viewWidthSu * 0.5f).su)
+                .height(minOf(420f, scale.viewHeightSu * 0.38f).su),
+            alignment = Alignment.Center,
+            fallback = name,
+        )
+    } else {
+        name()
     }
 }
 

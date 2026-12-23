@@ -292,7 +292,8 @@ internal fun SpotlightContent(
             wide = wideCoords != null,
         )
     }
-    val originProvider = remember { { id: String -> launchOriginFor(id) } }
+    val currentOriginFor = rememberUpdatedState<(String) -> LaunchOrigin?> { launchOriginFor(it) }
+    val originProvider = remember { { id: String -> currentOriginFor.value(id) } }
     DisposableEffect(controller) {
         controller.spotlightOriginProvider = originProvider
         onDispose {

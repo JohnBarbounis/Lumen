@@ -30,6 +30,7 @@ import dev.odinportal.lumen.home.shell.LaunchOrigin
 import dev.odinportal.lumen.home.theme.LumenEasing
 import dev.odinportal.lumen.home.theme.LumenTheme
 import dev.odinportal.lumen.home.ui.CLOSING_COLLAPSE_MS
+import dev.odinportal.lumen.home.ui.CLOSING_FADE_OUT_MS
 import dev.odinportal.lumen.home.ui.ClosingScreen
 import dev.odinportal.lumen.home.ui.GameView
 import kotlinx.coroutines.flow.StateFlow
@@ -87,7 +88,7 @@ class OverlayGameCloser(
                             collapseOrigin = resolved
                             collapse.animateTo(1f, tween(CLOSING_COLLAPSE_MS, easing = OverlayLaunchCover.SineInOut))
                         } else {
-                            alpha.animateTo(0f, tween(FADE_OUT_MS, easing = OverlayLaunchCover.SineInOut))
+                            alpha.animateTo(0f, tween(CLOSING_FADE_OUT_MS, easing = OverlayLaunchCover.SineInOut))
                         }
                         main.post { remove() }
                     }
@@ -182,7 +183,6 @@ class OverlayGameCloser(
     private companion object {
         /** Selene's closing screen: in over 320 ms; once the game is gone the home catches up (650 ms), then 450 ms out. */
         const val FADE_IN_MS = 320
-        const val FADE_OUT_MS = 450
         const val SETTLE_MS = 650L
         const val FRONT_SETTLE_MS = 160L
         const val MAX_SETTLE_MS = 1_500L

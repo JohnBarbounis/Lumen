@@ -82,6 +82,25 @@ class SpotlightRowMotionTest {
         assertTrue("the artwork continues to grow after focus lands", openWidth > openingWidth * 1.1f)
     }
 
+    @Test
+    fun returnOriginTracksTheCurrentlySelectedExpandedArtwork() {
+        compose.runOnUiThread {
+            shell.metadata.state.value = mapOf("g2" to GameMetadata(gameId = "g2", wideGridUri = "file:///missing-wide.png"))
+        }
+        compose.waitForIdle()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.waitForIdle()
+        compose.onNodeWithTag("tile:g2").assertIsFocused()
+        val wideOrigin = controller.spotlightOrigin("g2")
+        assertTrue("selected expanded artwork should be the return origin", wideOrigin?.wide == true)
+        assertTrue(wideOrigin!!.widthPx > wideOrigin.heightPx)
+
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.waitForIdle()
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
+        assertTrue("a game without expanded artwork returns to its tile", controller.spotlightOrigin("g1")?.wide == false)
+    }
+
     /**
      * Selene's Right in the row: the row glides one tile so the newly focused tile ends exactly where the last one
      * rested, moving left only (no overshoot, no correction slide back), while the tile before it slides with the row.

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import dev.odinportal.lumen.home.ui.CLOSING_COLLAPSE_MS
+import dev.odinportal.lumen.home.ui.CLOSING_RETURN_ART_TAG
 import dev.odinportal.lumen.home.ui.CLOSING_SCREEN_TAG
 import dev.odinportal.lumen.home.ui.ClosingScreenHost
 import dev.odinportal.lumen.core.library.GameSource
@@ -176,17 +177,10 @@ class LaunchExpansionTest {
     }
 
     @Test
-    fun closingScreenCollapsesBackToOriginWhenDismissed() {
+    fun closingScreenCollapsesWhenDismissed() {
         compose.mainClock.autoAdvance = false
         val game = GameView(fakeGame(3, GameSource.ANDROID_NATIVE), null)
-        val origin = LaunchOrigin(
-            leftPx = 120f,
-            topPx = 180f,
-            widthPx = 200f,
-            heightPx = 200f,
-            cornerPx = 14f,
-            wide = false,
-        )
+        val origin = LaunchOrigin(leftPx = 120f, topPx = 180f, widthPx = 300f, heightPx = 150f, cornerPx = 14f, wide = true)
         var closing by mutableStateOf<GameView?>(game)
         var density = 1f
         compose.setContent {
@@ -198,14 +192,15 @@ class LaunchExpansionTest {
             }
         }
         compose.mainClock.advanceTimeBy(360L)
-        val fullBounds = compose.onNodeWithTag(CLOSING_SCREEN_TAG).getBoundsInRoot()
-        assertEquals(800f, fullBounds.right.value - fullBounds.left.value, 2f)
+        compose.onNodeWithTag(CLOSING_SCREEN_TAG).assertExists()
 
         closing = null
         compose.mainClock.advanceTimeBy((CLOSING_COLLAPSE_MS / 2).toLong())
-        val midBounds = compose.onNodeWithTag(CLOSING_SCREEN_TAG).getBoundsInRoot()
-        val midWidth = midBounds.right.value - midBounds.left.value
-        assertTrue("expected midWidth ($midWidth) between tile and full", midWidth in (origin.widthPx / density + 1f)..799f)
+        val bounds = compose.onNodeWithTag(CLOSING_RETURN_ART_TAG).getBoundsInRoot()
+        val width = bounds.right.value - bounds.left.value
+        val height = bounds.bottom.value - bounds.top.value
+        assertTrue("artwork is moving towards the wide origin", width > origin.widthPx / density && width < 800f)
+        assertTrue("artwork is shrinking vertically", height > origin.heightPx / density && height < 450f)
 
         compose.mainClock.advanceTimeBy(CLOSING_COLLAPSE_MS.toLong())
         compose.onNodeWithTag(CLOSING_SCREEN_TAG).assertDoesNotExist()
