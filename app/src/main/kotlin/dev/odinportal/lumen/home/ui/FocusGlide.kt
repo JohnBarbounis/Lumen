@@ -280,6 +280,7 @@ class GlideLook(
     val cornerPx: Float = Float.NaN,
     val outsetPx: Float = 0f,
     val live: Boolean = false,
+    val liveMillis: Int = LIVE_GLIDE_MILLIS,
     val alpha: () -> Float = { 1f },
 )
 
@@ -470,7 +471,7 @@ class GlideHighlight internal constructor(private val scope: CoroutineScope, pri
         // set now, not in the coroutine: the next frame must draw the outline where it was, never at the new item
         progressState.floatValue = 0f
         val live = look.live && fromLook.live
-        val millis = if (live) LIVE_GLIDE_MILLIS else GLIDE_MILLIS
+        val millis = if (live) look.liveMillis else GLIDE_MILLIS
         val curve = if (live) LiveGlideCurve else GlideCurve
         glide = scope.launch {
             var start = -1L

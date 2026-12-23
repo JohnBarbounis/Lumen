@@ -67,6 +67,27 @@ class SpotlightRowMotionTest {
     private fun left(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left
 
     @Test
+    fun selectedTileGrowsGently() {
+        val selected = compose.onNodeWithTag("tile:g1").fetchSemanticsNode().boundsInRoot
+        val neighbour = compose.onNodeWithTag("tile:g2").fetchSemanticsNode().boundsInRoot
+        val growth = selected.width / neighbour.width
+        assertTrue("the focused tile remains distinct without dominating the row: $growth", growth in 1.1f..1.27f)
+    }
+
+    @Test
+    fun expandedArtworkLeavesSpaceBeforeTheNextTile() {
+        compose.runOnUiThread {
+            shell.metadata.state.value = mapOf("g2" to GameMetadata(gameId = "g2", wideGridUri = "file:///missing-wide.png"))
+        }
+        compose.waitForIdle()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.waitForIdle()
+        val art = compose.onNodeWithTag(expandedArtworkTag("g2")).fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("tile:g3").fetchSemanticsNode().boundsInRoot
+        assertTrue("wide artwork should have breathing room before its neighbour", (next.left - art.right) / art.width > 0.05f)
+    }
+
+    @Test
     fun artworkGrowsAsTheNewGameReceivesFocus() {
         compose.runOnUiThread {
             shell.metadata.state.value = mapOf("g2" to GameMetadata(gameId = "g2", wideGridUri = "file:///missing-wide.png"))

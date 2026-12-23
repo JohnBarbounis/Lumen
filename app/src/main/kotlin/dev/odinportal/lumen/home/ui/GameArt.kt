@@ -377,11 +377,11 @@ private const val CARD_OUTLINE_FADE = 8f
 
 internal const val SPOTLIGHT_ARTWORK_WIDTH = 240f * 920f / 430f
 internal const val SPOTLIGHT_ARTWORK_HEIGHT = 240f
-internal const val SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU =
-    SPOTLIGHT_ARTWORK_WIDTH + 21f - LumenSpacing.SPOTLIGHT_PITCH - LumenSpacing.SPOTLIGHT_TILE * (1.3f - 1f)
+internal val SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU =
+    SPOTLIGHT_ARTWORK_WIDTH + 29f - LumenSpacing.SPOTLIGHT_PITCH - LumenSpacing.SPOTLIGHT_TILE * (LumenFocus.tile.scale - 1f)
 
 /**
- * Spotlight tile (160 su, focus 1.3 grown from the top-left, ring r19 + glow). Followers of the focused
+ * Spotlight tile (160 su, grown from the top-left, ring r19 + glow). Followers of the focused
  * tile are pushed right by [shift] ([animateTileShift]; further for expanded artwork, [cardPush]) so the enlarged
  * tile keeps its slot; transform-only, read in the layer so focus moves never recompose the row. The tile's own ring
  * and glow fade out under its expanded artwork ([cardProgress]), whose rounder corner would otherwise leave a
@@ -434,7 +434,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TileContent(
  */
 @Composable
 fun animateTileShift(shifted: Boolean): State<Float> =
-    animateFloatAsState(if (shifted) 1f else 0f, Lumen.motion.focusSpec(), label = "tileShift")
+    animateFloatAsState(if (shifted) 1f else 0f, Lumen.motion.spotlightFocusSpec(), label = "tileShift")
 
 /** The push of a fully shifted Spotlight tile, in px. */
 fun spotlightTileShiftPx(scale: LumenScale): Float = scale.px(LumenSpacing.SPOTLIGHT_TILE * (LumenFocus.tile.scale - 1f))
@@ -505,7 +505,7 @@ private fun SpotlightTileFrame(
     val scale = Lumen.scale
     val strokes = Lumen.strokes
     var focused by remember { mutableStateOf(false) }
-    val progress by animateFloatAsState(if (focused) 1f else 0f, motion.focusSpec(), label = "tileFocus")
+    val progress by animateFloatAsState(if (focused) 1f else 0f, motion.spotlightFocusSpec(), label = "tileFocus")
     val shiftPx = spotlightTileShiftPx(scale)
     val cardShiftPx = scale.px(SPOTLIGHT_ARTWORK_EXTRA_SHIFT_SU)
     var phase by remember { mutableFloatStateOf(0f) }
@@ -546,6 +546,7 @@ private fun SpotlightTileFrame(
                         cornerPx = scale.px(LumenShapes.SPOTLIGHT_CARD_SU),
                         outsetPx = scale.px(LumenFocus.tile.ringGapSu),
                         live = true,
+                        liveMillis = motion.spotlightFocus,
                         alpha = {
                             val moving = progress + shift() + cardPush()
                             // gone in the card's first few frames: the outline is drawn over the row, so a slow fade
@@ -553,7 +554,11 @@ private fun SpotlightTileFrame(
                             if (moving.isNaN()) 0f else (1f - cardProgress() * CARD_OUTLINE_FADE).coerceIn(0f, 1f) * shadowAlpha()
                         },
                     )
-                    Modifier.glideTarget(glide, focusKey, focused, look)
+                    Modifier
+                        .lumenDropShadow(shapes.spotlightCardFace, Shadow(radius = scale.dp(12f), color = colors.focus, alpha = 0.18f), outsideOnly = translucent) {
+                            progress * (1f - cardProgress()) * shadowAlpha()
+                        }
+                        .glideTarget(glide, focusKey, focused, look)
                 } else {
                     Modifier
                         .lumenDropShadow(shapes.spotlightCardFace, Shadow(radius = scale.dp(LumenFocus.tile.glowRadiusSu), color = colors.focus)) {
@@ -663,6 +668,7 @@ internal fun ExpandedSpotlightArtwork(
         modifier
             .size(SPOTLIGHT_ARTWORK_WIDTH.su, SPOTLIGHT_ARTWORK_HEIGHT.su)
             .lumenDropShadow(shape, Shadow(radius = scale.dp(24f), color = Color.Black, alpha = 0.6f))
+            .lumenDropShadow(shape, Shadow(radius = scale.dp(12f), color = Lumen.colors.focus, alpha = 0.18f))
             .focusRing(
                 progress = { 1f },
                 currentScale = { 1f },

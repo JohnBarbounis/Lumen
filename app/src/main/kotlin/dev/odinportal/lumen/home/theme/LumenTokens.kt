@@ -194,7 +194,7 @@ class LumenBrushes(colors: LumenColors, oledBlack: Boolean) {
     }
     val backdropBase: Color = if (oledBlack) Color.Black else colors.backdropStops.last().second
 
-    val homeShadeLeft: Brush = Brush.horizontalGradient(colorStops = scrimStops(colors, 0f to 0xE0, 0.5f to 0x80, 1f to 0x26))
+    val homeShadeLeft: Brush = Brush.horizontalGradient(colorStops = scrimStops(colors, 0f to 0xE8, 0.5f to 0x88, 1f to 0x26))
     val homeShadeBottom: Brush = Brush.verticalGradient(colorStops = scrimStops(colors, 0.4f to 0x00, 1f to 0xE6))
 
     val libraryShadeLeft: Brush = Brush.horizontalGradient(colorStops = scrimStops(colors, 0f to 0xF0, 0.5f to 0x00))
@@ -379,12 +379,13 @@ class LumenMotion(
     val micro = 120
     val fast = 150
     val focus = 230
+    val spotlightFocus = 270
     val press = 200
     val pop = 220
     val exit = 240
     val enter = 260
     val screen = 320
-    val artCrossfadeSpotlight = 540
+    val artCrossfadeSpotlight = 350
     val spotlightArtwork = 320
     val artCrossfadeLibrary = 350
     val shade = 450
@@ -402,6 +403,8 @@ class LumenMotion(
         else androidx.compose.animation.core.tween(durationMillis, delayMillis, LumenEasing.CubicOut)
 
     fun <T> focusSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(focus)
+
+    fun <T> spotlightFocusSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(spotlightFocus)
 
     fun <T> spotlightArtworkSpec(): FiniteAnimationSpec<T> = if (reduced) snap() else tween(spotlightArtwork)
 
@@ -443,7 +446,7 @@ class FocusSpec(val scale: Float, val ringGapSu: Float, val glowRadiusSu: Float,
 
 @Immutable
 object LumenFocus {
-    val tile = FocusSpec(scale = 1.3f, ringGapSu = 5f, glowRadiusSu = 18f, glowAlpha = 0.55f)
+    val tile = FocusSpec(scale = 1.22f, ringGapSu = 5f, glowRadiusSu = 18f, glowAlpha = 0.55f)
     val cover = FocusSpec(scale = 1.05f, ringGapSu = 4f, glowRadiusSu = 18f, glowAlpha = 0.55f)
     val action = FocusSpec(scale = 1.06f, ringGapSu = 0f, glowRadiusSu = 18f, glowAlpha = 0.40f)
     val row = FocusSpec(scale = 1.0f, ringGapSu = 0f, glowRadiusSu = 0f, glowAlpha = 0f)
