@@ -648,7 +648,8 @@ class DiscordPresenceController internal constructor(
         callbackJob = scope.launch {
             while (isActive) {
                 platform.runCallbacks()
-                delay(CALLBACK_INTERVAL_MILLIS)
+                // a game in front needs the CPU more than Discord's callbacks do: presence and messages can wait
+                delay(if (title != null) GAME_CALLBACK_INTERVAL_MILLIS else CALLBACK_INTERVAL_MILLIS)
             }
         }
     }
@@ -902,6 +903,7 @@ class DiscordPresenceController internal constructor(
 
     private companion object {
         const val CALLBACK_INTERVAL_MILLIS = 100L
+        const val GAME_CALLBACK_INTERVAL_MILLIS = 500L
         const val INITIAL_RETRY_DELAY_MILLIS = 30_000L
         const val MAX_RETRY_DELAY_MILLIS = 300_000L
         const val SCREEN_OFF_DISCONNECT_DELAY_MILLIS = 120_000L

@@ -426,10 +426,10 @@ class LumenMotion(
         if (reduced) androidx.compose.animation.core.tween(100) else androidx.compose.animation.core.tween(GLIDE_MILLIS, easing = GlideEasing)
 
     companion object {
-        private const val GLIDE_OMEGA = 18f
+        private const val GLIDE_OMEGA = 15f
 
         /** The row glide's length and curve; the gliding focus outline moves on them too, so it keeps pace with a row. */
-        internal const val GLIDE_MILLIS = 333
+        internal const val GLIDE_MILLIS = 400
         internal val GlideEasing: Easing = run {
             val span = GLIDE_OMEGA * GLIDE_MILLIS / 1000f
             val end = 1f - kotlin.math.exp(-span)
