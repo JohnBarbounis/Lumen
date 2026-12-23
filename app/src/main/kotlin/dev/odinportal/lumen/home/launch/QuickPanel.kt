@@ -529,29 +529,18 @@ class QuickPanelState(
                 if (switchTargets.isNotEmpty()) add(QuickItem.SWITCH_GAME)
                 // Sound
                 if (volumeSteps > 0) add(QuickItem.VOLUME)
-                if (device?.monoAudio != null) add(QuickItem.MONO_AUDIO)
                 // Display
                 if (brightness != null) add(QuickItem.BRIGHTNESS)
                 if (controls.hasAutoBrightness()) add(QuickItem.AUTO_BRIGHTNESS)
-                if (device?.refreshRate != null) add(QuickItem.REFRESH_RATE)
                 if (device?.nightLight != null) add(QuickItem.NIGHT_LIGHT)
-                if (screenTimeoutMs != null) add(QuickItem.SCREEN_TIMEOUT)
-                if (device?.keepScreenOn != null) add(QuickItem.KEEP_SCREEN_ON)
                 add(QuickItem.AUTO_ROTATE)
                 // Direct switches require root; Android's connection controls are available without it.
                 if (wifi != null) add(QuickItem.WIFI)
                 if (bluetooth != null) add(QuickItem.BLUETOOTH)
-                if (airplane != null) add(QuickItem.AIRPLANE_MODE)
-                // Controller
-                if (device?.controllerLayout != null) add(QuickItem.CONTROLLER_LAYOUT)
-                if (device?.triggerMode != null) add(QuickItem.TRIGGERS)
-                if (device?.gamepadMouse != null) add(QuickItem.GAMEPAD_MOUSE)
                 // Lights: the colour and brightness only while they are on
                 if (device?.stickLights != null) add(QuickItem.STICK_LIGHTS)
                 if (device?.stickLights == true) add(QuickItem.LIGHT_COLOR)
                 if (device?.lightBrightness != null && device.stickLights != false) add(QuickItem.LIGHT_BRIGHTNESS)
-                // System
-                if (hasRoot) add(QuickItem.SCREENSHOT)
             }
             QuickTab.DISCORD -> add(QuickItem.DISCORD_OVERVIEW)
             QuickTab.PERFORMANCE -> {
@@ -565,7 +554,6 @@ class QuickPanelState(
             QuickTab.BATTERY -> {
                 if (device?.bypassCharging != null) add(QuickItem.BYPASS_CHARGING)
                 if (device?.chargeLimit != null) add(QuickItem.CHARGE_LIMIT)
-                if (device?.chargingSpeed != null) add(QuickItem.CHARGING_SPEED)
             }
             QuickTab.APPEARANCE -> {
                 if (homeBackground != null) add(QuickItem.HOME_BACKGROUND)
@@ -581,7 +569,6 @@ class QuickPanelState(
                 if (notificationAccess == true && notices.isNotEmpty()) add(QuickItem.CLEAR_NOTIFICATIONS)
             }
             QuickTab.POWER -> {
-                add(QuickItem.SLEEP)
                 if (canRestart) {
                     add(QuickItem.RESTART)
                     add(QuickItem.SHUT_DOWN)

@@ -196,9 +196,9 @@ class QuickPanelUiTest {
         compose.onNodeWithTag(tagOf(QuickItem.VOLUME)).assertIsNotSelected()
         press(KeyEvent.KEYCODE_DPAD_DOWN, 3)
         assertShows(QuickTab.POWER)
-        compose.onNodeWithText("Sleep").assertExists()
+        compose.onNodeWithText("Sleep").assertDoesNotExist()
         press(KeyEvent.KEYCODE_BUTTON_A)
-        assertFocused(QuickItem.SLEEP)
+        assertFocused(QuickItem.RETURN_TO_ANDROID)
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertTrue(state.railFocused)
         assertEquals(emptyList<String>(), actions.calls)
@@ -479,7 +479,6 @@ class QuickPanelUiTest {
         assertFocused(QuickItem.SWITCH_GAME)
         val order = listOf(
             QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI, QuickItem.BLUETOOTH,
-            QuickItem.SCREENSHOT,
         )
         for (item in order) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -487,7 +486,7 @@ class QuickPanelUiTest {
             assertInView(item)
         }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertFocused(QuickItem.SCREENSHOT)
+        assertFocused(QuickItem.BLUETOOTH)
         press(KeyEvent.KEYCODE_DPAD_UP, order.size)
         assertFocused(QuickItem.SWITCH_GAME)
         assertInView(QuickItem.SWITCH_GAME)
@@ -506,8 +505,8 @@ class QuickPanelUiTest {
         val gap = (panel.positionInRoot.y + panel.size.height) - (area.positionInRoot.y + area.size.height)
         assertTrue("the rows end ${gap / perSu} su above the panel's bottom", gap >= 0f && gap <= 40f * perSu)
         press(KeyEvent.KEYCODE_DPAD_DOWN, 12)
-        assertFocused(QuickItem.SCREENSHOT)
-        assertInView(QuickItem.SCREENSHOT)
+        assertFocused(QuickItem.BLUETOOTH)
+        assertInView(QuickItem.BLUETOOTH)
         press(KeyEvent.KEYCODE_BUTTON_B, times = 2)
         assertEquals(listOf("close"), actions.calls)
     }
@@ -771,20 +770,11 @@ class QuickPanelUiTest {
                 controllerLayout = 1, triggerMode = 2, gamepadMouse = false, lightColor = null,
             ),
         )
-        // the controller and lights rows are sections of Settings
+        // The controller rows are no longer in Quick Settings.
         start()
-        compose.onNodeWithText("Button layout").assertExists()
-        compose.onNodeWithText("Triggers").assertExists()
-        compose.onNodeWithText("Controller as mouse").assertExists()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.CONTROLLER_LAYOUT, 1)).assertIsSelected()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.TRIGGERS, 2)).assertIsSelected()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.TRIGGERS, 0)).performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag(choiceTagOf(QuickItem.TRIGGERS, 0)).assertIsSelected()
-        compose.onNodeWithTag(tagOf(QuickItem.GAMEPAD_MOUSE)).performScrollTo().performClick()
-        compose.waitForIdle()
-        assertEquals(listOf("choice TRIGGER_MODE 0", "switch GAMEPAD_MOUSE true"), controls.calls)
-        controls.calls.clear()
+        compose.onNodeWithText("Button layout").assertDoesNotExist()
+        compose.onNodeWithText("Triggers").assertDoesNotExist()
+        compose.onNodeWithText("Controller as mouse").assertDoesNotExist()
 
         compose.onNodeWithText("Light colour").assertExists()
         // a colour set elsewhere: named Custom, no swatch lit

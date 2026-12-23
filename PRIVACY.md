@@ -78,9 +78,9 @@ GameNative's download notification to see when a download finishes. All of this 
 Steam games GameNative has installed: Lumen keeps just each game's Steam app number, installed or not, how it knew and
 when, on the device (not in backups), and no screen or notification text. Nothing else it sees is stored, and nothing
 leaves the device. For Quick settings, Lumen can also change the screen
-brightness, screen timeout and auto-rotate once you allow each in Android's settings, and reads
+brightness and auto-rotate once you allow it in Android's settings, and reads
 whether Wi-Fi and Bluetooth are on. Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. On an AYN handheld whose built-in root service (PServer) Lumen can use,
-Quick settings also allows those for Lumen itself, switches Wi-Fi, Bluetooth and airplane mode, shows the
+Quick settings also allows those for Lumen itself, switches Wi-Fi and Bluetooth, shows the
 connected Wi-Fi network's name, reads and sets the device's performance mode, fan mode and vibration strength, and reads the
 frame rate, CPU and GPU load, memory in use and temperatures for its Performance page and overlay. A game's own performance
 profile (its performance mode, fan and refresh rate) is stored on the device for that game only, with the values to put back

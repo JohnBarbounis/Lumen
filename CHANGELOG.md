@@ -2,8 +2,12 @@
 
 ## 3.0.8
 
-- Small hotfix, quick controls discord sharing introduced a bug and it didnt share activity
-- 
+- Fix Discord activity sharing staying out of sync between Quick Controls and Settings.
+- Reduce Discord callback CPU use while a game is running.
+- Smooth the launch animation and slow Spotlight navigation.
+- Show the game logo on the quit screen and animate the artwork back to its Spotlight position.
+- Simplify Quick Controls by removing mono audio, refresh rate, screen timeout, keep screen on, airplane mode,
+  button layout, triggers, controller as mouse, screenshot, charging speed and sleep controls.
 
 ## 3.0.7
 

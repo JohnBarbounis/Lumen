@@ -305,7 +305,7 @@ class QuickPanelStateTest {
         assertTrue(panel.rows.all { it.size == 1 })
         // no root, no tuning, nothing of Lumen's: no Performance or External display
         assertEquals(listOf(QuickTab.SETTINGS, QuickTab.DISCORD, QuickTab.BATTERY, QuickTab.POWER), panel.tabs)
-        assertEquals(listOf(QuickItem.SLEEP, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), state(QuickItem.SLEEP).items)
+        assertEquals(listOf(QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), state(QuickItem.RETURN_TO_ANDROID).items)
         // automatic brightness, no light sensor, a fixed volume
         controls.brightness = null
         controls.autoAvailable = false
@@ -321,7 +321,7 @@ class QuickPanelStateTest {
         assertEquals(
             listOf(
                 QuickItem.VOLUME, QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.WIFI,
-                QuickItem.BLUETOOTH, QuickItem.SCREENSHOT,
+                QuickItem.BLUETOOTH,
             ),
             state().items,
         )
@@ -529,14 +529,14 @@ class QuickPanelStateTest {
         assertTrue(panel.railFocused)
         panel.press(InputAction.LEFT)
         assertFalse(panel.railFocused)
-        assertEquals(QuickItem.SLEEP, panel.focused)
+        assertEquals(QuickItem.RETURN_TO_ANDROID, panel.focused)
         panel.press(InputAction.DOWN, InputAction.BACK)
         // B in a page: back to its icon, nothing closes
         assertTrue(panel.railFocused)
         assertEquals(emptyList<String>(), actions.calls)
         // back in on the row left
         panel.press(InputAction.CONFIRM)
-        assertEquals(QuickItem.RETURN_TO_ANDROID, panel.focused)
+        assertEquals(QuickItem.RESTART_LUMEN, panel.focused)
         assertEquals(emptyList<String>(), lumen.calls)
         panel.press(InputAction.BACK, InputAction.BACK)
         assertEquals(listOf("close"), actions.calls)
@@ -754,7 +754,7 @@ class QuickPanelStateTest {
         val panel = state()
         // Settings holds the old Display, Controller and Lights pages as sections, in this order
         assertEquals(
-            listOf("SOUND", "DISPLAY", "CONNECTIONS", "CONTROLLER", "LIGHTS", "SYSTEM"),
+            listOf("SOUND", "DISPLAY", "CONNECTIONS", "LIGHTS"),
             panel.items.map(::sectionOf).distinct(),
         )
         for (page in panel.tabs) {
@@ -814,9 +814,11 @@ class QuickPanelStateTest {
     }
 
     @Test
-    fun sleepHandsTheScreenToTheService() {
-        state(QuickItem.SLEEP).press(InputAction.CONFIRM)
-        assertEquals(listOf("sleep"), actions.calls)
+    fun sleepIsNotAvailableFromPower() {
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
+        assertFalse(QuickItem.SLEEP in panel.items)
+        panel.tap(QuickItem.SLEEP)
+        assertTrue(actions.calls.isEmpty())
     }
 
     // Pages and the icon column
@@ -855,11 +857,11 @@ class QuickPanelStateTest {
     @Test
     fun rightOnAPlainRowEntersTheIconColumnWhereUpAndDownSwitchPages() {
         controls.withDeviceRoot(DeviceTuning(performanceMode = 2, fanMode = 4, vibration = 6))
-        val panel = state(QuickItem.SLEEP)
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
         // Left on a plain row does nothing
         panel.press(InputAction.LEFT)
         assertFalse(panel.railFocused)
-        assertEquals(QuickItem.SLEEP, panel.focused)
+        assertEquals(QuickItem.RETURN_TO_ANDROID, panel.focused)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         assertEquals(QuickTab.POWER, panel.tab)
@@ -888,21 +890,21 @@ class QuickPanelStateTest {
 
     @Test
     fun theIconColumnTakesTheFocusAndGivesItBack() {
-        val panel = state(QuickItem.SLEEP)
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         panel.press(InputAction.DOWN, InputAction.UP, InputAction.DOWN)
         assertEquals(QuickTab.POWER, panel.tab)
         panel.press(InputAction.CONFIRM)
         assertFalse(panel.railFocused)
-        assertEquals(QuickItem.SLEEP, panel.focused)
+        assertEquals(QuickItem.RETURN_TO_ANDROID, panel.focused)
         assertEquals(emptyList<String>(), actions.calls)
     }
 
     @Test
     fun aTapOnAPageIconShowsItAndGivesTheRowsTheFocus() {
         controls.withDeviceRoot()
-        val panel = state(QuickItem.SLEEP)
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         panel.tapTab(QuickTab.PERFORMANCE)
@@ -920,7 +922,7 @@ class QuickPanelStateTest {
 
     @Test
     fun aTapOnARowLeavesTheIconColumn() {
-        val panel = state(QuickItem.SLEEP)
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         panel.tap(QuickItem.RETURN_TO_ANDROID)
@@ -1086,46 +1088,24 @@ class QuickPanelStateTest {
     }
 
     @Test
-    fun theRefreshRateRowExistsOnlyWhenTheDeviceReportsIt() {
-        assertEquals(listOf(60, 120), REFRESH_RATES.map { it.value })
-        controls.withDeviceRoot()
+    fun removedControlsStayHiddenWhenReported() {
+        controls.withDeviceRoot(ALL_TUNING)
+        controls.airplaneNow = true
+        controls.timeoutNow = 60_000
         val panel = state()
-        assertFalse(QuickItem.REFRESH_RATE in panel.items)
-        controls.tuningNow = DeviceTuning(performanceMode = 0, fanMode = 4, vibration = 6, refreshRate = 120)
-        panel.refresh()
-        assertEquals(
-            listOf(QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.REFRESH_RATE, QuickItem.AUTO_ROTATE),
-            panel.items.filter { sectionOf(it) == "DISPLAY" },
+        val removed = listOf(
+            QuickItem.MONO_AUDIO, QuickItem.REFRESH_RATE, QuickItem.SCREEN_TIMEOUT, QuickItem.KEEP_SCREEN_ON,
+            QuickItem.AIRPLANE_MODE, QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE,
+            QuickItem.SCREENSHOT,
         )
-        assertEquals(QuickTab.SETTINGS, QuickPanelState.tabOf(QuickItem.REFRESH_RATE))
-        assertEquals("Refresh rate", rowLook(panel, QuickItem.REFRESH_RATE).label)
-        assertEquals("120 Hz", rowLook(panel, QuickItem.REFRESH_RATE).value)
-    }
-
-    @Test
-    fun leftRightAAndATapSetTheRefreshRate() {
-        controls.withDeviceRoot(DeviceTuning(refreshRate = 60))
-        val panel = state(QuickItem.REFRESH_RATE)
-        assertEquals(QuickItem.REFRESH_RATE, panel.focused)
-        assertEquals("60 Hz", rowLook(panel, QuickItem.REFRESH_RATE).value)
-        // Left at the first does nothing
-        panel.press(InputAction.LEFT)
-        assertFalse(panel.railFocused)
-        panel.press(InputAction.RIGHT)
-        assertEquals(120, panel.tuning?.refreshRate)
-        assertEquals("120 Hz", rowLook(panel, QuickItem.REFRESH_RATE).value)
-        assertFalse(panel.railFocused)
-        // Right at the last goes on to the icon column, setting nothing
-        panel.press(InputAction.RIGHT)
-        assertTrue(panel.railFocused)
-        panel.press(InputAction.LEFT, InputAction.LEFT)
-        assertFalse(panel.railFocused)
-        assertEquals(60, panel.tuning?.refreshRate)
-        panel.press(InputAction.CONFIRM)
-        assertEquals(120, panel.tuning?.refreshRate)
-        panel.choose(QuickItem.REFRESH_RATE, 60)
-        assertEquals(60, panel.tuning?.refreshRate)
-        assertEquals(listOf("refresh 120", "refresh 60", "refresh 120", "refresh 60"), controls.calls)
+        for (page in panel.tabs) {
+            panel.tapTab(page)
+            for (item in removed) {
+                assertFalse(item.name, item in panel.items)
+                panel.tap(item)
+            }
+        }
+        assertTrue(controls.calls.isEmpty())
     }
 
     @Test
@@ -1154,7 +1134,7 @@ class QuickPanelStateTest {
     @Test
     fun theShouldersSwitchPagesFromTheIconColumn() {
         controls.withDeviceRoot()
-        val panel = state(QuickItem.SLEEP)
+        val panel = state(QuickItem.RETURN_TO_ANDROID)
         panel.press(InputAction.RIGHT)
         assertTrue(panel.railFocused)
         panel.press(InputAction.PREV_TAB)
@@ -1173,19 +1153,20 @@ class QuickPanelStateTest {
 
         controls.withDeviceRoot(ALL_TUNING)
         val panel = state()
-        // Mono audio right after Volume
-        assertEquals(panel.items.indexOf(QuickItem.VOLUME) + 1, panel.items.indexOf(QuickItem.MONO_AUDIO))
-        // Night Light right after Refresh rate
+        // Night Light follows the available brightness controls.
         val settings = panel.items
-        assertEquals(settings.indexOf(QuickItem.REFRESH_RATE) + 1, settings.indexOf(QuickItem.NIGHT_LIGHT))
+        assertEquals(settings.indexOf(QuickItem.AUTO_BRIGHTNESS) + 1, settings.indexOf(QuickItem.NIGHT_LIGHT))
         // every device row on exactly one page
         val all = panel.tabs.flatMap { page ->
             panel.tapTab(page)
             panel.items
         }
         assertEquals(all.distinct(), all)
-        val device = QuickItem.entries.dropWhile { it != QuickItem.BRIGHTNESS }.takeWhile { it != QuickItem.SCREEN_TIMEOUT }
-            .filter { it != QuickItem.VIBRATION }
+        val device = listOf(
+            QuickItem.BRIGHTNESS, QuickItem.AUTO_BRIGHTNESS, QuickItem.AUTO_ROTATE, QuickItem.NIGHT_LIGHT,
+            QuickItem.PERFORMANCE_MODE, QuickItem.FAN, QuickItem.STICK_LIGHTS, QuickItem.LIGHT_COLOR,
+            QuickItem.LIGHT_BRIGHTNESS, QuickItem.BYPASS_CHARGING, QuickItem.CHARGE_LIMIT,
+        )
         assertTrue(all.containsAll(device))
     }
 
@@ -1227,10 +1208,10 @@ class QuickPanelStateTest {
         assertFalse(QuickItem.LIGHT_COLOR in panel.items)
         assertFalse(QuickItem.LIGHT_BRIGHTNESS in panel.items)
         assertEquals(QuickItem.STICK_LIGHTS, panel.focused)
-        // the colour's and slider's places are gone: Down goes straight on to the next section
+        // The light switch is the last row when the lights are off.
         panel.press(InputAction.DOWN)
-        assertEquals(QuickItem.SCREENSHOT, panel.focused)
-        panel.press(InputAction.UP, InputAction.CONFIRM)
+        assertEquals(QuickItem.STICK_LIGHTS, panel.focused)
+        panel.press(InputAction.CONFIRM)
         assertEquals(true, panel.tuning?.stickLights)
         assertTrue(QuickItem.LIGHT_COLOR in panel.items)
         assertTrue(QuickItem.LIGHT_BRIGHTNESS in panel.items)
@@ -1245,82 +1226,6 @@ class QuickPanelStateTest {
     }
 
     // Controller and lights
-
-    @Test
-    fun theControllerRowsExistOnlyWhenTheDeviceReportsThem() {
-        controls.withDeviceRoot()
-        val bare = state()
-        for (item in listOf(QuickItem.CONTROLLER_LAYOUT, QuickItem.TRIGGERS, QuickItem.GAMEPAD_MOUSE, QuickItem.LIGHT_COLOR)) {
-            assertFalse(item.name, item in bare.items)
-        }
-        controls.withDeviceRoot(DeviceTuning(triggerMode = 0))
-        assertEquals(listOf(QuickItem.TRIGGERS), state(QuickItem.TRIGGERS).items.filter { sectionOf(it) == "CONTROLLER" })
-    }
-
-    @Test
-    fun theButtonLayoutStepsBetweenXboxAndRetro() {
-        assertEquals(listOf(1, 0), CONTROLLER_LAYOUTS.map { it.value })
-        assertEquals(listOf("Xbox", "Retro"), CONTROLLER_LAYOUTS.map { it.label })
-        controls.withDeviceRoot(ALL_TUNING)
-        val panel = state(QuickItem.CONTROLLER_LAYOUT)
-        assertEquals("Button layout", rowLook(panel, QuickItem.CONTROLLER_LAYOUT).label)
-        assertEquals("Xbox", rowLook(panel, QuickItem.CONTROLLER_LAYOUT).value)
-        // Left at the first does nothing
-        panel.press(InputAction.LEFT)
-        assertFalse(panel.railFocused)
-        panel.press(InputAction.RIGHT)
-        assertEquals(0, panel.tuning?.controllerLayout)
-        assertEquals("Retro", rowLook(panel, QuickItem.CONTROLLER_LAYOUT).value)
-        // Right at the last: the icon column
-        panel.press(InputAction.RIGHT)
-        assertTrue(panel.railFocused)
-        panel.press(InputAction.LEFT, InputAction.CONFIRM)
-        assertEquals(1, panel.tuning?.controllerLayout)
-        panel.press(InputAction.CONFIRM)
-        assertEquals(0, panel.tuning?.controllerLayout)
-        assertEquals(
-            listOf("choice CONTROLLER_LAYOUT 0", "choice CONTROLLER_LAYOUT 1", "choice CONTROLLER_LAYOUT 0"),
-            controls.calls,
-        )
-    }
-
-    @Test
-    fun theTriggersStepThroughAnalogDigitalAndBothAndACyclesThem() {
-        assertEquals(listOf(0, 1, 2), TRIGGER_MODES.map { it.value })
-        assertEquals(listOf("Analog", "Digital", "Both"), TRIGGER_MODES.map { it.label })
-        controls.withDeviceRoot(ALL_TUNING.copy(triggerMode = 0))
-        val panel = state(QuickItem.TRIGGERS)
-        assertEquals("Triggers", rowLook(panel, QuickItem.TRIGGERS).label)
-        assertEquals("Analog", rowLook(panel, QuickItem.TRIGGERS).value)
-        panel.press(InputAction.RIGHT, InputAction.RIGHT)
-        assertEquals("Both", rowLook(panel, QuickItem.TRIGGERS).value)
-        panel.press(InputAction.RIGHT)
-        assertTrue(panel.railFocused)
-        panel.press(InputAction.LEFT)
-        // A goes round to the first after the last
-        panel.press(InputAction.CONFIRM)
-        assertEquals(0, panel.tuning?.triggerMode)
-        assertEquals(listOf("choice TRIGGER_MODE 1", "choice TRIGGER_MODE 2", "choice TRIGGER_MODE 0"), controls.calls)
-    }
-
-    @Test
-    fun aFlipsControllerAsMouse() {
-        controls.withDeviceRoot(ALL_TUNING)
-        val panel = state(QuickItem.GAMEPAD_MOUSE)
-        val look = rowLook(panel, QuickItem.GAMEPAD_MOUSE)
-        assertEquals("Controller as mouse", look.label)
-        assertEquals(false, look.switchOn)
-        panel.press(InputAction.CONFIRM)
-        assertEquals(true, panel.tuning?.gamepadMouse)
-        assertEquals(true, rowLook(panel, QuickItem.GAMEPAD_MOUSE).switchOn)
-        // a switch: Right goes to the icon column, it doesn't flip
-        panel.press(InputAction.RIGHT)
-        assertTrue(panel.railFocused)
-        panel.press(InputAction.LEFT)
-        panel.tap(QuickItem.GAMEPAD_MOUSE)
-        assertEquals(false, panel.tuning?.gamepadMouse)
-        assertEquals(listOf("switch GAMEPAD_MOUSE true", "switch GAMEPAD_MOUSE false"), controls.calls)
-    }
 
     @Test
     fun theLightColourStepsThroughItsSwatchesAndTakesATap() {
@@ -1361,21 +1266,8 @@ class QuickPanelStateTest {
     }
 
     @Test
-    fun chooseSetsTheControllerSettingsToo() {
-        controls.withDeviceRoot(ALL_TUNING)
-        val panel = state(QuickItem.CONTROLLER_LAYOUT)
-        panel.choose(QuickItem.CONTROLLER_LAYOUT, 0)
-        assertEquals(QuickItem.CONTROLLER_LAYOUT, panel.focused)
-        panel.choose(QuickItem.TRIGGERS, 1)
-        assertEquals(QuickItem.TRIGGERS, panel.focused)
-        assertEquals(0, panel.tuning?.controllerLayout)
-        assertEquals(1, panel.tuning?.triggerMode)
-        // a switch isn't a choice
-        panel.choose(QuickItem.GAMEPAD_MOUSE, 1)
-        assertEquals(listOf("choice CONTROLLER_LAYOUT 0", "choice TRIGGER_MODE 1"), controls.calls)
-        // the colour row hidden with the lights off takes no tap
+    fun hiddenLightColourDoesNotTakeATap() {
         controls.withDeviceRoot(ALL_TUNING.copy(stickLights = false))
-        controls.calls.clear()
         state(QuickItem.STICK_LIGHTS).choose(QuickItem.LIGHT_COLOR, 3)
         assertEquals(emptyList<String>(), controls.calls)
     }
@@ -1475,40 +1367,23 @@ class QuickPanelStateTest {
     // New rows
 
     @Test
-    fun theNewRootRowsShowWhenReportedAndAct() {
+    fun chargingSpeedIsNotAvailableInBattery() {
         controls.withDeviceRoot(ALL_TUNING)
-        val panel = state(QuickItem.MONO_AUDIO)
-        assertEquals(QuickItem.MONO_AUDIO, panel.focused)
-        panel.press(InputAction.CONFIRM)
-        assertEquals(true, panel.tuning?.monoAudio)
-        assertTrue(QuickItem.KEEP_SCREEN_ON in panel.items)
-        assertFalse(panel.items.any { it.name == "SCREEN_PWM" })
-        panel.tap(QuickItem.KEEP_SCREEN_ON)
-        assertEquals(true, panel.tuning?.keepScreenOn)
-        panel.tapTab(QuickTab.BATTERY)
+        val panel = state(QuickItem.BYPASS_CHARGING)
+        assertFalse(QuickItem.CHARGING_SPEED in panel.items)
         panel.choose(QuickItem.CHARGING_SPEED, 1)
-        assertEquals("Slow", rowLook(panel, QuickItem.CHARGING_SPEED).value)
-        assertEquals(
-            listOf(
-                "switch MONO_AUDIO true",
-                "switch KEEP_SCREEN_ON true",
-                "choice CHARGING_SPEED 1",
-            ),
-            controls.calls,
-        )
-        // without them reported: no rows
-        controls.withDeviceRoot()
-        assertFalse(QuickItem.MONO_AUDIO in state().items)
-        assertFalse(QuickItem.KEEP_SCREEN_ON in state(QuickItem.AUTO_ROTATE).items)
+        assertEquals(0, panel.tuning?.chargingSpeed)
+        assertTrue(controls.calls.isEmpty())
     }
 
     @Test
-    fun screenshotClosesThePanelThenTakesOneAndOnlyWithRoot() {
+    fun screenshotIsNotAvailableEvenWithRoot() {
         assertFalse(QuickItem.SCREENSHOT in state().items)
         controls.root = true
-        state(QuickItem.SCREENSHOT).press(InputAction.CONFIRM)
-        assertEquals(listOf("close"), actions.calls)
-        assertEquals(listOf("screenshot"), controls.calls)
+        val panel = state()
+        panel.tap(QuickItem.SCREENSHOT)
+        assertTrue(actions.calls.isEmpty())
+        assertTrue(controls.calls.isEmpty())
     }
 
     @Test
@@ -1597,7 +1472,7 @@ class QuickPanelStateTest {
     fun aPowerRowNeedsASecondAWithinTheConfirmTime() {
         lumen.restartable = true
         val panel = state(QuickItem.RESTART)
-        assertEquals(listOf(QuickItem.SLEEP, QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), panel.items)
+        assertEquals(listOf(QuickItem.RESTART, QuickItem.SHUT_DOWN, QuickItem.RETURN_TO_ANDROID, QuickItem.RESTART_LUMEN), panel.items)
         assertEquals("Restart", rowLook(panel, QuickItem.RESTART).label)
         panel.press(InputAction.CONFIRM)
         assertEquals(emptyList<String>(), lumen.calls)
@@ -1670,24 +1545,17 @@ class QuickPanelStateTest {
     }
 
     @Test
-    fun airplaneModeWaitsForRootAndBatterySaverIsAbsent() {
+    fun airplaneModeAndBatterySaverAreAbsent() {
         controls.withDeviceRoot()
         controls.airplaneNow = false
         controls.saverNow = false
-        val panel = state(QuickItem.AIRPLANE_MODE)
-        assertEquals(QuickItem.AIRPLANE_MODE, panel.focused)
-        panel.press(InputAction.CONFIRM)
-        assertEquals(listOf("airplane on"), controls.calls)
-        assertEquals(false, panel.airplane)
-        assertEquals(false, rowLook(panel, QuickItem.AIRPLANE_MODE).switchOn)
-        controls.finishPending()
-        assertEquals(true, panel.airplane)
-        assertEquals(true, rowLook(panel, QuickItem.AIRPLANE_MODE).switchOn)
-
+        val panel = state()
+        assertFalse(QuickItem.AIRPLANE_MODE in panel.items)
+        panel.tap(QuickItem.AIRPLANE_MODE)
         panel.tapTab(QuickTab.BATTERY)
         assertFalse(QuickItem.BATTERY_SAVER in panel.items)
         panel.tap(QuickItem.BATTERY_SAVER)
-        assertEquals(listOf("airplane on"), controls.calls)
+        assertTrue(controls.calls.isEmpty())
     }
 
     /** A setting Lumen can't read (no root, no access, nothing to choose from) has no row at all. */
@@ -1702,7 +1570,7 @@ class QuickPanelStateTest {
         controls.hapticsNow = false
         plain.refresh()
         plain.tapTab(QuickTab.SETTINGS)
-        assertTrue(QuickItem.SCREEN_TIMEOUT in plain.items)
+        assertFalse(QuickItem.SCREEN_TIMEOUT in plain.items)
         assertFalse(QuickItem.HAPTICS in plain.items)
     }
 
@@ -1751,21 +1619,6 @@ class QuickPanelStateTest {
         assertEquals(emptyList<Pair<String, String>>(), perfStats(null, null))
     }
 
-    /** A timeout set elsewhere (15 s, 3 min) shows and steps from the nearest of the panel's own. */
-    @Test
-    fun aScreenTimeoutSetElsewhereReadsAsTheNearestOffered() {
-        assertEquals(30_000, nearestTimeout(15_000))
-        assertEquals(30_000, nearestTimeout(0))
-        assertEquals(60_000, nearestTimeout(60_000))
-        assertEquals(120_000, nearestTimeout(180_000))
-        assertEquals(1_800_000, nearestTimeout(3_600_000))
-        controls.timeoutNow = 15_000
-        val panel = state(QuickItem.SCREEN_TIMEOUT)
-        assertEquals("30s", rowLook(panel, QuickItem.SCREEN_TIMEOUT).value)
-        panel.press(InputAction.RIGHT)
-        assertEquals(listOf("timeout 60000"), controls.calls)
-        assertEquals("1m", rowLook(panel, QuickItem.SCREEN_TIMEOUT).value)
-    }
 }
 
 class BrightnessCurveTest {
