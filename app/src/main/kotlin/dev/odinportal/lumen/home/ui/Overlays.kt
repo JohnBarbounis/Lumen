@@ -822,7 +822,7 @@ fun ClosingScreenHost(game: GameView?, origin: ((String) -> LaunchOrigin?)? = nu
             val resolved = if (!reducedMotion) origin?.invoke(current.id) else null
             if (resolved != null) {
                 collapseOrigin = resolved
-                collapse.animateTo(1f, tween(CLOSING_COLLAPSE_MS, easing = CubicInOutEasing))
+                collapse.animateTo(1f, tween(CLOSING_COLLAPSE_MS, easing = LumenEasing.SineInOut))
             } else {
                 alpha.animateTo(0f, tween(CLOSING_FADE_OUT_MS, easing = CubicInOutEasing))
             }
@@ -842,7 +842,7 @@ fun ClosingScreenHost(game: GameView?, origin: ((String) -> LaunchOrigin?)? = nu
 }
 
 const val CLOSING_FADE_OUT_MS = 600
-const val CLOSING_COLLAPSE_MS = 720
+const val CLOSING_COLLAPSE_MS = LaunchCoverTiming.EXPAND_MS
 
 /** A darker foot for the loading and closing screens, so text over bright art reads. */
 val ScreenFootVeil: Brush = Brush.verticalGradient(

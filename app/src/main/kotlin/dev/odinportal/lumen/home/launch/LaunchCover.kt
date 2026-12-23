@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
 /** Selene's launch timings (`HomeNav.ShowCoverWindow`, `CloseCoverWindow`). */
 object LaunchCoverTiming {
     const val FADE_IN_MS = 480
-    const val EXPAND_MS = 960
+    const val EXPAND_MS = 650
     const val LOGO_DELAY_MS = 90
     const val EXPAND_LOGO_DELAY_MS = 420
     const val LOGO_FADE_MS = 950
@@ -161,7 +161,7 @@ fun LaunchCover(
 
     LaunchedEffect(Unit) {
         if (expanding) {
-            launch { expand.animateTo(1f, tween(LaunchCoverTiming.EXPAND_MS, easing = QuinticOut)) }
+            launch { expand.animateTo(1f, tween(LaunchCoverTiming.EXPAND_MS, easing = SineInOut)) }
         } else {
             launch { alpha.animateTo(1f, tween(LaunchCoverTiming.FADE_IN_MS, easing = CubicOut)) }
         }

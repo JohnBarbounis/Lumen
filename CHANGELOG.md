@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Match the launch artwork transition to its return animation.
+
 ## 3.0.8
 
 - Fix Discord activity sharing staying out of sync between Quick Controls and Settings.

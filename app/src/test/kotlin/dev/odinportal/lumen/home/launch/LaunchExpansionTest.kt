@@ -81,6 +81,11 @@ class LaunchExpansionTest {
         assertEquals(origin.widthPx / density, startBounds.right.value - startBounds.left.value, 2f)
         assertEquals(origin.heightPx / density, startBounds.bottom.value - startBounds.top.value, 2f)
 
+        compose.mainClock.advanceTimeBy(180L)
+        val quarterBounds = compose.onNodeWithTag(LAUNCH_EXPANDING_TILE_TAG).getBoundsInRoot()
+        val fraction = (quarterBounds.width.value - origin.widthPx / density) / (800f - origin.widthPx / density)
+        assertEquals("opening follows the reverse of the closing ease at 180 ms", 0.146f, fraction, 0.04f)
+
         compose.mainClock.advanceTimeBy(LaunchCoverTiming.EXPAND_MS.toLong() + 32L)
         val endBounds = compose.onNodeWithTag(LAUNCH_EXPANDING_TILE_TAG).getBoundsInRoot()
         assertEquals(800f, endBounds.right.value - endBounds.left.value, 2f)
@@ -195,10 +200,12 @@ class LaunchExpansionTest {
         compose.onNodeWithTag(CLOSING_SCREEN_TAG).assertExists()
 
         closing = null
-        compose.mainClock.advanceTimeBy((CLOSING_COLLAPSE_MS / 2).toLong())
+        compose.mainClock.advanceTimeBy(180L)
         val bounds = compose.onNodeWithTag(CLOSING_RETURN_ART_TAG).getBoundsInRoot()
         val width = bounds.right.value - bounds.left.value
         val height = bounds.bottom.value - bounds.top.value
+        val fraction = (800f - width) / (800f - origin.widthPx / density)
+        assertEquals("closing matches the opening ease at 180 ms", 0.146f, fraction, 0.04f)
         assertTrue("artwork is moving towards the wide origin", width > origin.widthPx / density && width < 800f)
         assertTrue("artwork is shrinking vertically", height > origin.heightPx / density && height < 450f)
 
