@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import dev.odinportal.lumen.core.settings.UiSettings
+import dev.odinportal.lumen.home.fakes.FakeShellPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -64,5 +66,26 @@ class OverlayQuickPanelTest {
         assertTrue(panel.isShown)
         panel.close(immediately = true)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun discordSharingReadsCurrentSettingsEvenWhenAnotherQuickSettingIsPending() {
+        val service = Robolectric.buildService(BareService::class.java).create().get()
+        val settings = MutableStateFlow(UiSettings())
+        val lumen = AndroidQuickLumen(
+            service, scope = scope, shell = FakeShellPreferences(), ui = settings,
+            writeUi = { transform -> settings.value = transform(settings.value) },
+        )
+
+        lumen.setReducedMotion(true)
+        shadowOf(Looper.getMainLooper()).idle()
+        settings.value = settings.value.copy(discordRichPresence = true)
+        assertTrue(lumen.discordRichPresence())
+
+        lumen.setDiscordRichPresence(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(settings.value.discordRichPresence)
+        settings.value = settings.value.copy(discordRichPresence = true)
+        assertTrue(lumen.discordRichPresence())
     }
 }

@@ -41,6 +41,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * The in-game quick panel's window (ADR-0020): an accessibility overlay of Lumen's service over the running game, shown
@@ -240,6 +242,11 @@ internal class OverlayQuickPanel(
         // root's answer (the device's tuning, Lumen allowed its own brightness and Do Not Disturb) fills the rows in
         (controls as? AndroidQuickControls)?.prepareRoot { if (shown === current && !current.leaving) state.refresh() }
         current.ticker = scope.launch {
+            launch {
+                uiSettings.map { it.discordRichPresence }.distinctUntilChanged().collect {
+                    if (shown === current && !current.leaving) state.syncDiscordSharing(it)
+                }
+            }
             // a Power row's "Press A again" only while a second A would still do it
             launch {
                 while (isActive) {

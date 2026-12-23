@@ -705,13 +705,12 @@ class QuickPanelState(
 
     fun toggleDiscordSharing() {
         val enabled = discordRichPresence ?: return
+        discordRichPresence = !enabled
         lumen.setDiscordRichPresence(!enabled)
-        discordRichPresence = lumen.discordRichPresence()
-        // Reset fallback index when sharing is disabled
-        if (discordRichPresence == null) {
-            discordFallbackIndex = 0
-            discordFocusedFriendId = null
-        }
+    }
+
+    fun syncDiscordSharing(enabled: Boolean) {
+        if (discordRichPresence != null) discordRichPresence = enabled
     }
 
     private fun activateDiscord() {

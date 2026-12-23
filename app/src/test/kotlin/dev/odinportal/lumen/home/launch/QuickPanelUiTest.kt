@@ -293,6 +293,28 @@ class QuickPanelUiTest {
     }
 
     @Test
+    fun discordSharingReflectsExternalChangesAndAllowsRapidToggles() {
+        val writes = mutableListOf<Boolean>()
+        val lumen = object : QuickLumen {
+            override fun discordRichPresence() = false
+            override fun setDiscordRichPresence(on: Boolean) { writes += on }
+        }
+        start(lumen = lumen)
+
+        compose.runOnUiThread {
+            state.toggleDiscordSharing()
+            state.toggleDiscordSharing()
+        }
+        assertEquals(listOf(true, false), writes)
+        assertEquals(false, state.discordRichPresence)
+
+        compose.runOnUiThread { state.syncDiscordSharing(true) }
+        assertEquals(true, state.discordRichPresence)
+        compose.runOnUiThread { state.toggleDiscordSharing() }
+        assertEquals(false, writes.last())
+    }
+
+    @Test
     fun discordFriendsScrollWithControllerAndKeepTwoAheadVisible() {
         val platform = FakeDiscordPresencePlatform()
         val discord = DiscordPresenceController(platform, "1581294938547560578", scope, FakeDiscordTokenStore())
