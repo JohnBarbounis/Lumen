@@ -2,7 +2,8 @@
 
 ## 3.0.8
 
-- Quick Controls' Close game now uses the same close action as the home screen.
+- Small hotfix, quick controls discord sharing introduced a bug and it didnt share activity
+- 
 
 ## 3.0.7
 

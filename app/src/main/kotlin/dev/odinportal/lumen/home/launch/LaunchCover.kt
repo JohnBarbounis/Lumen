@@ -2,6 +2,11 @@ package dev.odinportal.lumen.home.launch
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.core.animateFloatAsState
+import dev.odinportal.lumen.home.ui.ScreenFootVeil
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
@@ -297,6 +302,18 @@ fun LaunchCover(
                 translationY = scale.px(logoRise.value)
             }
         val logo = game.logoArt
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { this.alpha = if (expanding) expand.value else alpha.value }
+                .background(ScreenFootVeil),
+        )
+        LoadingFoot(
+            title = if (logo != null) game.title else null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .graphicsLayer { this.alpha = logoAlpha.value },
+        )
         val name = @Composable {
             LText(
                 game.title,
@@ -324,5 +341,41 @@ fun LaunchCover(
 }
 
 internal const val LAUNCH_EXPANDING_TILE_TAG = "launchCover:expandingTile"
+
+/** After this long still loading, the cover says it is launching. */
+private const val LAUNCHING_LABEL_AFTER_MS = 3_000L
+
+/**
+ * The foot of the loading screen: the game's name small under a logo, and "Launching…" once the load takes a while.
+ */
+@Composable
+private fun LoadingFoot(title: String?, modifier: Modifier = Modifier) {
+    val scale = Lumen.scale
+    val type = Lumen.typography
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LAUNCHING_LABEL_AFTER_MS)
+        slow = true
+    }
+    val labelAlpha by animateFloatAsState(if (slow) 1f else 0f, tween(500), label = "launchingLabel")
+    Column(modifier.padding(bottom = 56.su), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (title != null) {
+            LText(
+                title,
+                type.bodyLarge.copy(fontSize = scale.sp(22f)),
+                Modifier.widthIn(max = 800.su),
+                maxLines = 1,
+                color = Color.White.copy(alpha = 0xC0 / 255f),
+                textAlign = TextAlign.Center,
+            )
+        }
+        LText(
+            "Launching…",
+            type.bodyLarge.copy(fontSize = scale.sp(20f)),
+            Modifier.padding(top = 10.su).graphicsLayer { this.alpha = labelAlpha },
+            color = Color.White.copy(alpha = 0x90 / 255f),
+        )
+    }
+}
 
 private fun lerp(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction

@@ -839,6 +839,12 @@ fun ClosingScreenHost(game: GameView?, origin: ((String) -> LaunchOrigin?)? = nu
 
 const val CLOSING_COLLAPSE_MS = 560
 
+/** A darker foot for the loading and closing screens, so text over bright art reads. */
+val ScreenFootVeil: Brush = Brush.verticalGradient(
+    0.5f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.6f),
+)
+
 private val CubicInOutEasing = androidx.compose.animation.core.Easing { t ->
     if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
 }
@@ -912,19 +918,21 @@ fun ClosingScreen(
                 ArtImage(
                     art,
                     Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = 1.1f
-                        scaleY = 1.1f
-                        alpha = 0.55f * innerAlpha
-                    }.blur(scale.dp(12f)),
-                    decodeWidth = scale.px(320f).toInt(),
+                        scaleX = 1.06f
+                        scaleY = 1.06f
+                        alpha = 0.7f * innerAlpha
+                    }.blur(scale.dp(6f)),
+                    decodeWidth = scale.px(480f).toInt(),
                 )
             }
             if (innerAlpha > 0f) {
+                // the loading screen's dim, so the two read as one picture
                 Box(
                     Modifier.fillMaxSize().graphicsLayer { this.alpha = innerAlpha }.background(
-                        Brush.radialGradient(0f to Color.Black.copy(alpha = 0x55 / 255f), 1f to Color.Black.copy(alpha = 0xB0 / 255f)),
+                        Brush.radialGradient(0f to Color.Black.copy(alpha = 0x60 * 0.5f / 255f), 1f to Color.Black.copy(alpha = 0xE0 * 0.5f / 255f)),
                     ),
                 )
+                Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = innerAlpha }.background(ScreenFootVeil))
                 Column(
                     Modifier
                         .align(Alignment.Center)
