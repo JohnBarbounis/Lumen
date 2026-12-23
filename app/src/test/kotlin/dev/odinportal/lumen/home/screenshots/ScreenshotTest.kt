@@ -553,9 +553,9 @@ open class ScreenshotTest {
     @Test
     fun quickPanel() = shootQuickPanel("quick-panel", focus = null)
 
-    /** The panel scrolled to its end: the focus on Sleep, a kids' profile's time left in the header. */
+    /** The panel scrolled to its end, with a kids' profile's time left in the header. */
     @Test
-    fun quickPanelEnd() = shootQuickPanel("quick-panel-end", focus = dev.odinportal.lumen.home.launch.QuickItem.SLEEP)
+    fun quickPanelEnd() = shootQuickPanel("quick-panel-end", focus = dev.odinportal.lumen.home.launch.QuickItem.RESTART_LUMEN)
 
     private fun shootQuickPanel(name: String, focus: dev.odinportal.lumen.home.launch.QuickItem?) {
         val controls = dev.odinportal.lumen.home.launch.FakeQuickControls(
