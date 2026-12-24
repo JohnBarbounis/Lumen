@@ -85,7 +85,6 @@ object HomeKeys {
     fun tile(id: String) = "tile:$id"
     fun isGame(key: String?): Boolean = key?.startsWith("tile:") == true
     fun card(key: String) = "card:$key"
-    fun shot(index: Int) = "shot:$index"
 
     /** A picture under a Spotlight card (Selene's CardShowcase). */
     fun pic(card: SpotlightCard, index: Int) = "pic:${card.key}:$index"
@@ -868,9 +867,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 beforeFirst = spotlightCards.lastOrNull()?.let { card -> { focus.focus(HomeKeys.card(card.key)) } },
             ) {
                 when (action) {
-                    // the sources on top change with L1 / R1 only; Up stays
-                    InputAction.UP -> true
-                    InputAction.DOWN -> focus.focus(HomeKeys.PILL_PLAY)
+                    InputAction.UP -> focus.focus(HomeKeys.PILL_PLAY)
+                    InputAction.DOWN -> true
                     InputAction.BACK -> true
                     else -> false
                 }
@@ -881,19 +879,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                     HomeKeys.PILLS.getOrNull(index)?.let(focus::focus)
                     true
                 }
-                InputAction.UP, InputAction.BACK -> focus.focusFirst(contentCandidates())
-                InputAction.DOWN -> { focus.focus(HomeKeys.shot(0)); true }
-                InputAction.CONFIRM -> focus.activateFocused()
-                InputAction.INFO -> { selectedGame()?.let { controller.navigate(Destination.Details(it.id)) }; true }
-                else -> action.isMove
-            }
-            key.startsWith("shot:") -> when (action) {
-                InputAction.LEFT, InputAction.RIGHT -> {
-                    val index = key.removePrefix("shot:").toInt() + if (action == InputAction.RIGHT) 1 else -1
-                    if (index >= 0) focus.focus(HomeKeys.shot(index))
-                    true
-                }
-                InputAction.UP, InputAction.BACK -> focus.focusFirst(contentCandidates())
+                InputAction.DOWN, InputAction.BACK -> focus.focusFirst(contentCandidates())
+                InputAction.UP -> true
                 InputAction.CONFIRM -> focus.activateFocused()
                 InputAction.INFO -> { selectedGame()?.let { controller.navigate(Destination.Details(it.id)) }; true }
                 else -> action.isMove
@@ -1014,7 +1001,6 @@ private fun HomeHints(
             } else {
                 emptyList()
             }
-        key.startsWith("shot:") -> listOf(Hint(InputAction.CONFIRM, "View"))
         key.startsWith("pic:") -> listOf(Hint(InputAction.CONFIRM, "Open"))
         // Selene's card hints: "Y Move · A Open"
         key.startsWith("card:") -> listOf(Hint(InputAction.ALT, "Move"), Hint(InputAction.CONFIRM, "Open"))

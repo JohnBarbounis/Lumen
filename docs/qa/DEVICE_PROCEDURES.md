@@ -59,7 +59,7 @@ Automated: `qa scenario start_menu`, `qa scenario mode_switch`, `qa scenario det
 - **Fail:** an unexplained difference: investigate before accepting a new baseline (`qa screens --baseline --only <screen>`).
 
 ## 6. Image sharpness (strip, viewer, art)
-1. Spotlight: focus a game with screenshots, Down x2 (screenshot strip); `qa shot strip --png`.
+1. Spotlight: focus a game with screenshots, open its details and navigate to Screenshots; `qa shot strip --png`.
 2. A (viewer); `qa shot viewer --png`. 3. Return to the game row and capture a game with a SteamGridDB wide grid; check that the full image keeps its proportions,
    changes immediately on Left / Right, and can be turned off in Layouts > Spotlight. A game without a wide grid keeps its
    normal tile.

@@ -154,11 +154,12 @@ class HomeFilterFocusTest(private val mode: HomeMode, private val motion: Boolea
         press(KeyEvent.KEYCODE_BUTTON_L2)
         assertFocused(key(28), "first game")
         press(KeyEvent.KEYCODE_DPAD_UP)
-        assertFocused(key(28), "Up stays in the row (the sources change with L1 / R1)")
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
         if (mode == HomeMode.SPOTLIGHT) {
-            assertFocused(HomeKeys.PILL_PLAY, "Down goes to the game's buttons")
-            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertFocused(HomeKeys.PILL_PLAY, "Up goes to the game's buttons")
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+        } else {
+            assertFocused(key(28), "Up stays in the row (the sources change with L1 / R1)")
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
         assertFocused(key(28), "back on the first game")
         press(KeyEvent.KEYCODE_DPAD_LEFT)

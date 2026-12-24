@@ -12,6 +12,8 @@ import dev.odinportal.lumen.home.input.InputRouter
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.LumenShell
 import dev.odinportal.lumen.home.shell.ShellController
+import dev.odinportal.lumen.home.theme.LumenSpacing
+import dev.odinportal.lumen.home.ui.SPOTLIGHT_ARTWORK_HEIGHT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +67,39 @@ class SpotlightRowMotionTest {
     }
 
     private fun left(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left
+
+    @Test
+    fun rowEndsCloseToTheButtonGuide() {
+        for (height in listOf(864f, 1080f)) {
+            val layout = spotlightLayout(1920f, height)
+            val gap = height - LumenSpacing.HINT_BAR_HEIGHT - (layout.rowTop + SPOTLIGHT_ARTWORK_HEIGHT)
+            assertTrue("the row stays close to the button guide: $gap", gap in 5f..15f)
+        }
+    }
+
+    @Test
+    fun rowSitsBelowActionsAndDpadMovesBetweenThem() {
+        val row = compose.onNodeWithTag("tile:g1").fetchSemanticsNode().boundsInRoot
+        val play = compose.onNodeWithTag(HomeKeys.PILL_PLAY).fetchSemanticsNode().boundsInRoot
+        assertTrue("the game row is below the actions", row.top > play.bottom)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        compose.onNodeWithTag(HomeKeys.PILL_PLAY).assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
+    }
+
+    @Test
+    fun screenshotsDoNotAppearOrReceiveFocusOnHome() {
+        compose.runOnUiThread {
+            shell.metadata.state.value = mapOf(
+                "g1" to GameMetadata(gameId = "g1", screenshotUris = listOf("file:///missing-shot.png")),
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("shot:0").assertDoesNotExist()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
+    }
 
     @Test
     fun selectedTileGrowsGently() {

@@ -149,9 +149,6 @@ open class ScreenshotTest {
     fun spotlightExpandedArtwork() = shoot("spotlight-expanded-artwork", mode = HomeMode.SPOTLIGHT)
 
     @Test
-    fun spotlightScreenshotStrip() = shoot("spotlight-strip", mode = HomeMode.SPOTLIGHT, afterSettle = listOf(InputAction.DOWN, InputAction.DOWN))
-
-    @Test
     fun librarySourceTab() = shoot(
         "library-source-tab",
         afterSettle = listOf(InputAction.NEXT_TAB, InputAction.NEXT_TAB),

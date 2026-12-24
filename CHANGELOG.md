@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Move the Spotlight game row below the game details and keep screenshots on the details page.
 - Match the launch artwork transition to its return animation.
 
 ## 3.0.8

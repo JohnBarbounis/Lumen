@@ -16,7 +16,6 @@ object SpotlightSettingsKeys {
     const val EXPANDED_ARTWORK = "spotlight_expanded_artwork"
     const val ACHIEVEMENTS = "spotlight_achievements"
     const val STATS = "spotlight_stats"
-    const val SCREENSHOTS = "spotlight_screenshots"
 
     /** A card's switch (Selene's `cardactivity`, `cardcaptures`...). */
     fun card(card: SpotlightCard): String = "spotlight_card_" + card.key
@@ -102,14 +101,6 @@ internal fun spotlightItems(
             about = "Playtime, last played and platform.",
             checked = settings.stats,
             onToggle = { on -> change { it.copy(stats = on) } },
-        ),
-    )
-    add(
-        SettingsItem.Toggle(
-            key = SpotlightSettingsKeys.SCREENSHOTS,
-            label = "Screenshots",
-            checked = settings.screenshots,
-            onToggle = { on -> change { it.copy(screenshots = on) } },
         ),
     )
     // no Idle screen row: the screensaver is off (user, 2026-12-05; the device's screen goes off after a minute)
@@ -226,7 +217,6 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     if (s.expandedArtwork != d.expandedArtwork) add(SpotlightSettingsKeys.EXPANDED_ARTWORK)
     if (s.achievements != d.achievements) add(SpotlightSettingsKeys.ACHIEVEMENTS)
     if (s.stats != d.stats) add(SpotlightSettingsKeys.STATS)
-    if (s.screenshots != d.screenshots) add(SpotlightSettingsKeys.SCREENSHOTS)
     if (settings.storeHideOwned != ui.storeHideOwned) add(SettingsKeys.STORE_HIDE_OWNED)
     if (settings.hideNotInstalled != ui.hideNotInstalled) add(SettingsKeys.HIDE_NOT_INSTALLED)
     if (settings.secondScreen != ui.secondScreen) add(SettingsKeys.SECOND_SCREEN)

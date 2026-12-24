@@ -1,11 +1,7 @@
 package dev.odinportal.lumen.home.screens
 
-import dev.odinportal.lumen.home.ui.StripFit
 import dev.odinportal.lumen.core.library.Emulation
 import dev.odinportal.lumen.home.theme.forLogoFallback
-import dev.odinportal.lumen.home.ui.clipToMargins
-import dev.odinportal.lumen.home.shell.LocalInputDispatch
-import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.swipeSteps
 import dev.odinportal.lumen.core.settings.HomeBackground
 import dev.odinportal.lumen.core.library.GameSource
@@ -18,7 +14,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +28,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -104,7 +98,6 @@ import dev.odinportal.lumen.home.ui.GameView
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.NowPlayingChip
 import dev.odinportal.lumen.home.ui.LocalChrome
-import dev.odinportal.lumen.home.ui.MediaTile
 import dev.odinportal.lumen.home.ui.SpotlightTile
 import dev.odinportal.lumen.home.ui.Stat
 import dev.odinportal.lumen.home.ui.StatRow
@@ -122,32 +115,25 @@ import dev.odinportal.lumen.home.ui.shadeStrength
 import kotlin.math.roundToInt
 
 /**
- * Spotlight's vertical layout for the canvas height in su. At 1080 it is Selene's (strip peeking from 773); at the
- * handheld's 864 the block and strip are recomposed so the strip still peeks at the foot.
+ * Spotlight's vertical layout: the game row sits just above the button guide.
  */
-internal data class SpotlightLayout(val stripTop: Float, val blockBottom: Float, val logoSlot: Float, val liftSu: Float)
+internal data class SpotlightLayout(val stripTop: Float, val rowTop: Float, val blockBottom: Float, val logoSlot: Float, val liftSu: Float)
 
 internal fun spotlightLayout(widthSu: Float, heightSu: Float): SpotlightLayout {
-    val peek = when {
-        heightSu >= 1000f -> 307f
-        heightSu >= 840f -> 150f
-        else -> 64f
-    }
+    val peek = LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S14
     val logoSlot = when {
         heightSu >= 1000f -> 170f
         heightSu >= 840f -> 150f
         else -> 110f
     }
     val stripTop = heightSu - peek
+    val rowTop = (heightSu - LumenSpacing.HINT_BAR_HEIGHT - SPOTLIGHT_ARTWORK_HEIGHT - LumenSpacing.S10).coerceAtLeast(LumenSpacing.SPOTLIGHT_ROW_TOP)
     val fullyVisibleTop = heightSu - LumenSpacing.HINT_BAR_HEIGHT - SHOT_HEIGHT - LumenSpacing.S26
-    return SpotlightLayout(stripTop, stripTop - 28f, logoSlot, maxOf(SELENE_STRIP_LIFT, stripTop - fullyVisibleTop))
+    return SpotlightLayout(stripTop, rowTop, rowTop - LumenSpacing.S22, logoSlot, maxOf(SELENE_STRIP_LIFT, stripTop - fullyVisibleTop))
 }
 
 /** `HomeNav.cs` NewsSlide: focusing the strip slides the page up this far (more when the strip sits lower). */
 private const val SELENE_STRIP_LIFT = 190f
-/** Selene's Spotlight strip (`Main.xaml` SeleneShotTileStyle): up to six 448 x 252 shots, 22 apart, scrolling. */
-private const val MAX_SHOTS = 6
-private const val SHOT_WIDTH = 448f
 /** Room past a strip's margins for a focused item's ring and growth. */
 internal const val STRIP_RING_SU = 14f
 private const val SHOT_HEIGHT = 252f
@@ -180,7 +166,8 @@ internal fun SpotlightContent(
     val scale = Lumen.scale
     val motion = Lumen.motion
     val chrome = LocalChrome.current
-    val layout = remember(scale.viewWidthSu, scale.viewHeightSu) { spotlightLayout(scale.viewWidthSu, scale.viewHeightSu) }
+    val hintRoom = LumenSpacing.HINT_BAR_HEIGHT
+    val layout = remember(scale.viewWidthSu, scale.viewHeightSu, hintRoom) { spotlightLayout(scale.viewWidthSu, scale.viewHeightSu) }
     // The row's derived states always read the current games and cards after a filter or sort.
     val currentGames = rememberUpdatedState(games)
     val currentCards = rememberUpdatedState(cards)
@@ -197,8 +184,6 @@ internal fun SpotlightContent(
         derivedStateOf { currentGames.value.let { row -> row.firstOrNull { it.id == selection.value } ?: row.firstOrNull() } }
     }
     val settledGame = rememberSettledState(selectedGame) { it?.id }
-    // the strip's six pictures follow a moment later, so the settle doesn't build them in the same frame as the game block
-    val stripGame = rememberSettledState(settledGame, settleMillis = STRIP_AFTER_MILLIS) { it?.id }
     // Only the focused game shows expanded artwork; buttons, section cards and Move leave it closed.
     val focusedGame = remember {
         derivedStateOf {
@@ -212,8 +197,8 @@ internal fun SpotlightContent(
             }
         }
     }
-    // the screenshot strip or a card's pictures: the page lifts to show them whole
-    val stripFocused by remember { derivedStateOf { focus.focusedKey.let { it != null && (it.startsWith("shot:") || it.startsWith("pic:")) } } }
+    // A card's pictures lift into view when focused.
+    val stripFocused by remember { derivedStateOf { focus.focusedKey?.startsWith("pic:") == true } }
     // the focused card, or the card whose pictures are focused
     val focusedCard = remember { derivedStateOf { SpotlightCard.ofKey(focus.focusedKey) ?: SpotlightCard.ofPictureKey(focus.focusedKey) } }
     val sessionGame = remember(cardGames) { shownGameIdFor(cardGames) }
@@ -346,6 +331,14 @@ internal fun SpotlightContent(
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = introBackdropAlpha(intro.value) }) { SpotlightBackdrop(artGame, spotlightSettings.backgroundShade) }
 
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height((LumenSpacing.HINT_BAR_HEIGHT + SPOTLIGHT_FOOT_RISE).su)
+                .easedScrim(EasedScrim(Lumen.colors.scrim, topAlpha = 0f, bottomAlpha = 0xF7 / 255f)) { 1f - lift },
+        )
+
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -lift * liftPx }) {
             // the selected game composed in the row (a mode switch, a new row), so focus can land on it
             fun selectedSlot(): Int = maxOf(0, cards.size + maxOf(0, games.indexOf(selectedGame.value)) - LumenSpacing.SPOTLIGHT_ANCHOR_SLOT)
@@ -418,7 +411,7 @@ internal fun SpotlightContent(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = (LumenSpacing.SPOTLIGHT_ROW_TOP - LumenSpacing.S16).su)
+                    .padding(top = (layout.rowTop - LumenSpacing.S16).su)
                     .onGloballyPositioned { rowTopPx.floatValue = it.positionInRoot().y }
                     .height((LumenSpacing.SPOTLIGHT_ROW_HEIGHT + LumenSpacing.S16).su)
                     .graphicsLayer { alpha = 1f - lift }
@@ -622,6 +615,7 @@ internal fun SpotlightContent(
                     game = settledGame,
                     logoSlot = layout.logoSlot,
                     logoDrop = { logoDrop.value },
+                    cardTopPx = { rowTopPx.floatValue + scale.px(LumenSpacing.S16) },
                     cardBottomPx = { rowTopPx.floatValue + scale.px(LumenSpacing.S16 + SPOTLIGHT_ARTWORK_HEIGHT + LumenFocus.tile.ringGapSu) },
                     focus = focus,
                     onPlay = { selectedGame.value?.let { controller.launch(it.entry, origin = launchOriginFor(it.id)) } },
@@ -678,24 +672,8 @@ internal fun SpotlightContent(
                     still = controller.deps.captureStore::still,
                 )
             }
-            if (games.isNotEmpty() && focusedCard.value == null && spotlightSettings.screenshots) {
-                ScreenshotStrip(
-                    game = stripGame,
-                    moving = { selectedGame.value?.id != stripGame.value?.id },
-                    focus = focus,
-                    onOpen = { game, index -> controller.navigate(Destination.Viewer(game.id, index)) },
-                    modifier = Modifier.padding(top = (layout.stripTop - LumenSpacing.S14).su),
-                )
-            }
         }
 
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height((LumenSpacing.HINT_BAR_HEIGHT + SPOTLIGHT_FOOT_RISE).su)
-                .easedScrim(EasedScrim(Lumen.colors.scrim, topAlpha = 0f, bottomAlpha = 0xF7 / 255f)) { 1f - lift },
-        )
     }
 }
 
@@ -1019,6 +997,8 @@ private fun GameBlock(
     game: State<GameView?>,
     logoSlot: Float,
     logoDrop: () -> Float,
+    /** Where the expanded artwork's top edge is, in root pixels. */
+    cardTopPx: () -> Float,
     /** Where the expanded artwork's bottom edge is, in root pixels. */
     cardBottomPx: () -> Float,
     focus: ScreenFocus,
@@ -1068,7 +1048,8 @@ private fun GameBlock(
                     } else {
                         drawnHeightPx.floatValue
                     }
-                    if (bottom.isNaN() || height.isNaN()) false else bottom - height < cardBottomPx() + gapPx
+                    if (bottom.isNaN() || height.isNaN()) false
+                    else bottom > cardTopPx() - gapPx && bottom - height < cardBottomPx() + gapPx
                 }
             }
             val slotPlace = Modifier.onGloballyPositioned { slotBottomPx.floatValue = it.positionInRoot().y + it.size.height }
@@ -1185,113 +1166,7 @@ internal fun logoDrawnHeight(aspect: Float, maxHeight: Float, maxWidth: Float, c
     if (aspect <= 0f) maxHeight else dev.odinportal.lumen.home.ui.logoSize(aspect, maxWidth, maxHeight, coverage).second
 private const val TITLE_DELAY_MILLIS = 230L
 private const val TITLE_FADE_MILLIS = 200
-private const val STRIP_OUT_MILLIS = 140
-private const val STRIP_BACK_MILLIS = 200
-private const val STRIP_RISE_MILLIS = 380
-private const val STRIP_STAGGER_MILLIS = 50
-private const val STRIP_RISE_SU = 28f
-private const val STRIP_NONE_MILLIS = 260
-private const val STRIP_NONE_DELAY_MILLIS = 80
 private const val LOGO_HOLD_MILLIS = 100f
-private const val STRIP_AFTER_MILLIS = 90L
 private const val LOGO_IN_MILLIS = 400f
-
-/** Selene's screenshot strip (`Main.xaml:1433-1498`): the settled game's shots; A opens the viewer. */
-@Composable
-private fun ScreenshotStrip(
-    game: State<GameView?>,
-    moving: () -> Boolean,
-    focus: ScreenFocus,
-    onOpen: (GameView, Int) -> Unit,
-    modifier: Modifier,
-) {
-    val motion = Lumen.motion
-    val shown = game.value ?: return
-    val shots = shown.screenshotsLarge.take(MAX_SHOTS)
-    // Selene's GameMedia: the strip fades out over 140 ms as a move starts, back over 200 if the move comes back to
-    // the same game; a new game's shots fade in and rise 28 su one after another (380 ms CubicOut, 50 ms apart)
-    val stripAlpha = remember { Animatable(1f) }
-    LaunchedEffect(shown.id) {
-        stripAlpha.snapTo(1f)
-        snapshotFlow { moving() }.collectLatest { away ->
-            when {
-                motion.reduced -> stripAlpha.snapTo(if (away) 0f else 1f)
-                away -> stripAlpha.animateTo(0f, tween(STRIP_OUT_MILLIS, easing = LinearEasing))
-                else -> stripAlpha.animateTo(1f, tween(STRIP_BACK_MILLIS, easing = LinearEasing))
-            }
-        }
-    }
-    val rise = remember(shown.id) { Animatable(0f) }
-    val riseEnd = STRIP_RISE_MILLIS + STRIP_STAGGER_MILLIS * (shots.size - 1).coerceAtLeast(0)
-    LaunchedEffect(rise) {
-        if (motion.reduced) rise.snapTo(riseEnd.toFloat()) else rise.animateTo(riseEnd.toFloat(), tween(riseEnd, easing = LinearEasing))
-    }
-    if (shots.isEmpty()) {
-        // "No screenshots" fades in with the game block: over 260 ms after 80 (CubicOut)
-        val noneIn = remember(shown.id) { Animatable(if (motion.reduced) 1f else 0f) }
-        LaunchedEffect(noneIn) { noneIn.animateTo(1f, tween(STRIP_NONE_MILLIS, delayMillis = STRIP_NONE_DELAY_MILLIS, easing = LumenEasing.CubicOut)) }
-        LText(
-            "No screenshots for this game",
-            Lumen.typography.label.copy(fontSize = Lumen.scale.sp(18f)),
-            modifier
-                .padding(start = LumenSpacing.CONTENT_LEFT.su, top = LumenSpacing.S14.su)
-                .graphicsLayer { alpha = noneIn.value * stripAlpha.value },
-            color = Lumen.colors.ink60,
-        )
-        return
-    }
-    val risePx = Lumen.scale.px(STRIP_RISE_SU)
-    val dispatch = LocalInputDispatch.current
-    // a new game's strip starts at its first shot; the room for the focus ring is inside the scrolled content
-    val scroll = remember(shown.id) { androidx.compose.foundation.ScrollState(0) }
-    val edgePx = Lumen.scale.px(LumenSpacing.CONTENT_LEFT)
-    val keepClear = remember(edgePx) { dev.odinportal.lumen.home.ui.MarginBringIntoViewSpec(edgePx) }
-    // whole shots between equal margins: none sticks out on the right while the left margin is empty
-    val shotWidth = StripFit.itemWidth(Lumen.scale.viewWidthSu - 2f * LumenSpacing.CONTENT_LEFT, SHOT_WIDTH, LumenSpacing.SHOT_GAP)
-    val ringPx = Lumen.scale.px(STRIP_RING_SU)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides keepClear) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight(Alignment.Top, unbounded = true)
-            .graphicsLayer { alpha = stripAlpha.value }
-            // touch: a drag steps along the shots (the strip follows the focus as for Left / Right)
-            .clipToMargins(edgePx, ringPx)
-            .swipeSteps(horizontal = true, stepPx = Lumen.scale.px(shotWidth + LumenSpacing.SHOT_GAP)) { step ->
-                if (focus.focusedKey?.startsWith("shot:") == true) {
-                    dispatch(if (step > 0) InputAction.RIGHT else InputAction.LEFT)
-                } else {
-                    focus.focus(HomeKeys.shot(0))
-                }
-            }
-            .horizontalScroll(scroll, enabled = false)
-            .padding(
-                start = LumenSpacing.CONTENT_LEFT.su,
-                end = LumenSpacing.CONTENT_LEFT.su,
-                top = LumenSpacing.S14.su,
-                bottom = LumenSpacing.S14.su,
-            ),
-        horizontalArrangement = Arrangement.spacedBy(LumenSpacing.SHOT_GAP.su),
-    ) {
-        shots.forEachIndexed { index, uri ->
-            key("${shown.id}:$index:$uri") {
-                MediaTile(
-                    model = uri,
-                    widthSu = shotWidth,
-                    heightSu = SHOT_HEIGHT,
-                    focus = focus,
-                    focusKey = HomeKeys.shot(index),
-                    onActivate = { onOpen(shown, index) },
-                    modifier = Modifier.graphicsLayer {
-                        val t = LumenEasing.CubicOut.transform(((rise.value - index * STRIP_STAGGER_MILLIS) / STRIP_RISE_MILLIS).coerceIn(0f, 1f))
-                        alpha = t
-                        translationY = risePx * (1f - t)
-                    },
-                )
-            }
-        }
-    }
-    }
-}
 
 internal const val SPOTLIGHT_ROW_TAG = "spotlight:row"

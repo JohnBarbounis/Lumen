@@ -86,7 +86,7 @@ data class SpotlightSettings(
     val achievements: Boolean = true,
     /** Playtime, last played and platform under the buttons. */
     val stats: Boolean = true,
-    /** The focused game's screenshots under the row. */
+    /** Retained for compatibility with existing settings backups. */
     val screenshots: Boolean = true,
 )
 
