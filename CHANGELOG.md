@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.9
+
 - Add a Spotlight setting for placing the game row at the top or bottom.
 - Move the Spotlight game row below the game details and keep screenshots on the details page.
 - Match the launch artwork transition to its return animation.
