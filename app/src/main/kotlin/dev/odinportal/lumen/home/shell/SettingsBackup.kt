@@ -97,6 +97,7 @@ data class SettingsBackup(
                 .put("storeCard", ui.spotlight.storeCard)
                 .put("cardPictures", ui.spotlight.cardPictures)
                 .put("expandedArtwork", ui.spotlight.expandedArtwork)
+                .put("bottomRow", ui.spotlight.bottomRow)
                 .put("idleScreen", ui.spotlight.idleScreen.name)
                 .put("backgroundShade", ui.spotlight.backgroundShade)
                 .put("achievements", ui.spotlight.achievements)
@@ -220,6 +221,7 @@ data class SettingsBackup(
                             storeCard = bool(spotlight, "storeCard", s.storeCard),
                             cardPictures = bool(spotlight, "cardPictures", s.cardPictures),
                             expandedArtwork = bool(spotlight, "expandedArtwork", s.expandedArtwork),
+                            bottomRow = bool(spotlight, "bottomRow", s.bottomRow),
                             idleScreen = enumOr(spotlight.optString("idleScreen"), s.idleScreen),
                             backgroundShade = percent(spotlight, "backgroundShade", s.backgroundShade),
                             achievements = bool(spotlight, "achievements", s.achievements),

@@ -867,8 +867,8 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                 beforeFirst = spotlightCards.lastOrNull()?.let { card -> { focus.focus(HomeKeys.card(card.key)) } },
             ) {
                 when (action) {
-                    InputAction.UP -> focus.focus(HomeKeys.PILL_PLAY)
-                    InputAction.DOWN -> true
+                    InputAction.UP -> if (uiSettings.spotlight.bottomRow) focus.focus(HomeKeys.PILL_PLAY) else true
+                    InputAction.DOWN -> if (uiSettings.spotlight.bottomRow) true else focus.focus(HomeKeys.PILL_PLAY)
                     InputAction.BACK -> true
                     else -> false
                 }
@@ -879,8 +879,9 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
                     HomeKeys.PILLS.getOrNull(index)?.let(focus::focus)
                     true
                 }
-                InputAction.DOWN, InputAction.BACK -> focus.focusFirst(contentCandidates())
-                InputAction.UP -> true
+                InputAction.BACK -> focus.focusFirst(contentCandidates())
+                InputAction.UP -> if (uiSettings.spotlight.bottomRow) true else focus.focusFirst(contentCandidates())
+                InputAction.DOWN -> if (uiSettings.spotlight.bottomRow) focus.focusFirst(contentCandidates()) else true
                 InputAction.CONFIRM -> focus.activateFocused()
                 InputAction.INFO -> { selectedGame()?.let { controller.navigate(Destination.Details(it.id)) }; true }
                 else -> action.isMove

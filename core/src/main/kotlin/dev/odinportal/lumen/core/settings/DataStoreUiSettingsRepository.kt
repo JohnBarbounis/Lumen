@@ -167,6 +167,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
             storeCard = this[Keys.CARD_STORE] ?: d.storeCard,
             cardPictures = this[Keys.CARD_PICTURES] ?: d.cardPictures,
             expandedArtwork = this[Keys.SPOTLIGHT_EXPANDED_ARTWORK] ?: d.expandedArtwork,
+            bottomRow = this[Keys.SPOTLIGHT_BOTTOM_ROW] ?: d.bottomRow,
             idleScreen = enumOrDefault(this[Keys.IDLE_SCREEN], d.idleScreen),
             backgroundShade = (this[Keys.BACKGROUND_SHADE] ?: d.backgroundShade).coerceIn(0, 100),
             achievements = this[Keys.SPOTLIGHT_ACHIEVEMENTS] ?: d.achievements,
@@ -267,6 +268,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         this[Keys.CARD_STORE] = spotlight.storeCard
         this[Keys.CARD_PICTURES] = spotlight.cardPictures
         this[Keys.SPOTLIGHT_EXPANDED_ARTWORK] = spotlight.expandedArtwork
+        this[Keys.SPOTLIGHT_BOTTOM_ROW] = spotlight.bottomRow
         this[Keys.IDLE_SCREEN] = spotlight.idleScreen.name
         this[Keys.BACKGROUND_SHADE] = spotlight.backgroundShade.coerceIn(0, 100)
         this[Keys.LIBRARY_GENRES] = settings.library.genres
@@ -341,6 +343,7 @@ class DataStoreUiSettingsRepository(private val context: Context) : UiSettingsRe
         val CARD_STORE = booleanPreferencesKey("spotlight_card_store")
         val CARD_PICTURES = booleanPreferencesKey("spotlight_card_pictures")
         val SPOTLIGHT_EXPANDED_ARTWORK = booleanPreferencesKey("spotlight_expanded_artwork")
+        val SPOTLIGHT_BOTTOM_ROW = booleanPreferencesKey("spotlight_bottom_row")
         val IDLE_SCREEN = stringPreferencesKey("spotlight_idle_screen")
         val BACKGROUND_SHADE = intPreferencesKey("spotlight_background_shade")
         val LIBRARY_GENRES = booleanPreferencesKey("library_genres")

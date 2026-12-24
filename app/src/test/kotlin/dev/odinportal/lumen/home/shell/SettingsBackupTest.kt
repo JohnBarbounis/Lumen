@@ -145,6 +145,7 @@ class SettingsBackupTest {
                     storeCard = false,
                     cardPictures = false,
                     expandedArtwork = false,
+                    bottomRow = true,
                     idleScreen = IdleScreenAfter.NEVER,
                     backgroundShade = 50,
                 ),
@@ -155,6 +156,7 @@ class SettingsBackupTest {
         // an older backup without them keeps what is set now
         val older = """{"lumenBackup":1,"ui":{"themeId":"kanagawa"}}"""
         assertEquals(saved.ui.spotlight, SettingsBackup.fromJson(older, saved).ui.spotlight)
+        assertEquals(true, SettingsBackup.fromJson("""{"lumenBackup":1,"ui":{"spotlight":{}}}""", saved).ui.spotlight.bottomRow)
         assertEquals(saved.ui.notifications, SettingsBackup.fromJson(older, saved).ui.notifications)
     }
 

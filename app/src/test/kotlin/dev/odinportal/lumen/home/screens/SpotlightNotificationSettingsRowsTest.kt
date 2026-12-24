@@ -118,6 +118,10 @@ class SpotlightNotificationSettingsRowsTest {
         // no "Start on the first game" row: Spotlight always opens on a game now (user, 2026-12-05)
         compose.onNodeWithTag("spotlight_start_first_game").assertDoesNotExist()
 
+        down(SpotlightSettingsKeys.ROW_POSITION)
+        assertFalse(ui.spotlight.bottomRow)
+        pick(1)
+        assertTrue(ui.spotlight.bottomRow)
         down(SpotlightSettingsKeys.BACKGROUND_SHADE)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals(75, ui.spotlight.backgroundShade)

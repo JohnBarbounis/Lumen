@@ -79,6 +79,8 @@ data class SpotlightSettings(
     val cardPictures: Boolean = true,
     /** Show the selected game's wide artwork in Spotlight. */
     val expandedArtwork: Boolean = true,
+    /** Place the game row below the game details instead of above them. */
+    val bottomRow: Boolean = false,
     val idleScreen: IdleScreenAfter = IdleScreenAfter.NEVER,
     /** Selene's "Background shade" (`shade`): how much of the art's shade behind the text is drawn, 0 to 100 %. */
     val backgroundShade: Int = 100,

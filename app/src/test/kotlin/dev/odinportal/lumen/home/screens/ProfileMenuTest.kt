@@ -170,16 +170,16 @@ class ProfileMenuTest {
         assertTrue("panel on screen", panel.positionInRoot.x + panel.size.width <= barRight + 1f)
     }
 
-    /** Signed in, the game's actions remain above the row and cards keep focus on Up. */
+    /** Signed in, the game's actions remain below the row and cards keep focus on Up. */
     @Test
-    fun upFromAGameGoesToActionsAndUpFromACardStaysInTheRow() {
+    fun downFromAGameGoesToActionsAndUpFromACardStaysInTheRow() {
         start()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals(HomeKeys.tile("g3"), focused())
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(HomeKeys.PILL_PLAY, focused())
         press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals(HomeKeys.PILL_PLAY, focused())
+        press(KeyEvent.KEYCODE_DPAD_UP)
         assertEquals(HomeKeys.tile("g3"), focused())
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
         val card = focused()
@@ -189,11 +189,11 @@ class ProfileMenuTest {
     }
 
     @Test
-    fun downFromTheButtonsReturnsToTheRow() {
+    fun upFromTheButtonsReturnsToTheRow() {
         start()
-        press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(HomeKeys.PILL_PLAY, focused())
         press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals(HomeKeys.PILL_PLAY, focused())
+        press(KeyEvent.KEYCODE_DPAD_UP)
         assertEquals(HomeKeys.tile("g1"), focused())
     }
 

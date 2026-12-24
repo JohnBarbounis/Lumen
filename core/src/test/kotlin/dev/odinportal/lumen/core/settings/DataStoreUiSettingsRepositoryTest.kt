@@ -49,6 +49,7 @@ class DataStoreUiSettingsRepositoryTest {
             storeCard = false,
             cardPictures = false,
             expandedArtwork = false,
+            bottomRow = true,
             idleScreen = IdleScreenAfter.MIN_20,
             backgroundShade = 25,
         )

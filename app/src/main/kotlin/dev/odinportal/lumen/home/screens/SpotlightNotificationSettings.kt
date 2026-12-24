@@ -14,6 +14,7 @@ object SpotlightSettingsKeys {
     const val IDLE_SCREEN = "spotlight_idle_screen"
     const val CARD_PICTURES = "spotlight_card_pictures"
     const val EXPANDED_ARTWORK = "spotlight_expanded_artwork"
+    const val ROW_POSITION = "spotlight_row_position"
     const val ACHIEVEMENTS = "spotlight_achievements"
     const val STATS = "spotlight_stats"
 
@@ -75,6 +76,15 @@ internal fun spotlightItems(
     cardAvailable: (SpotlightCard) -> Boolean,
     change: ((SpotlightSettings) -> SpotlightSettings) -> Unit,
 ): List<SettingsItem> = buildList {
+    add(
+        SettingsItem.Choice(
+            key = SpotlightSettingsKeys.ROW_POSITION,
+            label = "Game row position",
+            options = listOf("Top", "Bottom"),
+            selected = if (settings.bottomRow) 1 else 0,
+            onSelect = { i -> change { it.copy(bottomRow = i == 1) } },
+        ),
+    )
     add(
         SettingsItem.Choice(
             key = SpotlightSettingsKeys.BACKGROUND_SHADE,
@@ -215,6 +225,7 @@ internal fun changedSpotlightAndNotifications(settings: UiSettings): Set<String>
     SpotlightCard.entries.forEach { card -> if (card.shownBy(s) != card.shownBy(d)) add(SpotlightSettingsKeys.card(card)) }
     if (s.cardPictures != d.cardPictures) add(SpotlightSettingsKeys.CARD_PICTURES)
     if (s.expandedArtwork != d.expandedArtwork) add(SpotlightSettingsKeys.EXPANDED_ARTWORK)
+    if (s.bottomRow != d.bottomRow) add(SpotlightSettingsKeys.ROW_POSITION)
     if (s.achievements != d.achievements) add(SpotlightSettingsKeys.ACHIEVEMENTS)
     if (s.stats != d.stats) add(SpotlightSettingsKeys.STATS)
     if (settings.storeHideOwned != ui.storeHideOwned) add(SettingsKeys.STORE_HIDE_OWNED)

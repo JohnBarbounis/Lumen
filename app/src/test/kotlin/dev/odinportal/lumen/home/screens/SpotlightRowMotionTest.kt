@@ -71,7 +71,7 @@ class SpotlightRowMotionTest {
     @Test
     fun rowEndsCloseToTheButtonGuide() {
         for (height in listOf(864f, 1080f)) {
-            val layout = spotlightLayout(1920f, height)
+            val layout = spotlightLayout(1920f, height, bottomRow = true)
             val gap = height - LumenSpacing.HINT_BAR_HEIGHT - (layout.rowTop + SPOTLIGHT_ARTWORK_HEIGHT)
             assertTrue("the row stays close to the button guide: $gap", gap in 5f..15f)
         }
@@ -79,12 +79,29 @@ class SpotlightRowMotionTest {
 
     @Test
     fun rowSitsBelowActionsAndDpadMovesBetweenThem() {
+        compose.runOnUiThread {
+            shell.settings.state.value = shell.settings.state.value.copy(
+                spotlight = shell.settings.state.value.spotlight.copy(bottomRow = true),
+            )
+        }
+        compose.waitForIdle()
         val row = compose.onNodeWithTag("tile:g1").fetchSemanticsNode().boundsInRoot
         val play = compose.onNodeWithTag(HomeKeys.PILL_PLAY).fetchSemanticsNode().boundsInRoot
         assertTrue("the game row is below the actions", row.top > play.bottom)
         press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithTag(HomeKeys.PILL_PLAY).assertIsFocused()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag("tile:g1").assertIsFocused()
+    }
+
+    @Test
+    fun rowStartsAboveActionsAndDpadMovesBetweenThem() {
+        val row = compose.onNodeWithTag("tile:g1").fetchSemanticsNode().boundsInRoot
+        val play = compose.onNodeWithTag(HomeKeys.PILL_PLAY).fetchSemanticsNode().boundsInRoot
+        assertTrue("the game row is above the actions", row.bottom < play.top)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithTag(HomeKeys.PILL_PLAY).assertIsFocused()
+        press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithTag("tile:g1").assertIsFocused()
     }
 
@@ -97,7 +114,7 @@ class SpotlightRowMotionTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("shot:0").assertDoesNotExist()
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_UP)
         compose.onNodeWithTag("tile:g1").assertIsFocused()
     }
 

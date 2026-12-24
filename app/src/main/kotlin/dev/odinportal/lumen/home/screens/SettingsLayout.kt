@@ -69,7 +69,7 @@ val SETTINGS_LAYOUT: Map<SettingsGroup, List<SettingsSection>> = linkedMapOf(
         SettingsSection(
             "Spotlight",
             listOf(
-                "spotlight_order", SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.ACHIEVEMENTS,
+                "spotlight_order", SpotlightSettingsKeys.ROW_POSITION, SpotlightSettingsKeys.BACKGROUND_SHADE, SpotlightSettingsKeys.ACHIEVEMENTS,
                 SpotlightSettingsKeys.STATS, SpotlightSettingsKeys.EXPANDED_ARTWORK,
                 SpotlightSettingsKeys.IDLE_SCREEN,
             ),

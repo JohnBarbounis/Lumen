@@ -115,11 +115,11 @@ import dev.odinportal.lumen.home.ui.shadeStrength
 import kotlin.math.roundToInt
 
 /**
- * Spotlight's vertical layout: the game row sits just above the button guide.
+ * Spotlight's vertical layout for the selected game row position.
  */
 internal data class SpotlightLayout(val stripTop: Float, val rowTop: Float, val blockBottom: Float, val logoSlot: Float, val liftSu: Float)
 
-internal fun spotlightLayout(widthSu: Float, heightSu: Float): SpotlightLayout {
+internal fun spotlightLayout(widthSu: Float, heightSu: Float, bottomRow: Boolean = false): SpotlightLayout {
     val peek = LumenSpacing.HINT_BAR_HEIGHT + LumenSpacing.S14
     val logoSlot = when {
         heightSu >= 1000f -> 170f
@@ -127,9 +127,14 @@ internal fun spotlightLayout(widthSu: Float, heightSu: Float): SpotlightLayout {
         else -> 110f
     }
     val stripTop = heightSu - peek
-    val rowTop = (heightSu - LumenSpacing.HINT_BAR_HEIGHT - SPOTLIGHT_ARTWORK_HEIGHT - LumenSpacing.S10).coerceAtLeast(LumenSpacing.SPOTLIGHT_ROW_TOP)
+    val rowTop = if (bottomRow) {
+        (heightSu - LumenSpacing.HINT_BAR_HEIGHT - SPOTLIGHT_ARTWORK_HEIGHT - LumenSpacing.S10).coerceAtLeast(LumenSpacing.SPOTLIGHT_ROW_TOP)
+    } else {
+        LumenSpacing.SPOTLIGHT_ROW_TOP
+    }
+    val blockBottom = if (bottomRow) rowTop - LumenSpacing.S22 else stripTop - LumenSpacing.S22
     val fullyVisibleTop = heightSu - LumenSpacing.HINT_BAR_HEIGHT - SHOT_HEIGHT - LumenSpacing.S26
-    return SpotlightLayout(stripTop, rowTop, rowTop - LumenSpacing.S22, logoSlot, maxOf(SELENE_STRIP_LIFT, stripTop - fullyVisibleTop))
+    return SpotlightLayout(stripTop, rowTop, blockBottom, logoSlot, maxOf(SELENE_STRIP_LIFT, stripTop - fullyVisibleTop))
 }
 
 /** `HomeNav.cs` NewsSlide: focusing the strip slides the page up this far (more when the strip sits lower). */
@@ -167,7 +172,10 @@ internal fun SpotlightContent(
     val motion = Lumen.motion
     val chrome = LocalChrome.current
     val hintRoom = LumenSpacing.HINT_BAR_HEIGHT
-    val layout = remember(scale.viewWidthSu, scale.viewHeightSu, hintRoom) { spotlightLayout(scale.viewWidthSu, scale.viewHeightSu) }
+    val spotlightSettings = controller.deps.uiSettings.collectAsStateWithLifecycle().value.spotlight
+    val layout = remember(scale.viewWidthSu, scale.viewHeightSu, hintRoom, spotlightSettings.bottomRow) {
+        spotlightLayout(scale.viewWidthSu, scale.viewHeightSu, spotlightSettings.bottomRow)
+    }
     // The row's derived states always read the current games and cards after a filter or sort.
     val currentGames = rememberUpdatedState(games)
     val currentCards = rememberUpdatedState(cards)
@@ -230,7 +238,6 @@ internal fun SpotlightContent(
         }
     }
     val showcaseActions = remember(controller) { SpotlightShowcaseActions(controller) }
-    val spotlightSettings = controller.deps.uiSettings.collectAsStateWithLifecycle().value.spotlight
     val introRisePx = scale.px(INTRO_INFO_RISE_SU)
     val lift by animateFloatAsState(if (stripFocused) 1f else 0f, motion.inOut(motion.stripLift, LumenEasing.QuinticInOut), label = "stripLift")
     val liftPx = scale.px(layout.liftSu)
