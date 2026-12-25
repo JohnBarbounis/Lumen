@@ -28,9 +28,9 @@ class AutoPlatformsTest {
     }
 
     @Test
-    fun eachConsoleWithRomsPcAndAndroidGetATab() {
+    fun eachConsoleWithRomsAndSteamGetATab() {
         val tabs = platformTabs(withAutoPlatforms(emptyList(), games, auto = true), games)
-        assertEquals(listOf("PlayStation", "PlayStation 2", "PC", "Android"), tabs.map { it.label })
+        assertEquals(listOf("PlayStation", "PlayStation 2", "Steam"), tabs.map { it.label })
         assertEquals(listOf("g1", "g3"), tabs[1].platform.gameIds)
         assertEquals(listOf("g4", "g5"), tabs[2].platform.gameIds)
     }
@@ -57,9 +57,47 @@ class AutoPlatformsTest {
 
     @Test
     fun platformTabsShowOneCopyOfASteamGameLikeAll() {
-        val tab = platformTabs(withAutoPlatforms(emptyList(), games, auto = true), games).single { it.label == "PC" }
+        val tab = platformTabs(withAutoPlatforms(emptyList(), games, auto = true), games).single { it.label == "Steam" }
         assertEquals(true, oneCopyIn(tab))
         assertEquals(true, oneCopyIn(SourceTab.ALL))
         assertEquals(false, oneCopyIn(SourceTab.GAMENATIVE))
+    }
+
+    @Test
+    fun automaticSortingHidesDroidDeckAndEmulatorSourcesButKeepsTheirGames() {
+        val library = games + fakeGame(7, GameSource.DROIDDECK)
+        val installed = setOf(GameSource.DROIDDECK, GameSource.EMULATION)
+        val tabs = homeTabs(library, installed, emptyList(), autoPlatforms = true, pinnedApps = emptyList())
+
+        assertEquals(false, SourceTab.DROIDDECK in tabs)
+        assertEquals(false, SourceTab.EMULATION in tabs)
+        assertEquals(true, SourceTab.ALL in tabs)
+        assertEquals(true, SourceTab.GAMENATIVE in tabs)
+        assertEquals(true, tabs.single { it.label == "Steam" }.matches(library.last()))
+        assertEquals(true, tabs.single { it.label == "PlayStation 2" }.matches(library.first()))
+        assertEquals(1, tabs.count { it.label == "Android" })
+        assertEquals(SourceTab.ANDROID, tabs.single { it.label == "Android" })
+
+        val withoutAuto = homeTabs(library, installed, emptyList(), autoPlatforms = false, pinnedApps = emptyList())
+        assertEquals(true, SourceTab.DROIDDECK in withoutAuto)
+        assertEquals(true, SourceTab.EMULATION in withoutAuto)
+    }
+
+    @Test
+    fun automaticSortingHidesEmptyInstalledDroidDeckAndEmulatorSources() {
+        val tabs = homeTabs(
+            emptyList(), setOf(GameSource.DROIDDECK, GameSource.EMULATION), emptyList(),
+            autoPlatforms = true, pinnedApps = emptyList(),
+        )
+        assertEquals(listOf(SourceTab.ALL), tabs)
+    }
+
+    @Test
+    fun existingPcPlatformKeepsItsIdAndGamesWhenMergedWithSteam() {
+        val mine = listOf(GameCollection("p1", "PC", listOf("g6")))
+        val merged = withAutoPlatforms(mine, games, auto = true).single { it.name == "Steam" }
+        assertEquals("p1", merged.id)
+        assertEquals(setOf("g4", "g5", "g6"), merged.gameIds.toSet())
+        assertEquals(mine, withAutoPlatforms(mine, games, auto = false))
     }
 }

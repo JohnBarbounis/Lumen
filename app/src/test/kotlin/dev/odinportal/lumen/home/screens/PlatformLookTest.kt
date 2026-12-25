@@ -16,6 +16,8 @@ class PlatformLookTest {
     fun aPlatformsIconIsGuessedFromItsNameUntilOneIsPicked() {
         assertEquals(SystemShape.HANDHELD_WIDE, guessPlatformShape("Switch Ports"))
         assertEquals(SystemShape.DISC, guessPlatformShape("PS4"))
+        assertEquals(SystemShape.PAD_ROUND, guessPlatformShape("PlayStation 2"))
+        assertEquals(SystemShape.PAD_ROUND, guessPlatformShape("PS2"))
         assertEquals(SystemShape.MONITOR, guessPlatformShape("PC recomps"))
         assertEquals(SystemShape.CLAMSHELL, guessPlatformShape("3DS"))
         assertEquals(SystemShape.PAD_ROUND, guessPlatformShape("Favourite stuff"))

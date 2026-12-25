@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hide the DroidDeck and Emulators tabs when platforms are sorted automatically.
+- Use a Steam icon for the PC platform, show a controller for PlayStation 2, and remove the duplicate Android tab.
+
 ## 3.0.9
 
 - Add a Spotlight setting for placing the game row at the top or bottom.

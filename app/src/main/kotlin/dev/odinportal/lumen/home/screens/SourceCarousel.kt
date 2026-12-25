@@ -50,6 +50,7 @@ import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenSpacing
 import dev.odinportal.lumen.home.theme.su
 import dev.odinportal.lumen.home.ui.Stat
+import dev.odinportal.lumen.home.ui.StoreMark
 import dev.odinportal.lumen.home.ui.label
 import dev.odinportal.lumen.home.ui.LText
 import dev.odinportal.lumen.home.ui.drawAndroidHead
@@ -318,8 +319,12 @@ internal fun SourceVectorGlyph(tab: SourceTab, color: Color, sizeSu: Float, modi
  */
 @Composable
 internal fun PlatformGlyph(platform: dev.odinportal.lumen.home.shell.GameCollection, color: Color, logoSu: Float = LOGO_SU) {
-    val shape = dev.odinportal.lumen.home.ui.platformShape(platform.name, platform.icon)
-    GlyphIcon(logoSu * PLATFORM_GLYPH) { drawSystem(shape, color) }
+    if (platform.icon == null && platform.name.equals(PC_PLATFORM, ignoreCase = true)) {
+        StoreMark("Steam", color, Modifier.size((logoSu * PLATFORM_GLYPH).su))
+    } else {
+        val shape = dev.odinportal.lumen.home.ui.platformShape(platform.name, platform.icon)
+        GlyphIcon(logoSu * PLATFORM_GLYPH) { drawSystem(shape, color) }
+    }
 }
 
 /** A console silhouette fills its square more than a logo does: drawn a little smaller to look as big. */

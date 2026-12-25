@@ -112,7 +112,7 @@ data class PlatformTab(val platform: GameCollection) : HomeTab {
 
 /**
  * The platforms that hold a game in the library, after the sources: those named like a console first, in Lumen's console
- * order (a player on Reddit, 2026-12-09: "PS1, PS2, PS3"), then PC and Android, then the rest by name.
+ * order (a player on Reddit, 2026-12-09: "PS1, PS2, PS3"), then Steam, then the rest by name.
  */
 fun platformTabs(platforms: List<GameCollection>, games: List<GameEntry>): List<PlatformTab> =
     platforms.filter { p -> games.any { p.holds(it.id) } }
@@ -121,17 +121,16 @@ fun platformTabs(platforms: List<GameCollection>, games: List<GameEntry>): List<
 
 /** An automatic platform's id ([autoPlatforms]) starts with this. */
 internal const val AUTO_PLATFORM = "auto:"
-internal const val PC_PLATFORM = "PC"
-internal const val ANDROID_PLATFORM = "Android"
+internal const val PC_PLATFORM = "Steam"
 
-private val autoPlatformNames = Emulation.systems.map { it.name } + PC_PLATFORM + ANDROID_PLATFORM
+private val autoPlatformNames = Emulation.systems.map { it.name } + PC_PLATFORM
 
 private fun autoPlatformRank(name: String): Int =
     autoPlatformNames.indexOfFirst { it.equals(name, ignoreCase = true) }.let { if (it < 0) Int.MAX_VALUE else it }
 
 /**
  * The platforms [games] fall into by themselves (a player on Reddit, 2026-12-09: "auto-sort into platforms"; Settings >
- * Games > Platforms > Sort automatically): each console with ROMs, PC (GameNative, DroidDeck, Moonlight) and Android.
+ * Games > Platforms > Sort automatically): each console with ROMs and Steam (GameNative, DroidDeck, Moonlight).
  */
 fun autoPlatforms(games: List<GameEntry>): List<GameCollection> {
     val consoles = Emulation.systems.mapNotNull { system ->
@@ -140,11 +139,9 @@ fun autoPlatforms(games: List<GameEntry>): List<GameCollection> {
     }
     val pcSources = setOf(GameSource.GAMENATIVE, GameSource.DROIDDECK, GameSource.MOONLIGHT)
     val pc = games.filter { it.source in pcSources }.map { it.id }
-    val android = games.filter { it.source == GameSource.ANDROID_NATIVE }.map { it.id }
     return consoles +
         listOfNotNull(
             pc.takeIf { it.isNotEmpty() }?.let { GameCollection(AUTO_PLATFORM + "pc", PC_PLATFORM, it) },
-            android.takeIf { it.isNotEmpty() }?.let { GameCollection(AUTO_PLATFORM + "android", ANDROID_PLATFORM, it) },
         )
 }
 
@@ -153,8 +150,11 @@ fun withAutoPlatforms(platforms: List<GameCollection>, games: List<GameEntry>, a
     if (!auto) return platforms
     val result = platforms.toMutableList()
     autoPlatforms(games).forEach { made ->
-        val same = result.indexOfFirst { it.name.equals(made.name, ignoreCase = true) }
-        if (same < 0) result += made else result[same] = result[same].let { it.copy(gameIds = (it.gameIds + made.gameIds).distinct()) }
+        val same = result.indexOfFirst { it.name.equals(made.name, ignoreCase = true) }.takeIf { it >= 0 }
+            ?: result.indexOfFirst { made.id == AUTO_PLATFORM + "pc" && it.name.equals("PC", ignoreCase = true) }
+        if (same < 0) result += made else result[same] = result[same].let {
+            it.copy(name = if (made.id == AUTO_PLATFORM + "pc") made.name else it.name, gameIds = (it.gameIds + made.gameIds).distinct())
+        }
     }
     return result
 }
@@ -212,7 +212,10 @@ fun HomeTab.shows(game: GameEntry, pinnedApps: Set<String>): Boolean =
 /** The home's tabs before the player's order: the sources and platforms of the games, pinned apps left out. */
 fun homeTabs(library: List<GameEntry>, installed: Set<GameSource>, platforms: List<GameCollection>, autoPlatforms: Boolean, pinnedApps: Collection<String>): List<HomeTab> {
     val games = withoutPinnedApps(library, pinnedApps)
-    return visibleSourceTabs(games, installed) + platformTabs(withAutoPlatforms(platforms, games, autoPlatforms), library)
+    val sources = visibleSourceTabs(games, installed).filterNot {
+        autoPlatforms && (it == SourceTab.DROIDDECK || it == SourceTab.EMULATION)
+    }
+    return sources + platformTabs(withAutoPlatforms(platforms, games, autoPlatforms), library)
 }
 
 /** All, then each source whose app is installed or that has games, in [SourceTab] order. */

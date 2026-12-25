@@ -54,6 +54,7 @@ fun guessPlatformShape(name: String): SystemShape {
         has("wii") -> SystemShape.REMOTE
         has("arcade", "mame", "neo", "fbneo") -> SystemShape.JOYSTICK
         has("pc", "windows", "steam", "dos", "computer") -> SystemShape.MONITOR
+        has("ps2", "playstation 2") -> SystemShape.PAD_ROUND
         has("ps", "ps1", "ps2", "ps3", "ps4", "ps5", "playstation", "psx", "saturn", "dreamcast", "cd") -> SystemShape.DISC
         has("nes", "snes", "famicom", "genesis", "megadrive", "retro") -> SystemShape.PAD
         else -> SystemShape.PAD_ROUND
@@ -81,7 +82,7 @@ private val SYSTEM_BADGES = listOf(
     SystemBadge("gc", "GC", "Nintendo GameCube", SystemShape.PAD_ROUND),
     SystemBadge("wii", "Wii", "Wii", SystemShape.REMOTE),
     SystemBadge("psx", "PS1", "PlayStation", SystemShape.DISC),
-    SystemBadge("ps2", "PS2", "PlayStation 2", SystemShape.DISC),
+    SystemBadge("ps2", "PS2", "PlayStation 2", SystemShape.PAD_ROUND),
     SystemBadge("ps3", "PS3", "PlayStation 3", SystemShape.DISC),
     SystemBadge("psp", "PSP", "PlayStation Portable", SystemShape.HANDHELD_WIDE),
     SystemBadge("megadrive", "MD", "Mega Drive / Genesis", SystemShape.PAD_ROUND),

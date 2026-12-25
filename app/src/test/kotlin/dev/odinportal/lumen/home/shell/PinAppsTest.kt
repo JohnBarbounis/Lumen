@@ -105,7 +105,7 @@ class PinAppsTest {
 
         val unpinned = homeTabs(library, emptySet(), emptyList(), autoPlatforms = true, pinnedApps = emptyList()).map { it.name }
         assertTrue(SourceTab.ANDROID.name in unpinned)
-        assertTrue(unpinned.any { it.contains("auto:android") })
+        assertFalse(unpinned.any { it.contains("auto:android") })
     }
 
 
