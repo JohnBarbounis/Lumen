@@ -7,15 +7,15 @@ Lumen goes online to fetch things for the screens you open or actions you reques
 service named below, which sees your IP address as with any website.
 
 Game art downloads by default, so your library has its art from the start. Game art includes separate
-SteamGridDB wide grids for Spotlight when available. Turn it off, or stop downloads altogether, in Settings > Art
-and Downloads.
+SteamGridDB wide grids for Spotlight when available, or IGDB / RAWG artwork when there is no wide grid. Turn it off, or
+stop downloads altogether, in Settings > Art and Downloads.
 
 ## What goes online, and why
 
 | What | Sent to | What they receive |
 |---|---|---|
 | Game artwork, details and screenshots | Steam's public store pages and CDN (`store.steampowered.com`, `api.steamcmd.net`), SteamGridDB | A game's name (including a custom lookup name you set) or Steam app ID |
-| Details, backgrounds and screenshots for games that aren't on Steam | Lumen's game-info relay (a Cloudflare Worker, `lumen-game-info.mattxslv.workers.dev`), which asks Playnite's IGDB service (`api2.playnite.link`) and, if needed, [RAWG](https://rawg.io); pictures from IGDB (`images.igdb.com`) or RAWG's CDN (`media.rawg.io`) | Lumen's relay receives a game's name, or the IGDB / RAWG id it gave for it, and passes only that on (never your IP address or anything about you). The relay stores nothing about you; it only caches the answers |
+| Game details, artwork and screenshots | Lumen's game-info relay (a Cloudflare Worker, `lumen-game-info.mattxslv.workers.dev`), which asks Playnite's IGDB service (`api2.playnite.link`) and, if needed, [RAWG](https://rawg.io); pictures from IGDB (`images.igdb.com`) or RAWG's CDN (`media.rawg.io`) | Lumen's relay receives a game's name, or the IGDB / RAWG id it gave for it, and passes only that on (never your IP address or anything about you). The relay stores nothing about you; it only caches the answers |
 | More artwork for games Steam doesn't cover | Lumen's artwork server (a Cloudflare Worker that forwards to SteamGridDB, `lumen-art.mattxslv.workers.dev`), or SteamGridDB directly with your own key | A game's name or SteamGridDB / Steam ID. The server stores nothing about you; it only caches SteamGridDB's answers |
 | Store (free games, sales, top sellers) | Steam, Epic Games, GOG, Microsoft Store, CheapShark | Nothing about you; the lists are the same for everyone (plus your chosen currency's country) |
 | News | PC Gamer, Rock Paper Shotgun, PCGamesN and any feed you add | Nothing about you |
@@ -46,8 +46,10 @@ and Downloads.
 - **Previous layout previews**: older versions may have saved home layout screenshots in Lumen's app storage. They are
   no longer used or created, were never uploaded, and are removed if you uninstall Lumen or clear its app data.
 - **Captures** (your screenshots and clips): read from your photos and videos when you allow it, never uploaded.
-- **Pictures chosen for a game** are copied into Lumen's own storage, cut to size, and kept when the art cache is
-  cleared. Choosing artwork from SteamGridDB asks SteamGridDB (or Lumen's artwork server) for that game's pictures. Emulator apps you add (Settings > Games > Custom emulators) are kept
+- **Pictures chosen for a game** are copied into Lumen's own storage and cut to size, so the originals can be deleted.
+  The copies are kept when the art cache is cleared. Choosing online artwork asks SteamGridDB (or Lumen's artwork server)
+  for that game's pictures, and the game-info
+  relay when SteamGridDB has none. Emulator apps you add (Settings > Games > Custom emulators) are kept
   as the app's name and package name, on the device and in your backups.
 - **Per-game information overrides** (lookup name, details, genres, screenshots and an optional Discord image URL) are kept
   on the device. Images you add as screenshots are copied into Lumen's storage. A custom lookup name is sent to the same
@@ -79,7 +81,8 @@ Steam games GameNative has installed: Lumen keeps just each game's Steam app num
 when, on the device (not in backups), and no screen or notification text. Nothing else it sees is stored, and nothing
 leaves the device. For Quick settings, Lumen can also change the screen
 brightness and auto-rotate once you allow it in Android's settings, and reads
-whether Wi-Fi and Bluetooth are on. Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. On an AYN handheld whose built-in root service (PServer) Lumen can use,
+whether Wi-Fi and Bluetooth are on. The home screen also reads Wi-Fi signal strength for its indicator; it is not stored or sent.
+Its connection rows open Android's Wi-Fi and Bluetooth controls without requiring location or nearby-device permissions. On an AYN handheld whose built-in root service (PServer) Lumen can use,
 Quick settings also allows those for Lumen itself, switches Wi-Fi and Bluetooth, shows the
 connected Wi-Fi network's name, reads and sets the device's performance mode, fan mode and vibration strength, and reads the
 frame rate, CPU and GPU load, memory in use and temperatures for its Performance page and overlay. A game's own performance

@@ -479,6 +479,11 @@ class FakeMetadataRepository(initial: Map<String, GameMetadata> = emptyMap()) : 
 
     var artChoices: List<dev.odinportal.lumen.core.metadata.ArtChoice> = emptyList()
     val usedArt = mutableListOf<Triple<String, dev.odinportal.lumen.core.metadata.ArtKind, dev.odinportal.lumen.core.metadata.ArtChoice>>()
+    val deviceArt = mutableListOf<Triple<String, dev.odinportal.lumen.core.metadata.ArtKind, String>>()
+    override suspend fun setUserArt(gameId: String, kind: dev.odinportal.lumen.core.metadata.ArtKind, uri: String): Boolean {
+        deviceArt += Triple(gameId, kind, uri)
+        return true
+    }
     override suspend fun providerArtChoices(gameId: String, kind: dev.odinportal.lumen.core.metadata.ArtKind) = artChoices
     override suspend fun useProviderArt(
         gameId: String,
@@ -658,6 +663,7 @@ class FakeShell(
     val gameNativeDetection: dev.odinportal.lumen.home.shell.GameNativeDetection = dev.odinportal.lumen.home.shell.NoGameNativeDetection,
     val discordPresence: dev.odinportal.lumen.home.launch.DiscordPresenceController? = null,
     val updates: dev.odinportal.lumen.home.update.UpdateCheck? = null,
+    val picturePicker: dev.odinportal.lumen.home.shell.PicturePicker = dev.odinportal.lumen.home.shell.NoPicturePicker,
 ) {
     val systemActions = FakeSystemActions()
     val library = FakeLibraryRepository(games)
@@ -675,6 +681,7 @@ class FakeShell(
         artworkKeys = artworkKeys,
         mediaStorage = mediaStorage,
         folderPicker = folderPicker,
+        picturePicker = picturePicker,
         launcher = launcher,
         uiSettingsRepository = settings,
         uiSettings = settings.state,

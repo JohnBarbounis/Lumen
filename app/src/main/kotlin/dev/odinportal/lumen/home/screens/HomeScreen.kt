@@ -54,6 +54,7 @@ import dev.odinportal.lumen.home.shell.SpotlightOrder
 import dev.odinportal.lumen.home.shell.GameCollection
 import dev.odinportal.lumen.home.shell.lumenFocusable
 import dev.odinportal.lumen.home.shell.rememberScreenFocus
+import dev.odinportal.lumen.home.shell.rememberWifiSignal
 import dev.odinportal.lumen.home.sound.UiSound
 import dev.odinportal.lumen.home.theme.Lumen
 import dev.odinportal.lumen.home.theme.LumenSpacing
@@ -360,6 +361,7 @@ class MarginBringIntoViewSpec(
 @Composable
 fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
     val deps = controller.deps
+    val wifiSignal by rememberWifiSignal()
     val profileMenu = remember(controller) { ProfileMenu(controller) }
     // the profile lives in the menu (user, 2026-12-07: no avatar in the top bar): its item opens the profile menu
     val menu = remember(controller) { ControlCenter(controller, openProfileMenu = profileMenu::show) }
@@ -932,6 +934,7 @@ fun HomeScreen(controller: ShellController, entry: BackStackEntry) {
         TopBar(
             // touch: a swipe across the top bar is L2 / R2 (one filter a swipe); the clock and battery do nothing
             modifier = Modifier.testTag(HOME_TOP_BAR_TAG).swipeSteps(horizontal = true, stepPx = Lumen.scale.px(FILTER_SWIPE_SU), fling = false, onStep = ::filterStep),
+            wifiSignal = wifiSignal,
             center = {
                 val stripShown = remember { Animatable(0f) }
                 var lastStripTab by remember { mutableStateOf(tab.name) }

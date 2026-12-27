@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -58,6 +63,7 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import dev.odinportal.lumen.home.input.InputAction
 import dev.odinportal.lumen.home.shell.BatteryInfo
+import dev.odinportal.lumen.home.shell.WifiSignal
 import dev.odinportal.lumen.home.shell.Hint
 import dev.odinportal.lumen.home.shell.HintSet
 import dev.odinportal.lumen.home.shell.IdleState
@@ -446,6 +452,7 @@ fun HintBar(hintSet: HintSet?, modifier: Modifier = Modifier, extents: HintExten
 }
 
 const val TOP_BAR_BATTERY_TAG = "top_bar_battery"
+const val TOP_BAR_WIFI_TAG = "top_bar_wifi"
 
 /**
  * Top bar (110 su): battery left, the clock right in the same type (each can be turned off in Settings), [center] centred
@@ -453,7 +460,7 @@ const val TOP_BAR_BATTERY_TAG = "top_bar_battery"
  * the clock. Orbit layer, dims at idle-calm.
  */
 @Composable
-fun TopBar(modifier: Modifier = Modifier, beforeClock: @Composable () -> Unit = {}, center: @Composable () -> Unit = {}) {
+fun TopBar(modifier: Modifier = Modifier, wifiSignal: WifiSignal? = null, beforeClock: @Composable () -> Unit = {}, center: @Composable () -> Unit = {}) {
     val chrome = LocalChrome.current
     val motion = Lumen.motion
     val colors = Lumen.colors
@@ -464,11 +471,15 @@ fun TopBar(modifier: Modifier = Modifier, beforeClock: @Composable () -> Unit = 
     val insetTop by animateFloatAsState(ChromeInsets.topStartPx, motion.tween(motion.focus), label = "topInset")
     Layout(
         content = {
-            Box {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 val battery = if (chrome.idle.screenDimmed || !chrome.battery) null else LocalBattery.current?.value
                 if (battery != null) {
                     // iOS 27's battery: a solid pill, its level inside; green charging, yellow on battery saver, red when low
                     PillBattery(battery.levelPercent, battery.charging, chrome.batterySaving, showPercent = chrome.batteryPercent, Modifier.testTag(TOP_BAR_BATTERY_TAG), plugged = battery.plugged, passthrough = battery.passthrough)
+                }
+                if (wifiSignal != null && !chrome.idle.screenDimmed) {
+                    if (battery != null) Spacer(Modifier.width(6.su))
+                    WifiSignalIcon(wifiSignal, colors.ink90)
                 }
             }
             Box { center() }
@@ -501,6 +512,30 @@ fun TopBar(modifier: Modifier = Modifier, beforeClock: @Composable () -> Unit = 
             left.place(0, (height - left.height) / 2)
             center.place(centerX, (height - center.height) / 2)
             right.place(width - right.width, (height - right.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun WifiSignalIcon(signal: WifiSignal, color: Color) {
+    val level = signal.level?.coerceIn(0, signal.maxLevel.coerceAtLeast(0))
+    val litArcs = if (level != null && signal.maxLevel > 0) (level * 4f / signal.maxLevel).roundToInt() else 0
+    val description = if (level == null) "Wi-Fi connected" else "Wi-Fi signal $level of ${signal.maxLevel}"
+    Canvas(Modifier.size(30.su).testTag(TOP_BAR_WIFI_TAG).semantics { contentDescription = description }) {
+        val center = Offset(size.width / 2f, size.height * 0.79f)
+        val stroke = size.width * 0.07f
+        drawCircle(if (level == null) color.copy(alpha = 0.35f) else color, stroke / 2f, center)
+        for (arc in 1..4) {
+            val radius = size.width * (0.10f + arc * 0.10f)
+            drawArc(
+                color = if (arc <= litArcs) color else color.copy(alpha = 0.25f),
+                startAngle = 220f,
+                sweepAngle = 100f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
         }
     }
 }

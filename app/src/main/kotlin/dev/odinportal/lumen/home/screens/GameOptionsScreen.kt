@@ -112,6 +112,7 @@ private class GameOption(
 internal enum class OptionLevel(val title: String) {
     MAIN("Game options"),
     ARTWORK("Artwork"),
+    DEVICE_ARTWORK("Choose from device"),
     EMULATOR("Play with"),
     RUNNER("Play with"),
     SOURCES("Play on"),
@@ -177,7 +178,8 @@ fun GameOptionsScreen(controller: ShellController, entry: BackStackEntry, gameId
         OptionLevel.MAIN -> GameCopies.copiesOf(game, games).let { copies ->
             gameOptions(controller, game, emulatorChoices.games[game.id], copies.any { it.id in offHome }, copies.size) { levels.add(it) }
         }
-        OptionLevel.ARTWORK -> artworkOptions(controller, game)
+        OptionLevel.ARTWORK -> artworkOptions(controller, game) { levels.add(OptionLevel.DEVICE_ARTWORK) }
+        OptionLevel.DEVICE_ARTWORK -> deviceArtworkOptions(controller, game)
         OptionLevel.EMULATOR -> emulatorOptions(controller, game, emulatorChoices.games[game.id])
         OptionLevel.RUNNER -> emulatorChoices.runners.let { runnerOptions(controller, game, games) }
         OptionLevel.SOURCES -> sourceOptions(controller, game, games)
@@ -725,13 +727,18 @@ private fun sourceOptions(controller: ShellController, game: GameEntry, library:
         }
     }
 
-private fun artworkOptions(controller: ShellController, game: GameEntry): List<GameOption> =
+private fun artworkOptions(controller: ShellController, game: GameEntry, openDevice: () -> Unit): List<GameOption> =
     dev.odinportal.lumen.core.metadata.ArtKind.entries.map { kind ->
-        GameOption("Choose ${kind.label.lowercase()} from SteamGridDB", null, LumenIcon.APPS, opens = true) {
+        GameOption("Choose ${kind.label.lowercase()}", null, LumenIcon.APPS, opens = true) {
             if (controller.deps.mediaStorage.downloads.value?.allowed == true) {
                 controller.navigate(Destination.ArtworkPicker(game.id, kind))
             } else {
                 controller.showNotice("Artwork", "Turn on downloads in Settings.")
             }
         }
+    } + GameOption("Choose from device", null, LumenIcon.APPS, opens = true, run = openDevice)
+
+private fun deviceArtworkOptions(controller: ShellController, game: GameEntry): List<GameOption> =
+    dev.odinportal.lumen.core.metadata.ArtKind.entries.map { kind ->
+        GameOption(kind.label, null, LumenIcon.APPS) { controller.chooseGameArt(game, kind) }
     }

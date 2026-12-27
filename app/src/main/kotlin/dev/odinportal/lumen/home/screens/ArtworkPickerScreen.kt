@@ -55,7 +55,7 @@ private sealed interface ArtChoicesLoad {
 }
 
 /**
- * Game options > Artwork > Choose: SteamGridDB's pictures of [kind] for a game in a grid, best first. The D-pad moves, A
+ * Game options > Artwork > Choose: provider pictures of [kind] for a game in a grid, best first. The D-pad moves, A
  * keeps the focused one as the game's [kind] (as Next art does) and goes back, B goes back.
  */
 @Composable
@@ -68,7 +68,7 @@ fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, game
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: java.io.IOException) {
-            dev.odinportal.lumen.core.diagnostics.LumenLog.w("ArtworkPicker", "SteamGridDB couldn't be read", e.message)
+            dev.odinportal.lumen.core.diagnostics.LumenLog.w("ArtworkPicker", "Artwork couldn't be loaded", e.message)
             ArtChoicesLoad.Failed
         }
     }
@@ -151,9 +151,9 @@ fun ArtworkPickerScreen(controller: ShellController, entry: BackStackEntry, game
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when (val state = load) {
                 ArtChoicesLoad.Loading -> SeleneLoadingMark(colors.ink, Modifier.align(Alignment.Center).size(96.su))
-                ArtChoicesLoad.Failed -> LText("Can't reach SteamGridDB.", type.headlineQuiet, Modifier.align(Alignment.Center))
+                ArtChoicesLoad.Failed -> LText("Can't load artwork.", type.headlineQuiet, Modifier.align(Alignment.Center))
                 is ArtChoicesLoad.Loaded -> if (state.choices.isEmpty()) {
-                    LText("SteamGridDB has none for this game.", type.headlineQuiet, Modifier.align(Alignment.Center))
+                    LText("No ${kind.label.lowercase()} found.", type.headlineQuiet, Modifier.align(Alignment.Center))
                 } else {
                     val glide = rememberGlideHighlight()
                     LazyVerticalGrid(

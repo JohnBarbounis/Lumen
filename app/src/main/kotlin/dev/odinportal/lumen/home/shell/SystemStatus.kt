@@ -5,6 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -30,6 +36,89 @@ import java.util.Date
  * [passthrough]: on the charger with the device's Charging separation on, so the charger runs the device and the battery rests.
  */
 data class BatteryInfo(val levelPercent: Int, val charging: Boolean, val plugged: Boolean = charging, val passthrough: Boolean = false)
+
+/** A connected Wi-Fi network and its signal level, or a null level while the signal is unavailable. */
+data class WifiSignal(val level: Int?, val maxLevel: Int)
+
+/** Wi-Fi connection and signal, observed while the home screen is started. */
+@Composable
+fun rememberWifiSignal(): State<WifiSignal?> {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state = remember { mutableStateOf<WifiSignal?>(null) }
+    DisposableEffect(context, lifecycleOwner) {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val wifi = context.getSystemService(WifiManager::class.java)
+        val maxLevel = wifi.maxSignalLevel
+        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        var current: ConnectivityManager.NetworkCallback? = null
+        var rssiReceiver: BroadcastReceiver? = null
+
+        fun register() {
+            if (current != null) return
+            val networks = linkedMapOf<Network, Int?>()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (current !== this) return
+                    networks[network] = null
+                    state.value = WifiSignal(null, maxLevel)
+                }
+
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    if (current !== this || network !in networks) return
+                    val rssi = (capabilities.transportInfo as? WifiInfo)?.rssi?.takeIf { it in -126..0 }
+                        ?: capabilities.signalStrength.takeIf { it in -126..0 }
+                    networks[network] = rssi?.let(wifi::calculateSignalLevel)
+                    state.value = WifiSignal(networks.values.last(), maxLevel)
+                }
+
+                override fun onLost(network: Network) {
+                    if (current !== this) return
+                    networks.remove(network)
+                    state.value = if (networks.isEmpty()) null else WifiSignal(networks.values.last(), maxLevel)
+                }
+            }
+            current = callback
+            manager.registerNetworkCallback(request, callback, Handler(Looper.getMainLooper()))
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (current !== callback || intent.action != WifiManager.RSSI_CHANGED_ACTION) return
+                    val network = networks.keys.lastOrNull() ?: return
+                    val rssi = intent.getIntExtra(WifiManager.EXTRA_NEW_RSSI, Int.MIN_VALUE)
+                    if (rssi !in -126..0) return
+                    val level = wifi.calculateSignalLevel(rssi)
+                    networks[network] = level
+                    state.value = WifiSignal(level, maxLevel)
+                }
+            }
+            context.registerReceiver(receiver, IntentFilter(WifiManager.RSSI_CHANGED_ACTION), Context.RECEIVER_EXPORTED)
+            rssiReceiver = receiver
+        }
+
+        fun unregister() {
+            val callback = current ?: return
+            current = null
+            manager.unregisterNetworkCallback(callback)
+            rssiReceiver?.let(context::unregisterReceiver)
+            rssiReceiver = null
+            state.value = null
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> register()
+                Lifecycle.Event.ON_STOP -> unregister()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            unregister()
+        }
+    }
+    return state
+}
 
 /**
  * Battery from the sticky ACTION_BATTERY_CHANGED broadcast, read on start and observed only while

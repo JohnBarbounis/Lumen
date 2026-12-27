@@ -103,7 +103,118 @@ class SteamMetadataRepositoryTest {
         assertEquals(metadata.heroUri, entry.artwork.heroUri)
         assertEquals(metadata.logoUri, entry.artwork.logoUri)
         assertFalse("known appids skip the title search", http.requested.any { "storesearch" in it })
-        assertFalse("Steam had everything", http.requested.any { "/api/igdb/" in it })
+    }
+
+    @Test
+    fun spotlightFallsBackToIgdbKeyArtAndOffersItInTheExistingPicker() = runBlocking {
+        serveGenshinOnIgdb()
+        source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
+        val (_, repo) = start()
+        val automatic = withTimeout(30_000) { repo.all.first { it[GENSHIN]?.wideGridUri != null }.getValue(GENSHIN) }
+        assertEquals(Size(920, 430), size(automatic.wideGridUri))
+
+        val choices = repo.providerArtChoices(GENSHIN, ArtKind.WIDE_GRID)
+        assertTrue(choices.isNotEmpty())
+        assertTrue(choices.all { "/t_1080p/ar" in it.url })
+        assertTrue(repo.useProviderArt(GENSHIN, ArtKind.WIDE_GRID, choices.first()))
+        withTimeout(10_000) { repo.all.first { it[GENSHIN]?.wideGridUri != automatic.wideGridUri } }
+        repo.clearUserArt(GENSHIN, ArtKind.WIDE_GRID)
+        withTimeout(10_000) { repo.all.first { it[GENSHIN]?.wideGridUri == automatic.wideGridUri } }
+    }
+
+    @Test
+    fun deviceArtworkIsKeptSeparatelyAfterTheOriginalIsDeleted() = runBlocking {
+        downloads.value = MediaDownloads(consent = MediaConsent.NOT_NOW)
+        val id = "android:custom.art.test"
+        val (_, repo) = start()
+        repo.clearUserArt(id)
+        val source = File(artRoot, "selected.jpg").apply { writeBytes(jpeg(1200, 900)) }
+        try {
+            assertTrue(repo.setUserArt(id, ArtKind.WIDE_GRID, Uri.fromFile(source).toString()))
+            val saved = withTimeout(10_000) { repo.all.first { it[id]?.wideGridUri != null }.getValue(id) }
+            val savedFile = File(requireNotNull(Uri.parse(saved.wideGridUri).path))
+            assertTrue(savedFile.isFile)
+            assertTrue(savedFile.path.startsWith(context.filesDir.path))
+            assertEquals(Size(920, 430), size(saved.wideGridUri))
+            assertTrue(source.delete())
+            source.writeText("not an image")
+            assertFalse(repo.setUserArt(id, ArtKind.WIDE_GRID, Uri.fromFile(source).toString()))
+            assertTrue(repo.setUserArt(id, ArtKind.COVER, Uri.fromFile(File(artRoot, "cover.jpg").apply { writeBytes(jpeg(600, 900)) }).toString()))
+            repo.clearArt()
+            val after = withTimeout(10_000) { repo.all.first { it[id]?.coverUri != null }.getValue(id) }
+            assertEquals(saved.wideGridUri, after.wideGridUri)
+            assertTrue(savedFile.isFile)
+        } finally {
+            repo.clearUserArt(id)
+        }
+    }
+
+    @Test
+    fun eachArtworkPickerFallsBackToMatchingIgdbPictures() = runBlocking {
+        serveHonkaiStarRailOnIgdb()
+        source.games = listOf(DiscoveredGame(HSR, "Honkai: Star Rail", "com.HoYoverse.hkrpgoversea", null, GameSource.ANDROID_NATIVE))
+        val (_, repo) = start()
+        awaitMetadata(repo, HSR)
+
+        val cover = repo.providerArtChoices(HSR, ArtKind.COVER)
+        val tile = repo.providerArtChoices(HSR, ArtKind.TILE)
+        val spotlight = repo.providerArtChoices(HSR, ArtKind.WIDE_GRID)
+        val background = repo.providerArtChoices(HSR, ArtKind.BACKGROUND)
+        val logos = repo.providerArtChoices(HSR, ArtKind.LOGO)
+        assertTrue(cover.first().url.contains("/t_cover_big_2x/"))
+        assertEquals(cover.map { it.url }, tile.map { it.url })
+        assertTrue(spotlight.isNotEmpty())
+        assertTrue(background.map { it.url }.containsAll(spotlight.map { it.url }))
+        assertTrue(background.any { it.url.contains("/sceeko.jpg") })
+        assertEquals(listOf("ar4lxm.png"), logos.map { it.url.substringAfterLast('/') })
+        assertTrue(repo.useProviderArt(HSR, ArtKind.LOGO, logos.single()))
+        assertTrue(repo.nextProviderArt(HSR, ArtKind.TILE))
+        withTimeout(10_000) { repo.userArt.first { ArtKind.LOGO in it[HSR].orEmpty() && ArtKind.TILE in it[HSR].orEmpty() } }
+    }
+
+    @Test
+    fun rawgBackgroundCanBeChosenForCoverAndTileButIsNotPresentedAsALogo() = runBlocking {
+        val id = "android:indie.gem"
+        http.routes += Route({ "storesearch" in it }) { """{"total":0,"items":[]}""".toByteArray() }
+        http.routes += Route({ it.endsWith("/api/igdb/search") }) {
+            """{"data":[{"id":-326243,"name":"Indie Gem","platforms_expanded":[{"slug":"android"}]}]}""".toByteArray()
+        }
+        http.routes += Route({ it.endsWith("/api/igdb/game/-326243") }) {
+            """{"data":{"id":-326243,"name":"Indie Gem","artworks_expanded":[
+                {"url":"https://media.rawg.io/media/resize/1920/-/games/a/bg.jpg","artwork_type":2}]}}""".toByteArray()
+        }
+        http.routes += Route({ it.endsWith("/bg.jpg") }) { jpeg(1920, 1080) }
+        source.games = listOf(DiscoveredGame(id, "Indie Gem", "indie.gem", null, GameSource.ANDROID_NATIVE))
+        val (_, repo) = start()
+        awaitMetadata(repo, id)
+
+        for (kind in listOf(ArtKind.COVER, ArtKind.TILE, ArtKind.WIDE_GRID, ArtKind.BACKGROUND)) {
+            assertEquals(listOf("bg.jpg"), repo.providerArtChoices(id, kind).map { it.url.substringAfterLast('/') })
+        }
+        assertTrue(repo.providerArtChoices(id, ArtKind.LOGO).isEmpty())
+    }
+
+    @Test
+    fun steamGridDbWideGridReplacesAutomaticFallbackWhenAccessIsAdded() = runBlocking {
+        serveGenshinOnIgdb()
+        source.games = listOf(DiscoveredGame(GENSHIN, "Genshin Impact", "com.miHoYo.GenshinImpact", null, GameSource.ANDROID_NATIVE))
+        http.routes.add(0, Route({ "search/autocomplete" in it }) {
+            """{"success":true,"data":[{"id":42,"name":"Genshin Impact"}]}""".toByteArray()
+        })
+        http.routes.add(0, Route({ "grids/game/42" in it && "920x430" in it }) {
+            """{"success":true,"data":[{"url":"https://cdn2.steamgriddb.com/x/wide.jpg","width":920,"height":430,"mime":"image/jpeg","upvotes":1,"downvotes":0}]}""".toByteArray()
+        })
+        http.routes.add(0, Route({ it.endsWith("/wide.jpg") }) { jpeg(920, 430) })
+        val (_, repo) = start()
+        val automatic = withTimeout(30_000) { repo.all.first { it[GENSHIN]?.wideGridUri != null }.getValue(GENSHIN) }
+        val dir = File(requireNotNull(Uri.parse(automatic.wideGridUri).path)).parentFile!!
+        withTimeout(30_000) { repo.ingestState.first { it == IngestState.Idle } }
+        assertTrue(File(dir, ".wide_grid_fallback").exists())
+
+        repo.setSteamGridDbKey("0123456789abcdef0123456789abcdef")
+        withTimeout(30_000) { while (File(dir, ".wide_grid_fallback").exists()) delay(20) }
+        assertTrue(http.requested.any { it.endsWith("/wide.jpg") })
+        assertEquals(listOf("wide.jpg"), repo.providerArtChoices(GENSHIN, ArtKind.WIDE_GRID).map { it.url.substringAfterLast('/') })
     }
 
     @Test

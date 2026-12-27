@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import dev.odinportal.lumen.core.settings.MediaDownloads
 import dev.odinportal.lumen.core.settings.UiSettings
@@ -13,6 +14,7 @@ import dev.odinportal.lumen.home.fakes.FakeShell
 import dev.odinportal.lumen.home.fakes.fakeGame
 import dev.odinportal.lumen.home.shell.BatteryInfo
 import dev.odinportal.lumen.home.shell.BatterySaver
+import dev.odinportal.lumen.home.shell.WifiSignal
 import dev.odinportal.lumen.home.shell.HomeMode
 import dev.odinportal.lumen.home.shell.SettingsBackup
 import dev.odinportal.lumen.home.shell.ShellController
@@ -24,6 +26,7 @@ import dev.odinportal.lumen.home.ui.LocalBattery
 import dev.odinportal.lumen.home.ui.LocalChrome
 import dev.odinportal.lumen.home.ui.LocalClockText
 import dev.odinportal.lumen.home.ui.TOP_BAR_BATTERY_TAG
+import dev.odinportal.lumen.home.ui.TOP_BAR_WIFI_TAG
 import dev.odinportal.lumen.home.ui.TopBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -131,5 +134,30 @@ class TopBarItemsSettingsTest {
         chrome.value = ChromeState(battery = false)
         compose.onNodeWithText("12:34").assertExists()
         compose.onNodeWithTag(TOP_BAR_BATTERY_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun wifiIsShownOnlyWhenConnectedAndDoesNotDependOnBatterySetting() {
+        val signal = mutableStateOf<WifiSignal?>(null)
+        val chrome = mutableStateOf(ChromeState())
+        compose.setContent {
+            LumenTheme(UiSettings(), reducedMotion = true) {
+                CompositionLocalProvider(LocalChrome provides chrome.value) {
+                    TopBar(wifiSignal = signal.value)
+                }
+            }
+        }
+        compose.onNodeWithTag(TOP_BAR_WIFI_TAG).assertDoesNotExist()
+        signal.value = WifiSignal(1, 4)
+        compose.onNodeWithTag(TOP_BAR_WIFI_TAG).assertExists()
+        compose.onNodeWithContentDescription("Wi-Fi signal 1 of 4").assertExists()
+        signal.value = WifiSignal(4, 4)
+        compose.onNodeWithContentDescription("Wi-Fi signal 4 of 4").assertExists()
+        chrome.value = ChromeState(battery = false)
+        compose.onNodeWithTag(TOP_BAR_WIFI_TAG).assertExists()
+        signal.value = WifiSignal(null, 4)
+        compose.onNodeWithContentDescription("Wi-Fi connected").assertExists()
+        signal.value = null
+        compose.onNodeWithTag(TOP_BAR_WIFI_TAG).assertDoesNotExist()
     }
 }

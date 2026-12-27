@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Choose individual game artwork images from the device and keep a copy in Lumen.
+- Use IGDB or RAWG artwork in the artwork picker when SteamGridDB has none, including automatic Spotlight artwork.
+- Show live Wi-Fi signal strength beside the home battery when connected.
 - Hide the DroidDeck and Emulators tabs when platforms are sorted automatically.
 - Use a Steam icon for the PC platform, show a controller for PlayStation 2, and remove the duplicate Android tab.
 

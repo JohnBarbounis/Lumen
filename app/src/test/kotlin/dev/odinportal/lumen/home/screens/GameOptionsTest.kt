@@ -56,9 +56,13 @@ class GameOptionsTest {
     private var installedForPsx = listOf(DUCK, RETRO)
     private var extraGames = emptyList<dev.odinportal.lumen.core.library.GameEntry>()
 
-    private fun start(gameId: String, downloads: MediaConsent = MediaConsent.ALLOWED) {
+    private fun start(
+        gameId: String,
+        downloads: MediaConsent = MediaConsent.ALLOWED,
+        picturePicker: dev.odinportal.lumen.home.shell.PicturePicker = dev.odinportal.lumen.home.shell.NoPicturePicker,
+    ) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        shell = FakeShell(games = listOf(native, pinned, steam, rom) + extraGames, scope = scope)
+        shell = FakeShell(games = listOf(native, pinned, steam, rom) + extraGames, scope = scope, picturePicker = picturePicker)
         shell.library.installedEmulatorsBySystem["psx"] = installedForPsx
         shell.mediaStorage.state.value = MediaDownloads(consent = downloads)
         shell.systemActions.uninstallable = setOf(native.packageName)
@@ -176,7 +180,7 @@ class GameOptionsTest {
         ArtKind.entries.forEach { kind ->
             compose.onNodeWithText("${kind.label} from device").assertDoesNotExist()
             compose.onNodeWithText("Next ${kind.label.lowercase()} from SteamGridDB").assertDoesNotExist()
-            compose.onNodeWithText("Choose ${kind.label.lowercase()} from SteamGridDB").assertExists()
+            compose.onNodeWithText("Choose ${kind.label.lowercase()}").assertExists()
         }
         press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -194,6 +198,27 @@ class GameOptionsTest {
     }
 
     @Test
+    fun deviceArtworkCanChangeOneKindEvenWhenDownloadsAreOff() {
+        val picker = object : dev.odinportal.lumen.home.shell.PicturePicker {
+            override fun pickPicture(onPicked: (String) -> Unit): Boolean {
+                onPicked("content://pictures/spotlight")
+                return true
+            }
+        }
+        start(native.id, MediaConsent.NOT_NOW, picker)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, ArtKind.entries.size)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        ArtKind.entries.forEach { compose.onNodeWithText(it.label).assertExists() }
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(listOf(Triple(native.id, ArtKind.WIDE_GRID, "content://pictures/spotlight")), shell.metadata.deviceArt)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        compose.onNodeWithText("Choose from device").assertExists()
+    }
+
+    @Test
     fun metadataSourceIsAbsentAndArtworkRemainsAccessible() {
         start(native.id)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")
@@ -201,7 +226,7 @@ class GameOptionsTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         press(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME 1")
-        compose.onNodeWithText("Choose cover from SteamGridDB").assertExists()
+        compose.onNodeWithText("Choose cover").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_B)
         assertEquals(Destination.GameOptions(native.id), controller.navigator.current.destination)
         compose.onNodeWithTag(GAME_OPTIONS_CRUMBS_TAG).assertTextEquals("GAME OPTIONS")

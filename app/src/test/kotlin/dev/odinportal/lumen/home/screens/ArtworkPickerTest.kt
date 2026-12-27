@@ -114,10 +114,16 @@ class ArtworkPickerTest {
     }
 
     @Test
-    fun aGameSteamGridDbHasNothingForSaysSo() {
+    fun aGameWithNoLogoSaysSo() {
         start(ArtKind.LOGO, available = emptyList())
-        compose.onNodeWithText("SteamGridDB has none for this game.").assertExists()
+        compose.onNodeWithText("No logo found.").assertExists()
         press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue(shell.metadata.usedArt.isEmpty())
+    }
+
+    @Test
+    fun missingSpotlightArtworkDoesNotNameOnlySteamGridDb() {
+        start(ArtKind.WIDE_GRID, available = emptyList())
+        compose.onNodeWithText("No spotlight artwork found.").assertExists()
     }
 }

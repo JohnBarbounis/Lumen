@@ -13,7 +13,7 @@ enum class ArtKind(val label: String, val derivative: Derivative, val file: Stri
     LOGO("Logo", Derivative.LOGO, "logo.webp"),
 }
 
-/** One of SteamGridDB's pictures of a kind for a game (Game options > Artwork > Choose): [index] in Next art's order. */
+/** A provider picture for a game (Game options > Artwork > Choose): [index] in Next art's order. */
 data class ArtChoice(val index: Int, val url: String, val thumbUrl: String, val width: Int, val height: Int)
 
 /**

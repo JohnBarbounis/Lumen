@@ -2789,7 +2789,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         if (!opened) showNotice("No picture picker", "")
     }
 
-    /** Game options > Artwork > Next ... from SteamGridDB: the next of its pictures for [kind], kept as the player's. */
+    /** The next provider picture for [kind], kept as the player's. */
     fun nextProviderArt(game: GameEntry, kind: dev.odinportal.lumen.core.metadata.ArtKind) {
         showNotice(game.title, "Getting ${kind.label.lowercase()}", NoticeKind.INFO, art = tileArtOf(game))
         deps.scope.launch {
@@ -2801,7 +2801,7 @@ class ShellController(val deps: ShellDependencies, startWithOnboarding: Boolean)
         }
     }
 
-    /** Game options > Artwork > Choose ... from SteamGridDB: [choice] kept as the player's [kind], as Next art keeps one. */
+    /** Game options > Artwork > Choose: [choice] kept as the player's [kind], as Next art keeps one. */
     fun useProviderArt(game: GameEntry, kind: dev.odinportal.lumen.core.metadata.ArtKind, choice: dev.odinportal.lumen.core.metadata.ArtChoice) {
         showNotice(game.title, "Getting ${kind.label.lowercase()}", NoticeKind.INFO, art = tileArtOf(game))
         deps.scope.launch {
